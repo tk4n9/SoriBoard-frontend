@@ -25,6 +25,7 @@
 		statHref,
 		playsParams,
 		clubPlaysParams,
+		menteePlaysParams,
 		appendPage,
 		fetchAllPlays,
 		playCsvRow,
@@ -88,6 +89,10 @@
 	// 수와 짝지어지지 않는다. 없으면(전체 지기·불러오는 중·실패) null.
 	/** @type {number | null} */
 	let clubCount = null;
+	// 지기를 골랐고 견습 포함이 꺼진 빈 목록에서, 같은 조건으로 견습 포함을 켰을 때의 선곡 수. 보이는 목록의 것만
+	// 둔다. 없으면(목록에 행이 있다·전체 지기·견습 포함·불러오는 중·실패) null.
+	/** @type {number | null} */
+	let menteeCount = null;
 	let shownList = 0; // 보이는 목록을 부른 load 의 requestId
 	let offset = 0; // 지금까지 받은 행 수(다음 쪽의 offset)
 	let loading = false;
@@ -156,10 +161,13 @@
 				shownQ = wanted.q;
 				shownList = id;
 				clubCount = club ?? null;
+				menteeCount = null;
 				// 새 목록은 맨 위부터 보인다(상자가 남아 있으면 스크롤을 되돌린다).
 				if (listScroll) listScroll.scrollTop = 0;
 			}
 			count = result.count;
+			if (!more && result.count === 0 && !upcoming)
+				loadMenteeCount(menteePlaysParams(wanted, current), clubSignal, id);
 		} catch (e) {
 			if (id !== requestId) return false;
 			console.error('선곡 기록 로딩 실패', e);
@@ -172,6 +180,7 @@
 				offset = 0;
 				shownList = 0;
 				clubCount = null;
+				menteeCount = null;
 			}
 		} finally {
 			if (id === requestId) {
@@ -180,6 +189,24 @@
 			}
 		}
 		return true;
+	}
+
+	// 빈 목록(지기를 골랐고 견습 포함이 꺼짐)이면 같은 조건에서 견습 포함을 켠 선곡 수를 묻는다. 클럽 수와 같은
+	// 신호(clubSignal)를 써서 다음 새 목록이 끊고, 그 목록(id)이 아직 보일 때만 쓴다. 실패하면 null 로 둔다.
+	/**
+	 * @param {URLSearchParams | null} query
+	 * @param {AbortSignal} signal
+	 * @param {number} id
+	 */
+	function loadMenteeCount(query, signal, id) {
+		if (!query) return;
+		fetch(`/api/plays?${query}`, { signal })
+			.then((res) => (res.ok ? res.json() : null))
+			.then((result) => (typeof result?.count === 'number' ? result.count : null))
+			.catch(() => null)
+			.then((answer) => {
+				if (!signal.aborted && shownList === id) menteeCount = answer;
+			});
 	}
 
 	// '더 보기'는 불러오는 동안 비활성이 되고, 다 받으면 사라지거나 '다시 시도'로 바뀌어 포커스를 잃는다.
@@ -385,6 +412,12 @@
 		includeMentees = false;
 		apply();
 	}
+	// 빈 목록에서 견습 포함만 켠다. 지기 옆 견습 포함 상자를 누른 것과 같다(버튼이 사라지므로 포커스는 목록 카드로).
+	function widenMentees(e) {
+		if (document.activeElement === e.currentTarget) listCard?.focus();
+		includeMentees = true;
+		apply();
+	}
 	// 빈 목록에서 신청곡 필터만 푼다. 신청곡 select 로 신청곡 포함을 고른 것과 같다.
 	function widenRequested(e) {
 		if (document.activeElement === e.currentTarget) listCard?.focus();
@@ -507,9 +540,13 @@
 		});
 	$: hasMore = count !== null && offset < count;
 	$: shareText = clubShareText(count, clubCount, '곡');
-	// 빈 목록의 말과 '전체 지기에서 찾기'·'신청곡 포함해 찾기'. clubCount 는 보이는 목록의 것이라 늦게
-	// 와도 그 목록과 맞는다.
-	$: emptyList = emptyListText({ period, userId, upcoming, requested }, clubCount);
+	// 빈 목록의 말과 '견습 포함해 찾기'·'전체 지기에서 찾기'·'신청곡 포함해 찾기'. clubCount·menteeCount 는 보이는
+	// 목록의 것이라 늦게 와도 그 목록과 맞는다.
+	$: emptyList = emptyListText(
+		{ period, userId, upcoming, requested, includeMentees },
+		clubCount,
+		menteeCount
+	);
 	// 인쇄본에만: 불러온 행만 실린다는 말('n / N'과 더 보기·모두 보기가 보일 때와 같은 조건).
 	$: printNote = hasMore ? partialPrintText(rows.length, count) : '';
 	// 탭 제목: id 필터(이름을 찾기 전에는 '작곡가 #12'), 지기, 기간(이번 학기는 빼고).
@@ -688,6 +725,11 @@
 		{:else if count === 0}
 			<div class="placeholder">
 				{emptyList.text}
+				{#if emptyList.widenMentees}
+					<button class="tool-btn" on:click={widenMentees} title="견습 포함을 켜고 다시 찾기"
+						>견습 포함해 찾기</button
+					>
+				{/if}
 				{#if period !== ALL}
 					<button
 						class="tool-btn"

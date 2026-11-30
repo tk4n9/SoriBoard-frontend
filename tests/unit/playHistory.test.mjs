@@ -11,6 +11,7 @@ import {
 	statHref,
 	playsParams,
 	clubPlaysParams,
+	menteePlaysParams,
 	appendPage,
 	targetLookup,
 	targetName,
@@ -205,6 +206,56 @@ test('the club count keeps every id filter as the list sends it', () => {
 	for (const { param, id } of targets) assert.equal(club(filter)[param], id);
 	assert.equal(club(filter).semester_id, '3');
 	assert.equal(club(filter).requested, 'false');
+});
+
+const mentee = (filter) => {
+	const p = menteePlaysParams({ ...DEFAULT, ...filter }, CURRENT_RANGE);
+	return p && Object.fromEntries(p);
+};
+
+test('the 견습 count asks nothing under 전체 지기 or with 견습 포함 on', () => {
+	assert.equal(mentee({}), null);
+	assert.equal(mentee({ period: 'all', q: '바흐', requested: 'true' }), null);
+	assert.equal(mentee({ userId: '2', includeMentees: true }), null);
+	assert.equal(mentee({ period: '3', userId: '2', includeMentees: true, q: '바흐' }), null);
+});
+
+test('the 견습 count asks one row of the same plays, with 견습 포함', () => {
+	const targets = [
+		{ param: 'composer_id', id: '4' },
+		{ param: 'music_id', id: '20' }
+	];
+	const filter = { period: '3', q: ' 첼로 ', userId: '7', requested: 'true', targets };
+	// 견습 포함을 켠 목록과 다른 것은 limit 뿐이다(offset 은 없다).
+	assert.deepEqual(mentee(filter), {
+		...params({ ...filter, includeMentees: true }),
+		limit: '1'
+	});
+	assert.deepEqual(mentee(filter), {
+		semester_id: '3',
+		q: '첼로',
+		user_id: '7',
+		include_mentees: 'true',
+		requested: 'true',
+		composer_id: '4',
+		music_id: '20',
+		limit: '1'
+	});
+	assert.deepEqual(mentee({ userId: '2' }), {
+		...CURRENT_RANGE,
+		user_id: '2',
+		include_mentees: 'true',
+		limit: '1'
+	});
+	assert.deepEqual(
+		mentee({ period: 'custom', start: '2025-03-01', end: '2025-06-30', userId: '2' }),
+		{ start: '2025-03-01', end: '2025-06-30', user_id: '2', include_mentees: 'true', limit: '1' }
+	);
+	assert.deepEqual(mentee({ period: 'all', userId: '2' }), {
+		user_id: '2',
+		include_mentees: 'true',
+		limit: '1'
+	});
 });
 
 test('an id filter from the drill-down is read, written and sent to plays/', () => {
@@ -1074,16 +1125,23 @@ test('emptyListText: 지기를 고르지 않으면 오늘의 말이고 지기 �
 	assert.deepEqual(emptyListText({ period: '12', userId: null, upcoming: '' }, null), {
 		text: '이 기간에는 조건에 맞는 선곡이 없습니다',
 		widenMember: false,
-		widenRequested: false
+		widenRequested: false,
+		widenMentees: false
 	});
 	assert.deepEqual(emptyListText({ period: 'all', userId: null, upcoming: '' }, null), {
 		text: '조건에 맞는 선곡이 없습니다',
 		widenMember: false,
-		widenRequested: false
+		widenRequested: false,
+		widenMentees: false
 	});
 	assert.deepEqual(
 		emptyListText({ period: '13', userId: null, upcoming: '시작 전 · 2027-03-01부터' }, null),
-		{ text: '아직 시작하지 않은 학기입니다.', widenMember: false, widenRequested: false }
+		{
+			text: '아직 시작하지 않은 학기입니다.',
+			widenMember: false,
+			widenRequested: false,
+			widenMentees: false
+		}
 	);
 });
 
@@ -1091,12 +1149,14 @@ test('emptyListText: 지기를 골랐고 클럽에 선곡이 있으면 그 수�
 	assert.deepEqual(emptyListText({ period: '12', userId: 3, upcoming: '' }, 12), {
 		text: '이 기간에는 이 지기의 선곡이 없습니다 · 클럽 전체 12곡',
 		widenMember: true,
-		widenRequested: false
+		widenRequested: false,
+		widenMentees: false
 	});
 	assert.deepEqual(emptyListText({ period: 'all', userId: 3, upcoming: '' }, 12), {
 		text: '이 지기의 선곡이 없습니다 · 클럽 전체 12곡',
 		widenMember: true,
-		widenRequested: false
+		widenRequested: false,
+		widenMentees: false
 	});
 	// 이번 학기·직접 지정도 '이 기간에는'
 	assert.equal(
@@ -1113,23 +1173,27 @@ test('emptyListText: 클럽도 0이면 오늘의 말, 클럽 수를 모르면 �
 	assert.deepEqual(emptyListText({ period: '12', userId: 3, upcoming: '' }, 0), {
 		text: '이 기간에는 조건에 맞는 선곡이 없습니다',
 		widenMember: false,
-		widenRequested: false
+		widenRequested: false,
+		widenMentees: false
 	});
 	assert.deepEqual(emptyListText({ period: 'all', userId: 3, upcoming: '' }, 0), {
 		text: '조건에 맞는 선곡이 없습니다',
 		widenMember: false,
-		widenRequested: false
+		widenRequested: false,
+		widenMentees: false
 	});
 	for (const unknown of [null, undefined])
 		assert.deepEqual(emptyListText({ period: 'all', userId: 3, upcoming: '' }, unknown), {
 			text: '조건에 맞는 선곡이 없습니다',
 			widenMember: true,
-			widenRequested: false
+			widenRequested: false,
+			widenMentees: false
 		});
 	assert.deepEqual(emptyListText({ period: '12', userId: 3, upcoming: '' }, null), {
 		text: '이 기간에는 조건에 맞는 선곡이 없습니다',
 		widenMember: true,
-		widenRequested: false
+		widenRequested: false,
+		widenMentees: false
 	});
 });
 
@@ -1137,7 +1201,12 @@ test('emptyListText: 시작하지 않은 학기는 지기를 골라도 그 말�
 	for (const club of [null, 0])
 		assert.deepEqual(
 			emptyListText({ period: '13', userId: 3, upcoming: '시작 전 · 2027-03-01부터' }, club),
-			{ text: '아직 시작하지 않은 학기입니다.', widenMember: false, widenRequested: false }
+			{
+				text: '아직 시작하지 않은 학기입니다.',
+				widenMember: false,
+				widenRequested: false,
+				widenMentees: false
+			}
 		);
 });
 
@@ -1152,36 +1221,42 @@ test('emptyListText: 신청곡만이면 말이 신청곡을 말하고 신청곡 
 	assert.deepEqual(emptyListText({ period: '12', userId: 3, upcoming: '', requested: 'true' }, 3), {
 		text: '이 기간에는 이 지기의 신청곡이 없습니다 · 클럽 전체 3곡',
 		widenMember: true,
-		widenRequested: true
+		widenRequested: true,
+		widenMentees: false
 	});
 	assert.deepEqual(
 		emptyListText({ period: 'all', userId: 3, upcoming: '', requested: 'true' }, 3),
 		{
 			text: '이 지기의 신청곡이 없습니다 · 클럽 전체 3곡',
 			widenMember: true,
-			widenRequested: true
+			widenRequested: true,
+			widenMentees: false
 		}
 	);
 	// 지기를 고르지 않았거나, 클럽도 0이거나, 클럽 수를 모르면 '조건에 맞는 신청곡'
 	assert.deepEqual(emptyListText({ period: '12', userId: null, requested: 'true' }, null), {
 		text: '이 기간에는 조건에 맞는 신청곡이 없습니다',
 		widenMember: false,
-		widenRequested: true
+		widenRequested: true,
+		widenMentees: false
 	});
 	assert.deepEqual(emptyListText({ period: 'all', userId: null, requested: 'true' }, null), {
 		text: '조건에 맞는 신청곡이 없습니다',
 		widenMember: false,
-		widenRequested: true
+		widenRequested: true,
+		widenMentees: false
 	});
 	assert.deepEqual(emptyListText({ period: '12', userId: 3, requested: 'true' }, 0), {
 		text: '이 기간에는 조건에 맞는 신청곡이 없습니다',
 		widenMember: false,
-		widenRequested: true
+		widenRequested: true,
+		widenMentees: false
 	});
 	assert.deepEqual(emptyListText({ period: 'all', userId: 3, requested: 'true' }, null), {
 		text: '조건에 맞는 신청곡이 없습니다',
 		widenMember: true,
-		widenRequested: true
+		widenRequested: true,
+		widenMentees: false
 	});
 });
 
@@ -1189,12 +1264,14 @@ test('emptyListText: 신청곡 제외는 오늘의 말이고 신청곡 버튼', 
 	assert.deepEqual(emptyListText({ period: '12', userId: 3, requested: 'false' }, 3), {
 		text: '이 기간에는 이 지기의 선곡이 없습니다 · 클럽 전체 3곡',
 		widenMember: true,
-		widenRequested: true
+		widenRequested: true,
+		widenMentees: false
 	});
 	assert.deepEqual(emptyListText({ period: 'all', userId: null, requested: 'false' }, null), {
 		text: '조건에 맞는 선곡이 없습니다',
 		widenMember: false,
-		widenRequested: true
+		widenRequested: true,
+		widenMentees: false
 	});
 });
 
@@ -1203,12 +1280,14 @@ test('emptyListText: 신청곡 포함(빈 값·없음)이면 오늘의 말이고
 		assert.deepEqual(emptyListText({ period: '12', userId: 3, requested }, 3), {
 			text: '이 기간에는 이 지기의 선곡이 없습니다 · 클럽 전체 3곡',
 			widenMember: true,
-			widenRequested: false
+			widenRequested: false,
+			widenMentees: false
 		});
 	assert.deepEqual(emptyListText({ period: 'all', userId: null, requested: '' }, null), {
 		text: '조건에 맞는 선곡이 없습니다',
 		widenMember: false,
-		widenRequested: false
+		widenRequested: false,
+		widenMentees: false
 	});
 });
 
@@ -1219,6 +1298,101 @@ test('emptyListText: 시작하지 않은 학기는 신청곡만이어도 그 말
 				{ period: '13', userId: 3, upcoming: '시작 전 · 2027-03-01부터', requested },
 				3
 			),
-			{ text: '아직 시작하지 않은 학기입니다.', widenMember: false, widenRequested: false }
+			{
+				text: '아직 시작하지 않은 학기입니다.',
+				widenMember: false,
+				widenRequested: false,
+				widenMentees: false
+			}
 		);
+});
+
+test('emptyListText: 견습으로 튼 곡이 있으면 그 수를 클럽의 수 앞에 넣고 견습 버튼', () => {
+	const filter = { period: '4', userId: 4, upcoming: '', includeMentees: false };
+	assert.deepEqual(emptyListText(filter, 2887, 591), {
+		text: '이 기간에는 이 지기의 선곡이 없습니다 · 견습으로 591곡 · 클럽 전체 2,887곡',
+		widenMember: true,
+		widenRequested: false,
+		widenMentees: true
+	});
+	assert.deepEqual(emptyListText({ ...filter, period: 'all' }, 1, 1234), {
+		text: `이 지기의 선곡이 없습니다 · 견습으로 ${(1234).toLocaleString()}곡 · 클럽 전체 1곡`,
+		widenMember: true,
+		widenRequested: false,
+		widenMentees: true
+	});
+	// includeMentees 를 주지 않으면 꺼진 것이다.
+	assert.equal(
+		emptyListText({ period: '4', userId: '4' }, 2887, 591).text,
+		'이 기간에는 이 지기의 선곡이 없습니다 · 견습으로 591곡 · 클럽 전체 2,887곡'
+	);
+});
+
+test('emptyListText: 클럽 수를 몰라도 견습 수가 있으면 이 지기의 말에 견습 수', () => {
+	for (const unknown of [null, undefined])
+		assert.deepEqual(emptyListText({ period: '4', userId: 4, upcoming: '' }, unknown, 591), {
+			text: '이 기간에는 이 지기의 선곡이 없습니다 · 견습으로 591곡',
+			widenMember: true,
+			widenRequested: false,
+			widenMentees: true
+		});
+	assert.equal(
+		emptyListText({ period: 'all', userId: 4 }, null, 591).text,
+		'이 지기의 선곡이 없습니다 · 견습으로 591곡'
+	);
+});
+
+test('emptyListText: 신청곡만이면 견습 수도 신청곡의 수다', () => {
+	assert.deepEqual(emptyListText({ period: '4', userId: 4, requested: 'true' }, 30, 12), {
+		text: '이 기간에는 이 지기의 신청곡이 없습니다 · 견습으로 12곡 · 클럽 전체 30곡',
+		widenMember: true,
+		widenRequested: true,
+		widenMentees: true
+	});
+	assert.deepEqual(emptyListText({ period: '4', userId: 4, requested: 'false' }, 30, 12), {
+		text: '이 기간에는 이 지기의 선곡이 없습니다 · 견습으로 12곡 · 클럽 전체 30곡',
+		widenMember: true,
+		widenRequested: true,
+		widenMentees: true
+	});
+});
+
+test('emptyListText: 견습 수가 0이거나 모르거나 견습 포함이 켜져 있으면 오늘의 말', () => {
+	const filter = { period: '4', userId: 4, upcoming: '' };
+	const today = (club) => ({ ...emptyListText(filter, club), widenMentees: false });
+	for (const club of [2887, 0, null, undefined]) {
+		for (const unknown of [0, null, undefined])
+			assert.deepEqual(emptyListText(filter, club, unknown), today(club));
+		assert.deepEqual(emptyListText({ ...filter, includeMentees: true }, club, 591), today(club));
+	}
+	assert.deepEqual(emptyListText(filter, 2887, 0), {
+		text: '이 기간에는 이 지기의 선곡이 없습니다 · 클럽 전체 2,887곡',
+		widenMember: true,
+		widenRequested: false,
+		widenMentees: false
+	});
+	assert.deepEqual(emptyListText({ ...filter, includeMentees: true }, null, 591), {
+		text: '이 기간에는 조건에 맞는 선곡이 없습니다',
+		widenMember: true,
+		widenRequested: false,
+		widenMentees: false
+	});
+});
+
+test('emptyListText: 전체 지기와 시작하지 않은 학기는 견습 버튼이 없다', () => {
+	assert.deepEqual(emptyListText({ period: '4', userId: null, upcoming: '' }, null, 591), {
+		text: '이 기간에는 조건에 맞는 선곡이 없습니다',
+		widenMember: false,
+		widenRequested: false,
+		widenMentees: false
+	});
+	assert.deepEqual(
+		emptyListText({ period: '13', userId: 4, upcoming: '시작 전 · 2027-03-01부터' }, 5, 591),
+		{
+			text: '아직 시작하지 않은 학기입니다.',
+			widenMember: false,
+			widenRequested: false,
+			widenMentees: false
+		}
+	);
 });
