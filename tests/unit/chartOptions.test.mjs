@@ -260,6 +260,15 @@ test('bar names are cut at 160 px, or at the nameWidth given (많이 튼 곡: 22
 	assert.deepEqual(tooltipLines(noted, 1), ['바흐', '5']);
 });
 
+test('a two-line bar subtitle (취향) keeps its line break and moves the bars one line lower', () => {
+	assert.equal(horizontalBarOption(bars, '많이 튼 작곡가', '').grid.top, 56);
+	assert.equal(horizontalBarOption(bars, '많이 튼 작곡가', '2026-1학기 · 전체').grid.top, 70);
+	const sub = '2026-03-01 ~ 2026-04-15 · 가상사+견습\n클럽보다 1.5배 이상 자주 튼 작곡가(3번 이상)';
+	const taste = horizontalBarOption(bars, '취향', sub);
+	assert.equal(taste.grid.top, 82);
+	assert.equal(taste.title.subtext, sub);
+});
+
 test('markBar leaves the option as it is for no bar or a bar out of range', () => {
 	const option = horizontalBarOption(bars, '많이 튼 작곡가', '2026-1학기 · 전체');
 	for (const index of [-1, 3, 99, 1.5, undefined, null])

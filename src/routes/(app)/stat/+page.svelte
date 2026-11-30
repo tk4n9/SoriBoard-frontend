@@ -868,7 +868,7 @@
 		horizontalBarOption(
 			taste,
 			'취향',
-			`${viewLabel} · 클럽보다 ${TASTE_MIN_RATIO}배 이상 자주 튼 작곡가(${TASTE_MIN_PLAYS}번 이상)`,
+			`${viewLabel}\n클럽보다 ${TASTE_MIN_RATIO}배 이상 자주 튼 작곡가(${TASTE_MIN_PLAYS}번 이상)`,
 			tasteBarNotes(taste)
 		);
 	$: timelineTitle = `${timelineBucketName(timelineBucket)} 선곡 추이`;

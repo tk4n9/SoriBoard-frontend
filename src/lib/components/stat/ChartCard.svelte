@@ -57,6 +57,8 @@
 	}
 
 	$: hasData = data && data.labels && data.labels.length > 0;
+	// 캔버스에서 여러 줄인 부제(취향)는 화면 낭독기 이름과 표로 보기에서 ' · ' 로 이은 한 줄로 읽는다.
+	$: subtitleText = (option?.title?.subtext ?? '').replaceAll('\n', ' · ');
 	// 불러오는 동안 data 는 아직 이전 필터의 것이고 차트는 내려가 있으므로 저장을 막는다.
 	$: canExport = hasData && !loading;
 	// 빈 카드는 한 줄뿐이므로 차트의 높이를 지키지 않는다(불러오는 중·실패는 차트가 올 자리라 그대로, TableCard 와 같다).
@@ -132,7 +134,7 @@
 					bind:this={chartRef}
 					{option}
 					marked={markedBar}
-					label={chartLabel(title, option?.title?.subtext ?? '')}
+					label={chartLabel(title, subtitleText)}
 					on:itemclick
 				/>
 			</div>
@@ -140,7 +142,7 @@
 				<DataTable
 					table={shownTable}
 					{title}
-					subtitle={option?.title?.subtext ?? ''}
+					subtitle={subtitleText}
 					{rowLabel}
 					{links}
 					{linkTitle}

@@ -126,10 +126,12 @@ export function horizontalBarOption(
 	const cats = [...labels].reverse();
 	const vals = [...values].reverse();
 	const formatter = notes ? { formatter: barTooltip([...notes].reverse()) } : {};
+	// 부제가 '\n' 으로 여러 줄이면(취향) 둘째 줄부터 한 줄마다 막대를 12px(부제의 줄 높이) 아래로 내린다.
+	const top = subtitle ? 70 + 12 * (subtitle.split('\n').length - 1) : 56;
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
-		grid: { left: 8, right: 48, top: subtitle ? 70 : 56, bottom: 16, containLabel: true },
+		grid: { left: 8, right: 48, top, bottom: 16, containLabel: true },
 		tooltip: { trigger: 'axis', axisPointer: BAND_POINTER, ...TOOLTIP_BOX, ...formatter },
 		xAxis: {
 			type: 'value',
