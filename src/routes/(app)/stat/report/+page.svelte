@@ -149,6 +149,28 @@
 		askClub(semester.id, (result) => (clubSummary = result));
 		if (previous) askClub(previous.id, (result) => (previousClubSummary = result));
 	}
+	// 개인에서 견습 포함을 끄고 본 지기의 결산이 비면(요약의 총 선곡 0, 시작한 학기), 같은 지기를 견습 포함으로
+	// 한 번 더 센다: 견습으로만 들어간 학기면 빈 결산의 말에 '· 견습으로 177곡'과 '견습 포함해 보기'를 단다
+	// (reportEmptyText). 실패하면 수만 없다(오류 줄은 없다, 클럽의 요약과 같다).
+	let menteeSummary = null;
+	function loadMenteeSummary(gen) {
+		const params = new URLSearchParams({
+			semester_id: String(semester.id),
+			...composerMemberParams({ userId, includeMentees: true })
+		});
+		fetch(`/api/stats/summary?${params}`, { signal: abort.signal })
+			.then((res) => {
+				if (!res.ok) throw new Error(`summary ${res.status}`);
+				return res.json();
+			})
+			.then((result) => {
+				if (gen === generation) menteeSummary = result;
+			})
+			.catch((e) => {
+				if (gen !== generation) return;
+				console.error('학기 결산 로딩 실패 (견습 포함 요약)', e);
+			});
+	}
 	const CLUB_UNITS = { total_plays: '곡', sessions: '타임', requested: '곡' };
 	// 요약·상위 10·시대·장르·처음 튼 작곡가·곡은 지난 학기와 견준다(지난 학기가 없으면 previous 는 null).
 	// 지난 학기는 previousExtra 로 부른다(상위 10 은 지난 학기의 상위 100, 아래 compared).
@@ -262,7 +284,10 @@
 	function loadCard(key, gen) {
 		cardRequests[key](abort.signal)
 			.then((result) => {
-				if (gen === generation) data[key] = result;
+				if (gen !== generation) return;
+				data[key] = result;
+				if (key === 'summary' && menteeSummary === null && soloEmpty(result.current))
+					loadMenteeSummary(gen);
 			})
 			.catch((e) => {
 				if (gen !== generation) return;
@@ -274,6 +299,14 @@
 			});
 	}
 
+	// 견습 포함을 끈 개인 보기에서 시작한 학기의 요약이 0 곡이다(위 loadMenteeSummary 를 부를 때).
+	const soloEmpty = (current) =>
+		scope === 'individual' &&
+		!!userId &&
+		!includeMentees &&
+		current?.total_plays === 0 &&
+		!upcomingText(reportRange(current, semester), today);
+
 	function loadAll() {
 		const gen = ++generation;
 		abort.abort();
@@ -284,6 +317,7 @@
 		clubSummary = null;
 		previousClubSummary = null;
 		clubFailed = false;
+		menteeSummary = null;
 		// 개인에서 지기를 고르지 않았으면 부르지 않는다(카드 대신 안내 문구).
 		if (scope === 'individual' && !userId) return;
 		for (const key of CARD_KEYS) loadCard(key, gen);
@@ -445,6 +479,12 @@
 	function showAll() {
 		kpiRow?.focus();
 		scope = 'all';
+		onViewChange();
+	}
+	// 견습으로만 들어간 지기의 빈 결산에 두는 '견습 포함해 보기': 지기 옆 '견습 포함'을 누른 것과 같다.
+	function showWithMentees() {
+		kpiRow?.focus();
+		includeMentees = true;
 		onViewChange();
 	}
 
@@ -859,9 +899,11 @@
 	// 선곡이 없는 학기에 카드 대신 보이는 말. 화면 낭독기의 로드 상태도 같은 말을 한다.
 	// 개인에서는 그 지기의 선곡만 센 요약이므로, 학기가 아니라 이 지기가 튼 곡이 없다고 한다(통계와 같은 말).
 	// 같은 학기 클럽의 선곡 수(clubSummary)를 알면 덧붙이고, 클럽도 0 이면 '전체 결산 보기'를 숨긴다.
+	// 견습으로 들어간 타임에서 튼 곡이 있으면(menteeSummary) 그 수와 '견습 포함해 보기'를 먼저 둔다.
 	$: emptyState = reportEmptyText(
 		{ upcoming: !!upcoming, userId: scope === 'individual' ? userId : null, includeMentees },
-		clubSummary?.total_plays
+		clubSummary?.total_plays,
+		menteeSummary?.total_plays
 	);
 	$: emptyText = emptyState.text;
 	// 로드 상태에 이름을 대는 카드(페이지 순서). 한 요청이 여러 카드를 그린다: 다양성 응답은
@@ -1047,8 +1089,13 @@
 					<button class="tool-btn" on:click={showStarted}>
 						{semesterLabel(started)} 결산 보기
 					</button>
-				{:else if emptyState.widenMember}
-					<button class="tool-btn" on:click={showAll}>전체 결산 보기</button>
+				{:else}
+					{#if emptyState.widenMentees}
+						<button class="tool-btn" on:click={showWithMentees}>견습 포함해 보기</button>
+					{/if}
+					{#if emptyState.widenMember}
+						<button class="tool-btn" on:click={showAll}>전체 결산 보기</button>
+					{/if}
 				{/if}
 			</div>
 		{:else}

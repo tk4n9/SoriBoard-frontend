@@ -1034,13 +1034,15 @@ test('reportEmptyText: 시작 전 학기와 전체 보기는 단추 없이 오�
 	for (const userId of [null, 7]) {
 		assert.deepEqual(reportEmptyText({ upcoming: true, userId }, 342), {
 			text: '아직 시작하지 않은 학기입니다.',
-			widenMember: false
+			widenMember: false,
+			widenMentees: false
 		});
 	}
 	for (const clubCount of [342, 0, null, undefined]) {
 		assert.deepEqual(reportEmptyText({ upcoming: false, userId: null }, clubCount), {
 			text: '이 학기에는 선곡이 없습니다.',
-			widenMember: false
+			widenMember: false,
+			widenMentees: false
 		});
 	}
 });
@@ -1048,11 +1050,13 @@ test('reportEmptyText: 시작 전 학기와 전체 보기는 단추 없이 오�
 test('reportEmptyText: 개인에서 클럽의 선곡 수를 알면 말에 넣고 전체 결산 보기를 보인다', () => {
 	assert.deepEqual(reportEmptyText({ upcoming: false, userId: 7 }, 342), {
 		text: '이 학기에 이 지기가 튼 곡이 없습니다 · 클럽 전체 342곡',
-		widenMember: true
+		widenMember: true,
+		widenMentees: false
 	});
 	assert.deepEqual(reportEmptyText({ upcoming: false, userId: '7', includeMentees: true }, 342), {
 		text: '이 학기에 이 지기가 지기·견습으로 튼 곡이 없습니다 · 클럽 전체 342곡',
-		widenMember: true
+		widenMember: true,
+		widenMentees: false
 	});
 	assert.equal(
 		reportEmptyText({ upcoming: false, userId: 7 }, 1234).text,
@@ -1063,12 +1067,65 @@ test('reportEmptyText: 개인에서 클럽의 선곡 수를 알면 말에 넣고
 test('reportEmptyText: 클럽도 0 이면 단추가 없고, 수를 모르면 수 없이 단추를 보인다', () => {
 	assert.deepEqual(reportEmptyText({ upcoming: false, userId: 7 }, 0), {
 		text: '이 학기에 이 지기가 튼 곡이 없습니다.',
-		widenMember: false
+		widenMember: false,
+		widenMentees: false
 	});
 	for (const clubCount of [null, undefined]) {
 		assert.deepEqual(reportEmptyText({ upcoming: false, userId: 7 }, clubCount), {
 			text: '이 학기에 이 지기가 튼 곡이 없습니다.',
-			widenMember: true
+			widenMember: true,
+			widenMentees: false
 		});
 	}
+});
+
+test('reportEmptyText: 견습으로 튼 곡이 있으면 그 수를 넣고 견습 포함해 보기를 보인다', () => {
+	assert.deepEqual(reportEmptyText({ upcoming: false, userId: 4 }, 2887, 177), {
+		text: '이 학기에 이 지기가 튼 곡이 없습니다 · 견습으로 177곡 · 클럽 전체 2,887곡',
+		widenMember: true,
+		widenMentees: true
+	});
+	for (const clubCount of [null, undefined]) {
+		assert.deepEqual(reportEmptyText({ upcoming: false, userId: '4' }, clubCount, 1234), {
+			text: '이 학기에 이 지기가 튼 곡이 없습니다 · 견습으로 1,234곡.',
+			widenMember: true,
+			widenMentees: true
+		});
+	}
+});
+
+test('reportEmptyText: 견습 수가 0 이거나 모르거나 견습 포함이면 오늘의 말', () => {
+	for (const menteeCount of [0, null, undefined]) {
+		assert.deepEqual(reportEmptyText({ upcoming: false, userId: 4 }, 2887, menteeCount), {
+			text: '이 학기에 이 지기가 튼 곡이 없습니다 · 클럽 전체 2,887곡',
+			widenMember: true,
+			widenMentees: false
+		});
+		assert.deepEqual(reportEmptyText({ upcoming: false, userId: 4 }, null, menteeCount), {
+			text: '이 학기에 이 지기가 튼 곡이 없습니다.',
+			widenMember: true,
+			widenMentees: false
+		});
+	}
+	assert.deepEqual(
+		reportEmptyText({ upcoming: false, userId: 4, includeMentees: true }, 2887, 177),
+		{
+			text: '이 학기에 이 지기가 지기·견습으로 튼 곡이 없습니다 · 클럽 전체 2,887곡',
+			widenMember: true,
+			widenMentees: false
+		}
+	);
+});
+
+test('reportEmptyText: 전체 보기와 시작 전 학기는 견습 수가 있어도 오늘의 말', () => {
+	assert.deepEqual(reportEmptyText({ upcoming: false, userId: null }, 2887, 177), {
+		text: '이 학기에는 선곡이 없습니다.',
+		widenMember: false,
+		widenMentees: false
+	});
+	assert.deepEqual(reportEmptyText({ upcoming: true, userId: 4 }, 2887, 177), {
+		text: '아직 시작하지 않은 학기입니다.',
+		widenMember: false,
+		widenMentees: false
+	});
 });
