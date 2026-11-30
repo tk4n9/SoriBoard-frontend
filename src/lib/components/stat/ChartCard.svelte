@@ -217,6 +217,13 @@
 	.chart-area {
 		flex: 1;
 		min-height: 340px;
+		position: relative;
+	}
+	/* 차트는 칸 위에 띄워 칸을 채우기만 하고 칸(곧 카드와 그 줄)의 높이를 정하지 않는다. 정하게 두면 정수 px 로
+	   그린 캔버스가 줄을 높이고 그 줄에 맞춰 다시 그려져, 어떤 화면(2배 화면 등)에서는 카드가 끝없이 커진다. */
+	.chart-view {
+		position: absolute;
+		inset: 0;
 	}
 	/* 좁은 카드에서는 가운데 제목이 위 단추(표로 보기 · PNG · CSV 저장)에 가리므로 차트·표를 단추 줄 아래로 내린다.
 	   폭: 2 × (저장 단추 149 + 간격 8) + 가장 긴 제목('많이 튼 오케스트라' 135) ≈ 449px, 다른 글꼴 여유로 500px.
@@ -225,10 +232,9 @@
 		.chart-area {
 			padding-top: 26px;
 		}
-	}
-	/* 차트 크기 계산(height: 100%)이 그대로 이어지도록 상자를 만들지 않는다. */
-	.chart-view {
-		display: contents;
+		.chart-view {
+			top: 26px;
+		}
 	}
 	.chart-view.hidden {
 		display: none;
