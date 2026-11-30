@@ -606,6 +606,97 @@ test('emptyPeriodState: 전체 view never offers 견습 포함', () => {
 	});
 });
 
+test('emptyPeriodState: 전체 view names what 전체 기간 holds', () => {
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887, undefined, 5486), {
+		text: '이 기간에는 선곡이 없습니다 · 전체 기간 5,486곡',
+		widenPeriod: true,
+		widenScope: false,
+		widenMentees: false
+	});
+});
+
+test('emptyPeriodState: 개인 view puts 전체 기간 between the 견습 and club counts', () => {
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 12, 230), {
+		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 12곡 · 전체 기간 230곡 · 클럽 전체 2,887곡',
+		widenPeriod: true,
+		widenScope: true,
+		widenMentees: true
+	});
+	assert.equal(
+		emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 0, 5486).text,
+		'이 기간에는 이 지기가 튼 곡이 없습니다 · 전체 기간 5,486곡 · 클럽 전체 2,887곡'
+	);
+	for (const clubCount of [null, undefined]) {
+		assert.equal(
+			emptyPeriodState({ ...SEMESTER, individual: true }, clubCount, 591, 5486).text,
+			'이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 591곡 · 전체 기간 5,486곡'
+		);
+		assert.equal(
+			emptyPeriodState({ ...SEMESTER, individual: true }, clubCount, undefined, 5486).text,
+			'이 기간에는 이 지기가 튼 곡이 없습니다 · 전체 기간 5,486곡'
+		);
+	}
+	assert.equal(
+		emptyPeriodState({ ...SEMESTER, individual: true, includeMentees: true }, 2887, 591, 5486).text,
+		'이 기간에는 이 지기가 지기·견습으로 튼 곡이 없습니다 · 전체 기간 5,486곡 · 클럽 전체 2,887곡'
+	);
+});
+
+test('emptyPeriodState: no 전체 기간 offer when 전체 기간 holds nothing either', () => {
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, undefined, undefined, 0), {
+		text: '이 기간에는 선곡이 없습니다.',
+		widenPeriod: false,
+		widenScope: false,
+		widenMentees: false
+	});
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 591, 0), {
+		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 591곡 · 클럽 전체 2,887곡',
+		widenPeriod: false,
+		widenScope: true,
+		widenMentees: true
+	});
+});
+
+test('emptyPeriodState: without the 전체 기간 count (loading or failed) the result is as before', () => {
+	for (const wholeCount of [null, undefined]) {
+		assert.deepEqual(
+			emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 591, wholeCount),
+			emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 591)
+		);
+		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887, 591, wholeCount), {
+			text: '이 기간에는 선곡이 없습니다.',
+			widenPeriod: true,
+			widenScope: false,
+			widenMentees: false
+		});
+	}
+});
+
+test('emptyPeriodState: 전체 기간 or an empty 직접 지정 ignores the 전체 기간 count', () => {
+	for (const wholeCount of [0, 5486]) {
+		assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: true }, 5486, 1204, wholeCount), {
+			text: '아직 이 지기가 튼 곡이 없습니다 · 견습으로 1,204곡 · 클럽 전체 5,486곡',
+			widenPeriod: false,
+			widenScope: true,
+			widenMentees: true
+		});
+		assert.deepEqual(
+			emptyPeriodState(
+				{ wholePeriod: false, wholeRecord: true, individual: false },
+				undefined,
+				undefined,
+				wholeCount
+			),
+			{
+				text: '이 기간에는 선곡이 없습니다.',
+				widenPeriod: false,
+				widenScope: false,
+				widenMentees: false
+			}
+		);
+	}
+});
+
 test('withEmptyPeriod: while cards load the status stays empty', () => {
 	assert.equal(withEmptyPeriod('', '이 기간에는 선곡이 없습니다.'), '');
 });

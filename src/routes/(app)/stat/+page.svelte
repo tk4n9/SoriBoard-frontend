@@ -271,15 +271,18 @@
 	$: empty = summary?.total_plays === 0;
 	// 개인이면 같은 기간 클럽의 총 선곡(clubSummary)을 붙이고 넓히는 단추를 보인다(statCards.js).
 	// 견습 포함이 꺼져 있으면 그 지기가 견습으로 든 타임까지 센 선곡(menteeSummary)도 붙인다.
+	// 기간이 전체 기록이 아니면 기간 없이 같은 보기의 총 선곡(wholeSummary)도 붙인다.
+	$: wholeRecord = period === ALL || (period === CUSTOM && !customStart && !customEnd);
 	$: emptyState = emptyPeriodState(
 		{
 			wholePeriod: period === ALL,
-			wholeRecord: period === ALL || (period === CUSTOM && !customStart && !customEnd),
+			wholeRecord,
 			individual: scope === 'individual',
 			includeMentees
 		},
 		clubSummary?.total_plays,
-		menteeSummary?.total_plays
+		menteeSummary?.total_plays,
+		wholeSummary?.total_plays
 	);
 	// 칸의 고른정도: 잴 것이 없으면(불러오는 중·실패·센 선곡 없음) null 이고 칸은 '—'다.
 	$: eraEvenness = groupEvenness(tiles?.era);
@@ -296,9 +299,10 @@
 		if (keys.includes('summary')) {
 			loadPreviousSummary();
 			loadClubSummary();
-			// 견습 포함 선곡은 새 요약이 0 일 때만 부른다: 그 전에는 이전 보기의 수가 남지 않게 비운다.
-			requests.begin(['menteeSummary']);
+			// 견습 포함·전체 기간 선곡은 새 요약이 0 일 때만 부른다: 그 전에는 이전 보기의 수가 남지 않게 비운다.
+			requests.begin(['menteeSummary', 'wholeSummary']);
 			menteeSummary = null;
+			wholeSummary = null;
 		}
 		const id = requests.begin(keys);
 		for (const key of keys) {
@@ -323,7 +327,10 @@
 						// 모든 통계 응답이 적용된 기간(filters)을 돌려준다.
 						appliedFilters = result.filters;
 						openLinkedDrill(key);
-						if (key === 'summary' && data.summary?.total_plays === 0) loadMenteeSummary();
+						if (key === 'summary' && data.summary?.total_plays === 0) {
+							loadMenteeSummary();
+							loadWholeSummary();
+						}
 					}
 				} catch (e) {
 					const failed = latest();
@@ -529,6 +536,27 @@
 		} catch (e) {
 			if (requests.isLatest('menteeSummary', id))
 				console.error('통계 로딩 실패 (견습 포함 요약)', e);
+		}
+	}
+	// 보기가 비었고 기간이 전체 기록이 아니면, 기간 없이 같은 보기(범위·지기·견습 포함)의 요약을 부른다
+	// (빈 줄의 '· 전체 기간 230곡', 0 이면 '전체 기간에서 보기'를 숨긴다, statCards.js). 빈 start 는 기간을
+	// 모두 빼고(buildQuery) 백엔드는 빈 start 를 없는 것으로 읽는다. 실패하면 오늘의 말과 단추 그대로다.
+	let wholeSummary = null;
+	async function loadWholeSummary() {
+		const id = requests.begin(['wholeSummary']);
+		wholeSummary = null;
+		if (wholeRecord || (scope === 'individual' && !userId)) return;
+		try {
+			const result = await getJson(
+				'summary',
+				{ start: '' },
+				true,
+				requests.signal(id, ['wholeSummary'])
+			);
+			if (requests.isLatest('wholeSummary', id)) wholeSummary = result;
+		} catch (e) {
+			if (requests.isLatest('wholeSummary', id))
+				console.error('통계 로딩 실패 (전체 기간 요약)', e);
 		}
 	}
 	// 앞 학기가 있으면 같은 줄 끝 괄호에 그 학기의 몫을 붙인다('(지난 학기 9.8%)'). 불러오는 중이거나

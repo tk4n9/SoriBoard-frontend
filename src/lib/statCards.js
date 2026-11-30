@@ -132,25 +132,34 @@ export function emptyPeriodText({ wholePeriod, individual, includeMentees = fals
 // 개인에서 견습 포함이 꺼져 있고 같은 지기가 견습으로 들어간 타임까지 센 선곡 수(menteeCount)가 0 보다 크면
 // '· 견습으로 591곡'을 클럽의 수 앞에 넣고 '견습 포함해 보기'(widenMentees)를 먼저 보인다(학기 결산의
 // reportEmptyText 와 같다). 그 수가 0 이거나 모르면(불러오는 중·실패) 위의 말 그대로다.
+// 기간 없이 같은 보기(같은 범위·지기·견습 포함)의 총 선곡 수(wholeCount)가 0 이면 '전체 기간에서 보기'는
+// 보이지 않고, 0 보다 크면 '· 전체 기간 230곡'을 견습의 수 뒤, 클럽의 수 앞에 넣는다(단추의 차례).
+// 모르면(불러오는 중·실패) 위의 말과 단추 그대로이고, 기간이 이미 전체 기록이면 그 수는 쓰지 않는다.
 /**
  * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean }} view
  * @param {number | null | undefined} clubCount 같은 기간(지기 없이) 클럽의 총 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 이 지기의 견습 포함 총 선곡 수
+ * @param {number | null | undefined} [wholeCount] 기간 없이 같은 보기의 총 선곡 수
  * @returns {{ text: string, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
  */
 export function emptyPeriodState(
 	{ wholePeriod, wholeRecord, individual, includeMentees },
 	clubCount,
-	menteeCount
+	menteeCount,
+	wholeCount
 ) {
 	const plain = emptyPeriodText({ wholePeriod, individual, includeMentees });
-	const widenPeriod = !wholeRecord;
+	const widenPeriod = !wholeRecord && wholeCount !== 0;
 	const widenScope = individual && clubCount !== 0;
 	const widenMentees =
 		individual && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
-	const text = widenMentees
+	const withMentees = widenMentees
 		? `${plain.replace(/\.$/, '')} · 견습으로 ${menteeCount.toLocaleString()}곡.`
 		: plain;
+	const text =
+		widenPeriod && typeof wholeCount === 'number' && wholeCount > 0
+			? `${withMentees.replace(/\.$/, '')} · 전체 기간 ${wholeCount.toLocaleString()}곡`
+			: withMentees;
 	if (widenScope && typeof clubCount === 'number')
 		return {
 			text: `${text.replace(/\.$/, '')} · 클럽 전체 ${clubCount.toLocaleString()}곡`,
