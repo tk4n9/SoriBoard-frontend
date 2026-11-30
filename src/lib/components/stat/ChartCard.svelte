@@ -59,6 +59,8 @@
 	$: hasData = data && data.labels && data.labels.length > 0;
 	// 불러오는 동안 data 는 아직 이전 필터의 것이고 차트는 내려가 있으므로 저장을 막는다.
 	$: canExport = hasData && !loading;
+	// 빈 카드는 한 줄뿐이므로 차트의 높이를 지키지 않는다(불러오는 중·실패는 차트가 올 자리라 그대로, TableCard 와 같다).
+	$: compact = !loading && !error && !hasData;
 	$: shownTable =
 		table ??
 		(hasData
@@ -113,10 +115,10 @@
 		</button>
 	</div>
 
-	<div class="chart-area">
+	<div class="chart-area" class:compact>
 		{#if loading || error || !hasData}
 			<!-- 제목은 차트가 그리므로, 실패하거나 비었으면 어느 카드인지 여기서 밝힌다. -->
-			<div class="placeholder" class:error={!loading && error}>
+			<div class="placeholder" class:error={!loading && error} class:compact>
 				{placeholderText(title, { loading, error, empty: emptyText || undefined })}
 				{#if !loading && error && retry}
 					<button class="tool-btn" on:click={onRetry} aria-label={`${title} 다시 시도`}>
@@ -219,6 +221,11 @@
 		min-height: 340px;
 		position: relative;
 	}
+	.chart-area.compact {
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+	}
 	/* 차트는 칸 위에 띄워 칸을 채우기만 하고 칸(곧 카드와 그 줄)의 높이를 정하지 않는다. 정하게 두면 정수 px 로
 	   그린 캔버스가 줄을 높이고 그 줄에 맞춰 다시 그려져, 어떤 화면(2배 화면 등)에서는 카드가 끝없이 커진다. */
 	.chart-view {
@@ -249,6 +256,12 @@
 		color: var(--gray-gray-500, #9f9f9f);
 		font-family: var(--medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--medium-font-size, 16px);
+	}
+	/* TableCard 의 빈 카드와 같은 120px. 옆 카드에 맞춰 늘어나면 그 높이를 채운다. */
+	.placeholder.compact {
+		height: auto;
+		min-height: 120px;
+		flex: 1;
 	}
 	.placeholder.error {
 		color: var(--secondary-secondary-800, #95560d);
