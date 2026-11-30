@@ -947,6 +947,14 @@
 		color: var(--gray-gray-500, #9f9f9f);
 		font-family: var(--medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--medium-font-size, 16px);
+		/* 말과 버튼이 한 줄에 다 들어가지 않으면(좁은 창) 버튼을 다음 줄로 넘긴다. 버튼의 말은 끊지 않는다. */
+		flex-wrap: wrap;
+		align-content: center;
+		padding: 0 16px;
+		text-align: center;
+	}
+	.placeholder .tool-btn {
+		white-space: nowrap;
 	}
 	.placeholder.error,
 	.more-error {
