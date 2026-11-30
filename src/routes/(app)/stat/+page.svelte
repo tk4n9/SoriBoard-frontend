@@ -37,7 +37,7 @@
 		diversityTiles,
 		loadStatusText,
 		withPreviousFailure,
-		emptyPeriodText,
+		emptyPeriodState,
 		withEmptyPeriod
 	} from '$lib/statCards.js';
 	import {
@@ -269,11 +269,16 @@
 	// 요약을 받았는데 선곡이 0이면 카드 대신 한 줄로 알린다(작곡가 페이지·학기 결산과 같다).
 	// 불러오는 중(null)·실패에는 카드 그대로다. 카드는 숨은 동안에도 지금처럼 부른다.
 	$: empty = summary?.total_plays === 0;
-	$: emptyText = emptyPeriodText({
-		wholePeriod: period === ALL,
-		individual: scope === 'individual',
-		includeMentees
-	});
+	// 개인이면 같은 기간 클럽의 총 선곡(clubSummary)을 붙이고 넓히는 단추를 보인다(statCards.js).
+	$: emptyState = emptyPeriodState(
+		{
+			wholePeriod: period === ALL,
+			wholeRecord: period === ALL || (period === CUSTOM && !customStart && !customEnd),
+			individual: scope === 'individual',
+			includeMentees
+		},
+		clubSummary?.total_plays
+	);
 	// 칸의 고른정도: 잴 것이 없으면(불러오는 중·실패·센 선곡 없음) null 이고 칸은 '—'다.
 	$: eraEvenness = groupEvenness(tiles?.era);
 	$: genreEvenness = groupEvenness(tiles?.genre);
@@ -764,6 +769,17 @@
 		syncUrl();
 		loadAll();
 	}
+	// 빈 기간에서 기간만 전체 기간으로 넓힌다. 기간 select 로 고른 것과 같다(단추가 사라지므로 포커스는 KPI 칸으로)
+	function widenPeriod(e) {
+		if (document.activeElement === e.currentTarget) summaryRow?.focus();
+		onPeriodChange({ detail: ALL });
+	}
+	// 개인에서 고른 지기가 튼 곡이 없을 때 범위만 전체로 넓힌다. 전체/개인 토글의 전체와 같고 기간은 그대로다
+	// (단추가 사라지므로 포커스는 KPI 칸으로).
+	function widenScope(e) {
+		if (document.activeElement === e.currentTarget) summaryRow?.focus();
+		onScopeChange({ detail: 'all' });
+	}
 	function setDiversityBucket(b) {
 		if (diversityBucket === b) return;
 		diversityBucket = b;
@@ -901,7 +917,7 @@
 	$: loadStatus = withPreviousFailure(
 		scope === 'individual' && !userId
 			? ''
-			: withEmptyPeriod(loadStatusText(loading, errors, cardNames), empty && emptyText),
+			: withEmptyPeriod(loadStatusText(loading, errors, cardNames), empty && emptyState.text),
 		previousFailed.length && !errors.summary ? semesterLabel(previousTarget) : ''
 	);
 	$: timelineData = timeline && timelineView(timeline, endDate);
@@ -1404,7 +1420,21 @@
 		<!-- 고른 기간에 선곡이 없으면 빈 카드들 대신 한 줄(작곡가 페이지·학기 결산과 같다). 열린 패널과 카드의
 		     해시는 숨은 동안 열리지 않는다(패널은 URL에 남아 선곡이 있는 기간에 다시 열린다) -->
 		{#if empty}
-			<div class="empty-hint">{emptyText}</div>
+			<div class="empty-hint">
+				{emptyState.text}
+				{#if emptyState.widenPeriod}
+					<button
+						class="tool-btn"
+						on:click={widenPeriod}
+						title="기간만 전체 기간으로 바꿔 다시 보기">전체 기간에서 보기</button
+					>
+				{/if}
+				{#if emptyState.widenScope}
+					<button class="tool-btn" on:click={widenScope} title="범위만 전체로 바꿔 다시 보기"
+						>전체 통계 보기</button
+					>
+				{/if}
+			</div>
 		{:else}
 			<!-- 키보드·화면 낭독기로 모든 차트를 한 번에 표로 읽는다(카드마다 '표로 보기'를 누르지 않고) -->
 			<div class="view-row">
@@ -1914,6 +1944,9 @@
 		color: var(--gray-gray-500, #9f9f9f);
 		font-family: var(--medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--medium-font-size, 16px);
+	}
+	.empty-hint .tool-btn {
+		margin-left: 12px;
 	}
 	.kpi-row {
 		display: grid;

@@ -12,6 +12,7 @@ import {
 	withPreviousFailure,
 	withFailedLines,
 	emptyPeriodText,
+	emptyPeriodState,
 	withEmptyPeriod
 } from '../../src/lib/statCards.js';
 import { unknownEraNote } from '../../src/lib/statTable.js';
@@ -473,6 +474,69 @@ test('emptyPeriodText: 견습 포함 counts the 지기 as 지기 or 견습 (학�
 		emptyPeriodText({ wholePeriod: true, individual: true, includeMentees: true }),
 		'아직 이 지기가 지기·견습으로 튼 곡이 없습니다.'
 	);
+});
+
+const SEMESTER = { wholePeriod: false, wholeRecord: false };
+const WHOLE = { wholePeriod: true, wholeRecord: true };
+
+test('emptyPeriodState: 전체 view in a 학기 offers 전체 기간 only and ignores the club count', () => {
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887), {
+		text: '이 기간에는 선곡이 없습니다.',
+		widenPeriod: true,
+		widenScope: false
+	});
+});
+
+test('emptyPeriodState: 전체 view over the whole record offers nothing', () => {
+	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: false }, undefined), {
+		text: '아직 선곡이 없습니다.',
+		widenPeriod: false,
+		widenScope: false
+	});
+});
+
+test("emptyPeriodState: 개인 view names the club's count and offers both", () => {
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887), {
+		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 클럽 전체 2,887곡',
+		widenPeriod: true,
+		widenScope: true
+	});
+	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: true }, 5486), {
+		text: '아직 이 지기가 튼 곡이 없습니다 · 클럽 전체 5,486곡',
+		widenPeriod: false,
+		widenScope: true
+	});
+});
+
+test('emptyPeriodState: 견습 포함 keeps its wording and the count', () => {
+	assert.equal(
+		emptyPeriodState({ ...SEMESTER, individual: true, includeMentees: true }, 12).text,
+		'이 기간에는 이 지기가 지기·견습으로 튼 곡이 없습니다 · 클럽 전체 12곡'
+	);
+});
+
+test('emptyPeriodState: 개인 view without the club count (loading or failed) still offers 전체 통계', () => {
+	for (const clubCount of [null, undefined]) {
+		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, clubCount), {
+			text: '이 기간에는 이 지기가 튼 곡이 없습니다.',
+			widenPeriod: true,
+			widenScope: true
+		});
+	}
+});
+
+test('emptyPeriodState: 개인 view where the club played nothing either offers no 전체 통계', () => {
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 0), {
+		text: '이 기간에는 이 지기가 튼 곡이 없습니다.',
+		widenPeriod: true,
+		widenScope: false
+	});
+});
+
+test('emptyPeriodState: 직접 지정 with both dates empty is the whole record', () => {
+	const state = emptyPeriodState({ wholePeriod: false, wholeRecord: true, individual: false });
+	assert.equal(state.widenPeriod, false);
+	assert.equal(state.text, '이 기간에는 선곡이 없습니다.');
 });
 
 test('withEmptyPeriod: while cards load the status stays empty', () => {

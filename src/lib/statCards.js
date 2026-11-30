@@ -125,6 +125,31 @@ export function emptyPeriodText({ wholePeriod, individual, includeMentees = fals
 	return `${when} 이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}튼 곡이 없습니다.`;
 }
 
+// 선곡이 없는 기간의 말과, 그 옆에 보일 넓히는 단추(작곡가 페이지의 composerEmptyText 와 같다).
+// '전체 기간에서 보기'는 기간이 이미 전체 기록(전체 기간, 또는 두 날짜가 빈 직접 지정)이 아니면 보인다.
+// '전체 통계 보기'는 개인에서 같은 기간 클럽 수가 0 이 아니면 보인다. 수를 알면 말에 '· 클럽 전체 N곡'을
+// 붙이고, 모르면(불러오는 중·실패) 수 없이 보인다. 클럽도 0 이면 오늘의 말 그대로이고 보이지 않는다.
+/**
+ * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean }} view
+ * @param {number | null | undefined} clubCount 같은 기간(지기 없이) 클럽의 총 선곡 수
+ * @returns {{ text: string, widenPeriod: boolean, widenScope: boolean }}
+ */
+export function emptyPeriodState(
+	{ wholePeriod, wholeRecord, individual, includeMentees },
+	clubCount
+) {
+	const text = emptyPeriodText({ wholePeriod, individual, includeMentees });
+	const widenPeriod = !wholeRecord;
+	const widenScope = individual && clubCount !== 0;
+	if (widenScope && typeof clubCount === 'number')
+		return {
+			text: `${text.replace(/\.$/, '')} · 클럽 전체 ${clubCount.toLocaleString()}곡`,
+			widenPeriod,
+			widenScope
+		};
+	return { text, widenPeriod, widenScope };
+}
+
 // 선곡이 없는 기간이면 로드 상태 대신 카드 대신 보이는 말을 한다(카드는 보이지 않으므로 그 실패도 말하지 않는다).
 // 상태가 비었으면(불러오는 중) 그대로 둔다. 지난 학기의 말(withPreviousFailure)은 그 뒤에 붙인다.
 /**
