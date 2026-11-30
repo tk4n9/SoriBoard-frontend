@@ -212,8 +212,11 @@
 				if (gen !== cardGeneration) return;
 				data[key] = result;
 				appliedFilters = result.filters;
-				if (key === 'summary' && result.total_plays === 0 && userId && !includeMentees)
-					loadMenteeSummary(id, gen);
+				if (key === 'summary' && result.total_plays === 0 && userId) {
+					if (!includeMentees) loadMenteeSummary(id, gen);
+					if (!composerIsWholeRecord({ period, start: customStart, end: customEnd }))
+						loadMemberWhole(id, gen);
+				}
 			})
 			.catch((e) => {
 				if (gen !== cardGeneration) return;
@@ -292,6 +295,24 @@
 			if (gen === cardGeneration) console.error('작곡가 통계 로딩 실패 (견습 포함 요약)', e);
 		}
 	}
+	// 고른 지기가 이 기간(전체 기간이 아닌)에 이 작곡가를 튼 적이 없으면 같은 지기·견습 포함으로 기간 없이 한 번 더
+	// 센다: '전체 기간에서 보기'가 열 수다. 빈 보기의 말에 '· 전체 기간 20곡'을 달고, 0 이면 그 단추를 두지 않는다
+	// (composerEmptyText). 빈 기간 값은 백엔드가 지정하지 않은 것으로 본다. 카드가 아니다: 실패하면 수만 없다.
+	let memberWholeSummary = null;
+	async function loadMemberWhole(id, gen) {
+		try {
+			const result = await getJson(
+				'summary',
+				id,
+				{ semester_id: '', start: '', end: '' },
+				true,
+				cardAbort.signal
+			);
+			if (gen === cardGeneration) memberWholeSummary = result;
+		} catch (e) {
+			if (gen === cardGeneration) console.error('작곡가 통계 로딩 실패 (지기의 전체 기간 요약)', e);
+		}
+	}
 	$: rankNote = composerRankNote(rank, composerId, summary?.total_plays, previousRank);
 	// 줄의 첫머리(많이 튼 작곡가 3위)는 통계의 그 표로 가는 링크다. 표에 없는 '100위 밖'은 글 그대로 둔다.
 	$: rankLead = composerRankLead(rank, composerId);
@@ -316,6 +337,7 @@
 		rank = null;
 		clubSummary = null;
 		menteeSummary = null;
+		memberWholeSummary = null;
 		timelineBucket = nextTimelineBucket();
 		loading = Object.fromEntries(CARD_KEYS.map((key) => [key, Boolean(id)]));
 		loadPreviousSummary();
@@ -884,10 +906,13 @@
 	// 기간에 이 작곡가의 선곡이 없을 때 카드 대신 보이는 말. 화면 낭독기의 로드 상태도 같은 말을 한다.
 	// 지기를 골랐으면 같은 기간 클럽 전체의 수를 붙이고 '전체 지기에서 보기'를 둔다(클럽도 0 이면 두지 않는다).
 	// 견습으로 들어간 타임에서 튼 곡이 있으면(menteeSummary) 그 수와 '견습 포함해 보기'를 먼저 둔다.
+	// 전체 기간이 아니면 '전체 기간에서 보기'가 열 수(전체는 이 작곡가의 전체 기록 wholeSummary, 개인은 같은 지기의
+	// memberWholeSummary)를 그 사이에 넣고, 0 이면 그 단추를 두지 않는다.
 	$: emptyState = composerEmptyText(
-		{ period, userId, includeMentees },
+		{ period, start: customStart, end: customEnd, userId, includeMentees },
 		clubSummary?.total_plays,
-		menteeSummary?.total_plays
+		menteeSummary?.total_plays,
+		userId ? memberWholeSummary?.total_plays : wholeSummary?.total_plays
 	);
 	// 화면 낭독기에 알릴 로드 상태(통계와 같다): 작곡가 정보나 카드를 불러오는 동안과 작곡가를 찾을 수 없을 때는
 	// 비우고, 다 끝나면 실패한 카드의 이름(페이지 순서)이나 다 불러왔음을, 선곡이 없는 기간이면 그 말을 한다.
@@ -1234,8 +1259,8 @@
 						>견습 포함해 보기</button
 					>
 				{/if}
-				<!-- 지기를 빼면 전체 기간(또는 날짜가 빈 직접 지정)이 전체 기록이다: 그때는 넓힐 기간이 없다 -->
-				{#if !composerIsWholeRecord({ period, start: customStart, end: customEnd })}
+				<!-- 전체 기간(또는 날짜가 빈 직접 지정)이면 넓힐 기간이 없고, 전체 기간도 0 곡이면 열 것이 없다 -->
+				{#if emptyState.widenPeriod}
 					<button
 						class="tool-btn"
 						on:click={widenPeriod}

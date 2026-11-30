@@ -131,30 +131,38 @@ export function composerIsWholeRecord({ period, start = '', end = '', userId = n
 // 견습 포함을 끄고 고른 지기가 같은 기간 견습으로 들어간 타임에서 이 작곡가를 튼 적이 있으면(menteeCount > 0)
 // '· 견습으로 100곡'을 클럽 수 앞에 넣고 '견습 포함해 보기'(widenMentees)를 보인다(학기 결산의 reportEmptyText 와 같다).
 // 그 수를 모르거나 0 이거나 견습 포함이 이미 켜져 있으면 오늘의 말 그대로이고 보이지 않는다.
+// 기간이 전체 기간(또는 날짜가 둘 다 빈 직접 지정)이 아니면 '전체 기간에서 보기'(widenPeriod)를 보인다. 그 단추가
+// 열 수(wholeCount: 같은 지기·견습 포함, 기간 없이)를 알면 '· 전체 기간 52곡'을 견습 수 뒤, 클럽 수 앞에 넣는다.
+// 그 수가 0 이면 단추를 보이지 않고, 전체 지기면 '아직 이 작곡가의 곡을 튼 적이 없습니다.'라고 한다(개인은 오늘의 말).
+// 수를 모르면(불러오는 중·실패) 오늘의 말과 단추 그대로다. 말은 클럽이나 전체 기간의 수로 끝나면 마침표가 없다.
 /**
- * @param {{ period: string, userId?: number | string | null, includeMentees?: boolean }} filter
+ * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean }} filter
  * @param {number | null | undefined} clubCount 같은 기간(지기·견습 없이) 클럽이 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 같은 지기가 견습 포함으로 이 작곡가를 튼 선곡 수
- * @returns {{ text: string, widenMember: boolean, widenMentees: boolean }}
+ * @param {number | null | undefined} [wholeCount] 같은 지기·견습 포함으로 기간 없이 이 작곡가를 튼 선곡 수
+ * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenPeriod: boolean }}
  */
 export function composerEmptyText(
-	{ period, userId = null, includeMentees = false },
+	{ period, start = '', end = '', userId = null, includeMentees = false },
 	clubCount,
-	menteeCount
+	menteeCount,
+	wholeCount
 ) {
+	const wholePeriod = period === ALL || (period === CUSTOM && !start && !end);
+	const widenPeriod = !wholePeriod && wholeCount !== 0;
+	const showsWhole = widenPeriod && typeof wholeCount === 'number';
+	const never = period === ALL || (!wholePeriod && !userId && wholeCount === 0);
 	const widenMentees =
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
-	const text =
-		`${period === ALL ? '아직' : '이 기간에는'} ${userId ? '이 지기가 ' : ''}이 작곡가의 곡을 튼 적이 없습니다` +
-		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString()}곡` : '');
 	const widenMember = !!userId && clubCount !== 0;
-	if (widenMember && typeof clubCount === 'number')
-		return {
-			text: `${text} · 클럽 전체 ${clubCount.toLocaleString()}곡`,
-			widenMember,
-			widenMentees
-		};
-	return { text: `${text}.`, widenMember, widenMentees };
+	const showsClub = widenMember && typeof clubCount === 'number';
+	const text =
+		`${never ? '아직' : '이 기간에는'} ${userId ? '이 지기가 ' : ''}이 작곡가의 곡을 튼 적이 없습니다` +
+		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString()}곡` : '') +
+		(showsWhole ? ` · 전체 기간 ${wholeCount.toLocaleString()}곡` : '') +
+		(showsClub ? ` · 클럽 전체 ${clubCount.toLocaleString()}곡` : '') +
+		(showsWhole || showsClub ? '' : '.');
+	return { text, widenMember, widenMentees, widenPeriod };
 }
 
 // 처음·마지막 튼 날 칸 아래의 줄: 기간·지기 없는 stats/summary(whole)의 날짜. 보기가 전체 기록이거나

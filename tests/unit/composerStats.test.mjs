@@ -1183,17 +1183,20 @@ test('composerEmptyText: 지기를 고르지 않으면 오늘의 말이고 지�
 	assert.deepEqual(composerEmptyText({ period: 'all', userId: null }, null), {
 		text: '아직 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: false
 	});
 	assert.deepEqual(composerEmptyText({ period: '12', userId: null }, 12), {
 		text: '이 기간에는 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: true
 	});
 	assert.deepEqual(composerEmptyText({ period: 'current' }, undefined), {
 		text: '이 기간에는 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: true
 	});
 });
 
@@ -1201,12 +1204,14 @@ test('composerEmptyText: 지기를 골랐고 클럽이 튼 적이 있으면 그 
 	assert.deepEqual(composerEmptyText({ period: '12', userId: '7' }, 12), {
 		text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 클럽 전체 12곡',
 		widenMember: true,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: true
 	});
 	assert.deepEqual(composerEmptyText({ period: 'all', userId: 7 }, 1234), {
 		text: `아직 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 클럽 전체 ${(1234).toLocaleString()}곡`,
 		widenMember: true,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: false
 	});
 	assert.equal(
 		composerEmptyText({ period: 'custom', userId: '7' }, 1).text,
@@ -1219,23 +1224,27 @@ test('composerEmptyText: 클럽 수를 모르면 수 없이 지기 버튼, 클�
 		assert.deepEqual(composerEmptyText({ period: '12', userId: '7' }, unknown), {
 			text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다.',
 			widenMember: true,
-			widenMentees: false
+			widenMentees: false,
+			widenPeriod: true
 		});
 		assert.deepEqual(composerEmptyText({ period: 'all', userId: '7' }, unknown), {
 			text: '아직 이 지기가 이 작곡가의 곡을 튼 적이 없습니다.',
 			widenMember: true,
-			widenMentees: false
+			widenMentees: false,
+			widenPeriod: false
 		});
 	}
 	assert.deepEqual(composerEmptyText({ period: '12', userId: '7' }, 0), {
 		text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: true
 	});
 	assert.deepEqual(composerEmptyText({ period: 'all', userId: '7' }, 0), {
 		text: '아직 이 지기가 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: false
 	});
 });
 
@@ -1246,20 +1255,23 @@ test('composerEmptyText: 견습으로 튼 곡이 있으면 그 수를 클럽 수
 		{
 			text: `이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 100곡 · 클럽 전체 ${club}곡`,
 			widenMember: true,
-			widenMentees: true
+			widenMentees: true,
+			widenPeriod: true
 		}
 	);
 	for (const unknown of [null, undefined]) {
 		assert.deepEqual(composerEmptyText({ period: '4', userId: 7 }, unknown, 100), {
 			text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 100곡.',
 			widenMember: true,
-			widenMentees: true
+			widenMentees: true,
+			widenPeriod: true
 		});
 	}
 	assert.deepEqual(composerEmptyText({ period: 'all', userId: '7' }, 1268, 1234), {
 		text: `아직 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 ${(1234).toLocaleString()}곡 · 클럽 전체 ${club}곡`,
 		widenMember: true,
-		widenMentees: true
+		widenMentees: true,
+		widenPeriod: false
 	});
 });
 
@@ -1267,7 +1279,8 @@ test('composerEmptyText: 견습 수가 0·모름이거나 견습 포함이 켜�
 	const today = {
 		text: `이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 클럽 전체 ${(1268).toLocaleString()}곡`,
 		widenMember: true,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: true
 	};
 	for (const mentee of [0, null, undefined])
 		assert.deepEqual(composerEmptyText({ period: '4', userId: '7' }, 1268, mentee), today);
@@ -1278,7 +1291,8 @@ test('composerEmptyText: 견습 수가 0·모름이거나 견습 포함이 켜�
 	assert.deepEqual(composerEmptyText({ period: 'all', userId: '7', includeMentees: true }, 0, 5), {
 		text: '아직 이 지기가 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: false
 	});
 });
 
@@ -1286,6 +1300,126 @@ test('composerEmptyText: 전체 지기면 견습 버튼이 없다', () => {
 	assert.deepEqual(composerEmptyText({ period: '4', userId: null }, 1268, 100), {
 		text: '이 기간에는 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
-		widenMentees: false
+		widenMentees: false,
+		widenPeriod: true
 	});
+});
+
+test('composerEmptyText: 전체 기간에서 보기가 열 수를 알면 그 수, 전체 지기면 마지막에 마침표 없이', () => {
+	assert.deepEqual(composerEmptyText({ period: '4', userId: null }, null, undefined, 52), {
+		text: '이 기간에는 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 52곡',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: true
+	});
+	assert.deepEqual(
+		composerEmptyText({ period: 'custom', start: '2026-03-01', end: '' }, null, null, 1234),
+		{
+			text: `이 기간에는 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 ${(1234).toLocaleString()}곡`,
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true
+		}
+	);
+});
+
+test('composerEmptyText: 개인이면 전체 기간 수를 견습 수 뒤, 클럽 수 앞에 넣는다', () => {
+	assert.deepEqual(composerEmptyText({ period: '4', userId: '7' }, 52, 3, 20), {
+		text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 3곡 · 전체 기간 20곡 · 클럽 전체 52곡',
+		widenMember: true,
+		widenMentees: true,
+		widenPeriod: true
+	});
+	assert.deepEqual(composerEmptyText({ period: 'current', userId: 7 }, 0, 0, 20), {
+		text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 20곡',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: true
+	});
+	// 클럽 수를 모르면 전체 기간 수로 끝난다(마침표 없이).
+	assert.equal(
+		composerEmptyText({ period: '4', userId: '7' }, null, 3, 20).text,
+		'이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 3곡 · 전체 기간 20곡'
+	);
+	// 견습 포함이 켜져 있으면 그 수는 견습으로 든 타임까지 센 것이고, 견습 수는 없다.
+	assert.deepEqual(
+		composerEmptyText({ period: '4', userId: '7', includeMentees: true }, 52, 3, 20),
+		{
+			text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 20곡 · 클럽 전체 52곡',
+			widenMember: true,
+			widenMentees: false,
+			widenPeriod: true
+		}
+	);
+});
+
+test('composerEmptyText: 전체 기간도 0 곡이면 그 단추가 없고, 전체 지기면 아직 …', () => {
+	assert.deepEqual(composerEmptyText({ period: '4', userId: null }, null, undefined, 0), {
+		text: '아직 이 작곡가의 곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false
+	});
+	assert.deepEqual(composerEmptyText({ period: 'custom', end: '2026-06-30' }, null, null, 0), {
+		text: '아직 이 작곡가의 곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false
+	});
+	// 개인은 오늘의 말 그대로다: 견습으로만 튼 지기면 견습 수와 클럽 수만.
+	assert.deepEqual(composerEmptyText({ period: '4', userId: '7' }, 1268, 100, 0), {
+		text: `이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 100곡 · 클럽 전체 ${(1268).toLocaleString()}곡`,
+		widenMember: true,
+		widenMentees: true,
+		widenPeriod: false
+	});
+	assert.deepEqual(composerEmptyText({ period: '4', userId: '7' }, 0, 0, 0), {
+		text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false
+	});
+});
+
+test('composerEmptyText: 전체 기간 수를 모르면(불러오는 중·실패) 오늘의 말과 단추', () => {
+	for (const unknown of [null, undefined]) {
+		assert.deepEqual(composerEmptyText({ period: '4', userId: null }, null, null, unknown), {
+			text: '이 기간에는 이 작곡가의 곡을 튼 적이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true
+		});
+		assert.deepEqual(composerEmptyText({ period: '4', userId: '7' }, 52, 3, unknown), {
+			text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 3곡 · 클럽 전체 52곡',
+			widenMember: true,
+			widenMentees: true,
+			widenPeriod: true
+		});
+	}
+});
+
+test('composerEmptyText: 전체 기간이나 날짜가 빈 직접 지정이면 수와 상관없이 기간 단추도 수도 없다', () => {
+	for (const whole of [52, 0, null, undefined]) {
+		assert.deepEqual(composerEmptyText({ period: 'all', userId: null }, null, null, whole), {
+			text: '아직 이 작곡가의 곡을 튼 적이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: false
+		});
+		assert.deepEqual(
+			composerEmptyText({ period: 'custom', start: '', end: '' }, null, null, whole),
+			{
+				text: '이 기간에는 이 작곡가의 곡을 튼 적이 없습니다.',
+				widenMember: false,
+				widenMentees: false,
+				widenPeriod: false
+			}
+		);
+		assert.deepEqual(composerEmptyText({ period: 'all', userId: '7' }, 52, 3, whole), {
+			text: '아직 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 3곡 · 클럽 전체 52곡',
+			widenMember: true,
+			widenMentees: true,
+			widenPeriod: false
+		});
+	}
 });
