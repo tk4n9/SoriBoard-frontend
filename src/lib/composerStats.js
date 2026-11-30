@@ -10,6 +10,7 @@ import { periodTitle } from './statTitle.js';
 import { spansSemesters } from './statBucket.js';
 import { firstsTable } from './semesterReport.js';
 import { tableCsv } from './csvTable.js';
+import { ERAS, catalogEraHref } from './composerCatalog.js';
 
 const ID = /^[1-9]\d*$/;
 const UNKNOWN_ERA = '미상';
@@ -349,13 +350,24 @@ export function composerRankNote(envelope, composerId, plays, previous = null) {
 	return `${rankLeadText(current.place)}${before} · 이 기간 선곡 ${formatCount(total)}곡 중 ${formatCount(count)}곡 (${share})`;
 }
 
-// 머리말의 '시대 · 출생 연도'. composers/<id>/ 의 era 는 출생 연도와 보정값으로 정한 시대다.
+// 머리말의 '시대 · 출생 연도'를 둘로: era('바로크', '시대 미상'), eraHref(그 시대의 작곡가 정리,
+// ?era=바로크 · ?era=미상; era 가 없거나 ERAS 밖이면 null = 글자 그대로), born('1685년생').
+// composers/<id>/ 의 era 는 출생 연도와 보정값으로 정한 시대다.
+/** @param {{ era?: string | null, birth_year?: number | null } | null | undefined} composer */
+export function composerFactsParts(composer) {
+	if (!composer) return null;
+	const raw = composer.era ?? '';
+	const era = raw && raw !== UNKNOWN_ERA ? raw : '시대 미상';
+	const eraHref = ERAS.includes(raw) ? catalogEraHref('/stat/composers', raw) : null;
+	const born = composer.birth_year != null ? `${composer.birth_year}년생` : '출생 연도 미상';
+	return { era, eraHref, born };
+}
+
+// 머리말의 '시대 · 출생 연도'(글자만).
 /** @param {{ era?: string | null, birth_year?: number | null } | null | undefined} composer */
 export function composerFacts(composer) {
-	if (!composer) return '';
-	const era = composer.era && composer.era !== UNKNOWN_ERA ? composer.era : '시대 미상';
-	const born = composer.birth_year != null ? `${composer.birth_year}년생` : '출생 연도 미상';
-	return `${era} · ${born}`;
+	const parts = composerFactsParts(composer);
+	return parts ? `${parts.era} · ${parts.born}` : '';
 }
 
 // 선곡 카드의 stats/timeline bucket: 기간이 여러 학기에 걸치면(전체 기간, 학기를 넘는 직접 지정) 학기별,

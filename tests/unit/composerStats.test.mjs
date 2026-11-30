@@ -22,6 +22,7 @@ import {
 	RANK_LIMIT,
 	composerSemesterLinks,
 	composerFacts,
+	composerFactsParts,
 	composerTimelineBucket,
 	composerWorkName,
 	composerWorksTable,
@@ -97,6 +98,46 @@ test('facts name the era and the birth year, or say they are unknown', () => {
 	assert.equal(composerFacts({ era: '낭만', birth_year: null }), '낭만 · 출생 연도 미상');
 	assert.equal(composerFacts({ birth_year: 1685 }), '시대 미상 · 1685년생');
 	assert.equal(composerFacts(null), '');
+});
+
+test('facts parts: the era links to 작곡가 정리 at that 시대, the birth year stays text', () => {
+	assert.deepEqual(composerFactsParts({ era: '바로크', birth_year: 1685 }), {
+		era: '바로크',
+		eraHref: '/stat/composers?era=%EB%B0%94%EB%A1%9C%ED%81%AC',
+		born: '1685년생'
+	});
+	assert.deepEqual(composerFactsParts({ era: '미상', birth_year: null }), {
+		era: '시대 미상',
+		eraHref: '/stat/composers?era=%EB%AF%B8%EC%83%81',
+		born: '출생 연도 미상'
+	});
+	assert.equal(composerFactsParts(null), null);
+});
+
+test('facts parts: no link when the era is missing or not one of ERAS', () => {
+	for (const era of [null, undefined, '', '르네상스']) {
+		const parts = composerFactsParts({ era, birth_year: 1685 });
+		assert.equal(parts?.eraHref, null, String(era));
+		assert.equal(parts?.born, '1685년생');
+	}
+	assert.equal(composerFactsParts({ birth_year: null })?.era, '시대 미상');
+	assert.equal(composerFactsParts({ era: '르네상스', birth_year: null })?.era, '르네상스');
+	assert.equal(composerFacts({ era: '르네상스', birth_year: 1500 }), '르네상스 · 1500년생');
+});
+
+test('facts: the text is the parts joined, as before', () => {
+	for (const composer of [
+		{ era: '바로크', birth_year: 1685 },
+		{ era: '미상', birth_year: null },
+		{ era: null, birth_year: 1685 },
+		{ era: '르네상스', birth_year: null }
+	]) {
+		const { era, born } = /** @type {{ era: string, born: string }} */ (
+			composerFactsParts(composer)
+		);
+		assert.equal(composerFacts(composer), `${era} · ${born}`);
+	}
+	assert.equal(composerFacts({ era: '바로크', birth_year: 1685 }), '바로크 · 1685년생');
 });
 
 test('the 선곡 card is 학기별 across several 학기 and 월별 inside one', () => {

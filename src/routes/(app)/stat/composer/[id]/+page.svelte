@@ -98,7 +98,7 @@
 		composerRequestedHref,
 		composerRankLinks,
 		composerSemesterLinks,
-		composerFacts,
+		composerFactsParts,
 		composerTimelineBucket,
 		composerWorksTable,
 		composerWorkName,
@@ -659,6 +659,8 @@
 	$: memberText = memberFileText({ userId, name: userName, includeMentees });
 	// 탭 제목과 내려받는 파일 이름에 작곡가와, 기본값이 아닌 기간·지기를 넣는다(이름을 못 받았으면 '작곡가 #id').
 	$: tabTitle = pageTitle(composer?.name, period === ALL ? '' : periodName, memberText, '작곡가');
+	// 머리말의 '바로크 · 1685년생': 시대는 그 시대의 작곡가 정리로 가는 링크(ERAS 밖이면 글자)
+	$: facts = composerFactsParts(composer);
 	$: fileTag = [
 		composer ? composer.name : `작곡가 #${composerId}`,
 		period === ALL ? '' : periodText,
@@ -896,8 +898,15 @@
 	<header class="page-header">
 		<div class="title-group">
 			<h1 tabindex="-1" bind:this={heading}>{title}</h1>
-			{#if composer}
-				<span class="facts">{composerFacts(composer)}</span>
+			{#if facts}
+				<!-- 시대는 그 시대의 작곡가 정리(?era=바로크)로 간다. 출생 연도는 글자 그대로 -->
+				<span class="facts"
+					>{#if facts.eraHref}<a
+							class="era-link"
+							href={facts.eraHref}
+							title="작곡가 정리에서 {facts.era} 작곡가 보기">{facts.era}</a
+						>{:else}{facts.era}{/if} · {facts.born}</span
+				>
 			{/if}
 			{#if composerId && !notFound}
 				<span class="facts">{periodText}</span>
@@ -1468,6 +1477,12 @@
 		text-underline-offset: 3px;
 		white-space: nowrap;
 	}
+	/* 머리말 '바로크 · 1685년생'의 시대: .page-link 와 같은 색·밑줄. 종이에서는 .page-link 와 달리
+	   숨기지 않고 .facts 의 글자로 싣는다(아래 @media print) */
+	.era-link {
+		color: var(--primary-primary-800, #6a5134);
+		text-underline-offset: 3px;
+	}
 	.empty-hint {
 		text-align: center;
 		padding: 80px 0;
@@ -1686,6 +1701,11 @@
 		.drill-hint,
 		.composer-page :global(.tool-btn) {
 			display: none !important;
+		}
+		/* 머리말의 시대 링크는 '바로크 · 1685년생'의 글자로 남긴다 */
+		.title-group .era-link {
+			color: inherit;
+			text-decoration: none;
 		}
 		/* 통계와 같은 작은 칸: A4 폭의 여섯 칸에서 '마지막으로 튼 날'이 낱말 사이에서만 줄을 바꾸게.
 		   날짜(.kpi-value.small)는 제 크기 그대로 */
