@@ -240,6 +240,17 @@ export function menteePlaysParams(filter, current) {
 	return playsParams({ ...filter, includeMentees: true }, current, 0, 1);
 }
 
+// 빈 목록과 같은 조건(검색·지기·견습 포함·신청곡·id 필터)에서 기간만 전체 기간으로 바꾼 선곡 수를 묻는 쿼리.
+// 수만 쓰므로 한 행(limit=1)만 받는다. 이미 전체 기간이면 null 이다.
+/**
+ * @param {HistoryFilter} filter
+ * @param {{ start: string, end: string }} current
+ */
+export function wholePeriodPlaysParams(filter, current) {
+	if (filter.period === ALL) return null;
+	return playsParams({ ...filter, period: ALL }, current, 0, 1);
+}
+
 // id 필터의 이름을 찾는 요청: 그 대상으로 거른 전체 기간의 순위(stats/<card>). 이름은 URL에
 // 두지 않는다(이름은 겹칠 수 있고, 링크가 틀린 이름을 보이면 안 된다). 필터가 없으면 null.
 /** @param {HistoryTarget | null | undefined} target */
@@ -344,7 +355,11 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
 
 // 빈 목록의 말과, '전체 지기에서 찾기'(지기만 풀기)를 보일지. 지기를 골랐고 같은 조건의 클럽 수가
 // 0 이 아니면 보인다: 수를 알면 말에 넣고, 모르면(불러오는 중·실패) 수 없이 보인다. 클럽도 0 이거나
-// 시작하지 않은 학기면 오늘의 말 그대로이고 보이지 않는다. '전체 기간에서 찾기'는 페이지가 기간으로 정한다.
+// 시작하지 않은 학기면 오늘의 말 그대로이고 보이지 않는다.
+// '전체 기간에서 찾기'(widenPeriod)는 전체 기간이 아니고 같은 조건에서 기간만 전체 기간으로 바꾼 선곡 수
+// (wholeCount)가 0 이 아니면 보인다. 그 수가 0 보다 크면 '· 전체 기간 12곡'을 견습의 수 뒤, 클럽의 수 앞에
+// (버튼과 같은 차례로) 넣고, 시작하지 않은 학기면 '아직 시작하지 않은 학기입니다' 뒤에 넣는다. 모르면(불러오는
+// 중·실패) 수 없이 보인다.
 // 신청곡만(requested 'true')이면 말의 '선곡'이 '신청곡'이 된다(클럽 수도 신청곡 수다). 신청곡 필터가
 // 있으면('true'·'false') '신청곡 포함해 찾기'(widenRequested)를 보인다. 시작하지 않은 학기면 보이지 않는다.
 // 견습 포함이 꺼져 있고 같은 조건에서 이 지기가 견습으로 들어간 타임까지 센 선곡 수(menteeCount)가 0 보다 크면
@@ -355,20 +370,29 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
  *   requested?: string, includeMentees?: boolean }} filter
  * @param {number | null | undefined} clubCount 같은 조건(지기·견습 없이)의 클럽 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 조건에서 이 지기의 견습 포함 선곡 수
- * @returns {{ text: string, widenMember: boolean, widenRequested: boolean, widenMentees: boolean }}
+ * @param {number | null | undefined} [wholeCount] 같은 조건에서 기간만 전체 기간으로 바꾼 선곡 수
+ * @returns {{ text: string, widenMember: boolean, widenRequested: boolean, widenMentees: boolean,
+ *   widenPeriod: boolean }}
  */
 export function emptyListText(
 	{ period, userId, upcoming, requested = '', includeMentees = false },
 	clubCount,
-	menteeCount
+	menteeCount,
+	wholeCount
 ) {
 	const wholePeriod = period === ALL;
+	const widenPeriod = !wholePeriod && wholeCount !== 0;
+	const whole =
+		widenPeriod && typeof wholeCount === 'number' && wholeCount > 0
+			? ` · 전체 기간 ${wholeCount.toLocaleString()}곡`
+			: '';
 	if (upcoming && !wholePeriod)
 		return {
-			text: '아직 시작하지 않은 학기입니다.',
+			text: whole ? `아직 시작하지 않은 학기입니다${whole}` : '아직 시작하지 않은 학기입니다.',
 			widenMember: false,
 			widenRequested: false,
-			widenMentees: false
+			widenMentees: false,
+			widenPeriod
 		};
 	const where = wholePeriod ? '' : '이 기간에는 ';
 	const noun = requested === 'true' ? '신청곡' : '선곡';
@@ -378,20 +402,14 @@ export function emptyListText(
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
 	const mine = `${where}이 지기의 ${noun}이 없습니다`;
 	const mentees = widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString()}곡` : '';
+	const flags = { widenMember, widenRequested, widenMentees, widenPeriod };
 	if (widenMember && typeof clubCount === 'number')
 		return {
-			text: `${mine}${mentees} · 클럽 전체 ${clubCount.toLocaleString()}곡`,
-			widenMember,
-			widenRequested,
-			widenMentees
+			text: `${mine}${mentees}${whole} · 클럽 전체 ${clubCount.toLocaleString()}곡`,
+			...flags
 		};
-	if (widenMentees) return { text: `${mine}${mentees}`, widenMember, widenRequested, widenMentees };
-	return {
-		text: `${where}조건에 맞는 ${noun}이 없습니다`,
-		widenMember,
-		widenRequested,
-		widenMentees
-	};
+	if (widenMentees) return { text: `${mine}${mentees}${whole}`, ...flags };
+	return { text: `${where}조건에 맞는 ${noun}이 없습니다${whole}`, ...flags };
 }
 
 // 조건에 맞는 선곡을 모두 받는다(CSV 저장). fetchPage(offset) 은 plays/ 의 한 쪽

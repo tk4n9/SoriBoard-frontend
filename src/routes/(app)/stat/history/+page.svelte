@@ -26,6 +26,7 @@
 		playsParams,
 		clubPlaysParams,
 		menteePlaysParams,
+		wholePeriodPlaysParams,
 		appendPage,
 		fetchAllPlays,
 		playCsvRow,
@@ -93,6 +94,10 @@
 	// 둔다. 없으면(목록에 행이 있다·전체 지기·견습 포함·불러오는 중·실패) null.
 	/** @type {number | null} */
 	let menteeCount = null;
+	// 전체 기간이 아닌 빈 목록에서, 같은 조건으로 기간만 전체 기간으로 바꿨을 때의 선곡 수. 보이는 목록의 것만
+	// 둔다. 없으면(목록에 행이 있다·전체 기간·불러오는 중·실패) null.
+	/** @type {number | null} */
+	let wholeCount = null;
 	let shownList = 0; // 보이는 목록을 부른 load 의 requestId
 	let offset = 0; // 지금까지 받은 행 수(다음 쪽의 offset)
 	let loading = false;
@@ -162,12 +167,16 @@
 				shownList = id;
 				clubCount = club ?? null;
 				menteeCount = null;
+				wholeCount = null;
 				// 새 목록은 맨 위부터 보인다(상자가 남아 있으면 스크롤을 되돌린다).
 				if (listScroll) listScroll.scrollTop = 0;
 			}
 			count = result.count;
-			if (!more && result.count === 0 && !upcoming)
-				loadMenteeCount(menteePlaysParams(wanted, current), clubSignal, id);
+			if (!more && result.count === 0) {
+				if (!upcoming)
+					loadCount(menteePlaysParams(wanted, current), clubSignal, id, (n) => (menteeCount = n));
+				loadCount(wholePeriodPlaysParams(wanted, current), clubSignal, id, (n) => (wholeCount = n));
+			}
 		} catch (e) {
 			if (id !== requestId) return false;
 			console.error('선곡 기록 로딩 실패', e);
@@ -181,6 +190,7 @@
 				shownList = 0;
 				clubCount = null;
 				menteeCount = null;
+				wholeCount = null;
 			}
 		} finally {
 			if (id === requestId) {
@@ -191,21 +201,23 @@
 		return true;
 	}
 
-	// 빈 목록(지기를 골랐고 견습 포함이 꺼짐)이면 같은 조건에서 견습 포함을 켠 선곡 수를 묻는다. 클럽 수와 같은
-	// 신호(clubSignal)를 써서 다음 새 목록이 끊고, 그 목록(id)이 아직 보일 때만 쓴다. 실패하면 null 로 둔다.
+	// 빈 목록이면 같은 조건에서 견습 포함을 켠 선곡 수(지기를 골랐고 견습 포함이 꺼짐)와, 기간만 전체 기간으로
+	// 바꾼 선곡 수(전체 기간이 아님)를 묻는다. 클럽 수와 같은 신호(clubSignal)를 써서 다음 새 목록이 끊고, 그
+	// 목록(id)이 아직 보일 때만 set 으로 쓴다. 실패하면 null 로 둔다. query 가 null 이면 묻지 않는다.
 	/**
 	 * @param {URLSearchParams | null} query
 	 * @param {AbortSignal} signal
 	 * @param {number} id
+	 * @param {(count: number | null) => void} set
 	 */
-	function loadMenteeCount(query, signal, id) {
+	function loadCount(query, signal, id, set) {
 		if (!query) return;
 		fetch(`/api/plays?${query}`, { signal })
 			.then((res) => (res.ok ? res.json() : null))
 			.then((result) => (typeof result?.count === 'number' ? result.count : null))
 			.catch(() => null)
 			.then((answer) => {
-				if (!signal.aborted && shownList === id) menteeCount = answer;
+				if (!signal.aborted && shownList === id) set(answer);
 			});
 	}
 
@@ -540,12 +552,13 @@
 		});
 	$: hasMore = count !== null && offset < count;
 	$: shareText = clubShareText(count, clubCount, '곡');
-	// 빈 목록의 말과 '견습 포함해 찾기'·'전체 지기에서 찾기'·'신청곡 포함해 찾기'. clubCount·menteeCount 는 보이는
-	// 목록의 것이라 늦게 와도 그 목록과 맞는다.
+	// 빈 목록의 말과 '견습 포함해 찾기'·'전체 기간에서 찾기'·'전체 지기에서 찾기'·'신청곡 포함해 찾기'.
+	// clubCount·menteeCount·wholeCount 는 보이는 목록의 것이라 늦게 와도 그 목록과 맞는다.
 	$: emptyList = emptyListText(
 		{ period, userId, upcoming, requested, includeMentees },
 		clubCount,
-		menteeCount
+		menteeCount,
+		wholeCount
 	);
 	// 인쇄본에만: 불러온 행만 실린다는 말('n / N'과 더 보기·모두 보기가 보일 때와 같은 조건).
 	$: printNote = hasMore ? partialPrintText(rows.length, count) : '';
@@ -730,7 +743,7 @@
 						>견습 포함해 찾기</button
 					>
 				{/if}
-				{#if period !== ALL}
+				{#if emptyList.widenPeriod}
 					<button
 						class="tool-btn"
 						on:click={widenPeriod}
