@@ -270,6 +270,7 @@
 	// 불러오는 중(null)·실패에는 카드 그대로다. 카드는 숨은 동안에도 지금처럼 부른다.
 	$: empty = summary?.total_plays === 0;
 	// 개인이면 같은 기간 클럽의 총 선곡(clubSummary)을 붙이고 넓히는 단추를 보인다(statCards.js).
+	// 견습 포함이 꺼져 있으면 그 지기가 견습으로 든 타임까지 센 선곡(menteeSummary)도 붙인다.
 	$: emptyState = emptyPeriodState(
 		{
 			wholePeriod: period === ALL,
@@ -277,7 +278,8 @@
 			individual: scope === 'individual',
 			includeMentees
 		},
-		clubSummary?.total_plays
+		clubSummary?.total_plays,
+		menteeSummary?.total_plays
 	);
 	// 칸의 고른정도: 잴 것이 없으면(불러오는 중·실패·센 선곡 없음) null 이고 칸은 '—'다.
 	$: eraEvenness = groupEvenness(tiles?.era);
@@ -294,6 +296,9 @@
 		if (keys.includes('summary')) {
 			loadPreviousSummary();
 			loadClubSummary();
+			// 견습 포함 선곡은 새 요약이 0 일 때만 부른다: 그 전에는 이전 보기의 수가 남지 않게 비운다.
+			requests.begin(['menteeSummary']);
+			menteeSummary = null;
 		}
 		const id = requests.begin(keys);
 		for (const key of keys) {
@@ -318,6 +323,7 @@
 						// 모든 통계 응답이 적용된 기간(filters)을 돌려준다.
 						appliedFilters = result.filters;
 						openLinkedDrill(key);
+						if (key === 'summary' && data.summary?.total_plays === 0) loadMenteeSummary();
 					}
 				} catch (e) {
 					const failed = latest();
@@ -503,6 +509,26 @@
 			if (requests.isLatest('clubSummary', id)) clubSummary = result;
 		} catch (e) {
 			if (requests.isLatest('clubSummary', id)) console.error('통계 로딩 실패 (클럽 요약)', e);
+		}
+	}
+	// 개인에서 견습 포함이 꺼진 채 고른 지기가 튼 곡이 없으면, 같은 기간 그 지기의 견습 포함 요약을 부른다
+	// (빈 줄의 '· 견습으로 591곡'과 '견습 포함해 보기', statCards.js). 실패하면 그 말과 단추만 없다.
+	let menteeSummary = null;
+	async function loadMenteeSummary() {
+		const id = requests.begin(['menteeSummary']);
+		menteeSummary = null;
+		if (scope !== 'individual' || !userId || includeMentees) return;
+		try {
+			const result = await getJson(
+				'summary',
+				{ include_mentees: 'true' },
+				true,
+				requests.signal(id, ['menteeSummary'])
+			);
+			if (requests.isLatest('menteeSummary', id)) menteeSummary = result;
+		} catch (e) {
+			if (requests.isLatest('menteeSummary', id))
+				console.error('통계 로딩 실패 (견습 포함 요약)', e);
 		}
 	}
 	// 앞 학기가 있으면 같은 줄 끝 괄호에 그 학기의 몫을 붙인다('(지난 학기 9.8%)'). 불러오는 중이거나
@@ -779,6 +805,12 @@
 	function widenScope(e) {
 		if (document.activeElement === e.currentTarget) summaryRow?.focus();
 		onScopeChange({ detail: 'all' });
+	}
+	// 개인에서 고른 지기가 견습으로만 튼 기간이면 견습 포함을 켠다. 견습 포함 칸을 누른 것과 같다
+	// (MemberSelect 의 칸도 따라 켜진다. 단추가 사라지므로 포커스는 KPI 칸으로).
+	function widenMentees(e) {
+		if (document.activeElement === e.currentTarget) summaryRow?.focus();
+		onMemberChange({ detail: { userId, includeMentees: true } });
 	}
 	function setDiversityBucket(b) {
 		if (diversityBucket === b) return;
@@ -1422,6 +1454,11 @@
 		{#if empty}
 			<div class="empty-hint">
 				{emptyState.text}
+				{#if emptyState.widenMentees}
+					<button class="tool-btn" on:click={widenMentees} title="견습 포함을 켜고 다시 보기"
+						>견습 포함해 보기</button
+					>
+				{/if}
 				{#if emptyState.widenPeriod}
 					<button
 						class="tool-btn"

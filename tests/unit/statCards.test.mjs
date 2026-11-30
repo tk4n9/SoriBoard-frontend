@@ -483,7 +483,8 @@ test('emptyPeriodState: 전체 view in a 학기 offers 전체 기간 only and ig
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887), {
 		text: '이 기간에는 선곡이 없습니다.',
 		widenPeriod: true,
-		widenScope: false
+		widenScope: false,
+		widenMentees: false
 	});
 });
 
@@ -491,7 +492,8 @@ test('emptyPeriodState: 전체 view over the whole record offers nothing', () =>
 	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: false }, undefined), {
 		text: '아직 선곡이 없습니다.',
 		widenPeriod: false,
-		widenScope: false
+		widenScope: false,
+		widenMentees: false
 	});
 });
 
@@ -499,12 +501,14 @@ test("emptyPeriodState: 개인 view names the club's count and offers both", () 
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887), {
 		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 클럽 전체 2,887곡',
 		widenPeriod: true,
-		widenScope: true
+		widenScope: true,
+		widenMentees: false
 	});
 	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: true }, 5486), {
 		text: '아직 이 지기가 튼 곡이 없습니다 · 클럽 전체 5,486곡',
 		widenPeriod: false,
-		widenScope: true
+		widenScope: true,
+		widenMentees: false
 	});
 });
 
@@ -520,7 +524,8 @@ test('emptyPeriodState: 개인 view without the club count (loading or failed) s
 		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, clubCount), {
 			text: '이 기간에는 이 지기가 튼 곡이 없습니다.',
 			widenPeriod: true,
-			widenScope: true
+			widenScope: true,
+			widenMentees: false
 		});
 	}
 });
@@ -529,7 +534,8 @@ test('emptyPeriodState: 개인 view where the club played nothing either offers 
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 0), {
 		text: '이 기간에는 이 지기가 튼 곡이 없습니다.',
 		widenPeriod: true,
-		widenScope: false
+		widenScope: false,
+		widenMentees: false
 	});
 });
 
@@ -537,6 +543,67 @@ test('emptyPeriodState: 직접 지정 with both dates empty is the whole record'
 	const state = emptyPeriodState({ wholePeriod: false, wholeRecord: true, individual: false });
 	assert.equal(state.widenPeriod, false);
 	assert.equal(state.text, '이 기간에는 선곡이 없습니다.');
+});
+
+test('emptyPeriodState: 개인 view offers 견습 포함 first when the 지기 played as 견습', () => {
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 591), {
+		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 591곡 · 클럽 전체 2,887곡',
+		widenPeriod: true,
+		widenScope: true,
+		widenMentees: true
+	});
+	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: true }, 5486, 1204), {
+		text: '아직 이 지기가 튼 곡이 없습니다 · 견습으로 1,204곡 · 클럽 전체 5,486곡',
+		widenPeriod: false,
+		widenScope: true,
+		widenMentees: true
+	});
+});
+
+test('emptyPeriodState: 견습 count without the club count ends the sentence after it', () => {
+	for (const clubCount of [null, undefined]) {
+		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, clubCount, 591), {
+			text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 591곡.',
+			widenPeriod: true,
+			widenScope: true,
+			widenMentees: true
+		});
+	}
+});
+
+test('emptyPeriodState: no 견습 offer when the count is 0, unknown, or 견습 포함 is on', () => {
+	for (const menteeCount of [0, null, undefined]) {
+		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887, menteeCount), {
+			text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 클럽 전체 2,887곡',
+			widenPeriod: true,
+			widenScope: true,
+			widenMentees: false
+		});
+		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 0, menteeCount), {
+			text: '이 기간에는 이 지기가 튼 곡이 없습니다.',
+			widenPeriod: true,
+			widenScope: false,
+			widenMentees: false
+		});
+	}
+	assert.deepEqual(
+		emptyPeriodState({ ...SEMESTER, individual: true, includeMentees: true }, 12, 591),
+		{
+			text: '이 기간에는 이 지기가 지기·견습으로 튼 곡이 없습니다 · 클럽 전체 12곡',
+			widenPeriod: true,
+			widenScope: true,
+			widenMentees: false
+		}
+	);
+});
+
+test('emptyPeriodState: 전체 view never offers 견습 포함', () => {
+	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887, 591), {
+		text: '이 기간에는 선곡이 없습니다.',
+		widenPeriod: true,
+		widenScope: false,
+		widenMentees: false
+	});
 });
 
 test('withEmptyPeriod: while cards load the status stays empty', () => {
