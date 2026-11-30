@@ -212,6 +212,8 @@
 				if (gen !== cardGeneration) return;
 				data[key] = result;
 				appliedFilters = result.filters;
+				if (key === 'summary' && result.total_plays === 0 && userId && !includeMentees)
+					loadMenteeSummary(id, gen);
 			})
 			.catch((e) => {
 				if (gen !== cardGeneration) return;
@@ -272,6 +274,24 @@
 			if (gen === cardGeneration) console.error('작곡가 통계 로딩 실패 (클럽 요약)', e);
 		}
 	}
+	// 견습 포함을 끄고 고른 지기가 이 기간에 이 작곡가를 튼 적이 없으면(요약의 총 선곡 0), 같은 지기를 견습 포함으로
+	// 한 번 더 센다: 견습으로 들어간 타임에서 튼 곡이 있으면 빈 보기의 말에 '· 견습으로 100곡'과 '견습 포함해 보기'를
+	// 단다(composerEmptyText, 학기 결산과 같다). 카드가 아니다: 실패하면 수만 없다(클럽 요약과 같다).
+	let menteeSummary = null;
+	async function loadMenteeSummary(id, gen) {
+		try {
+			const result = await getJson(
+				'summary',
+				id,
+				{ include_mentees: 'true' },
+				true,
+				cardAbort.signal
+			);
+			if (gen === cardGeneration) menteeSummary = result;
+		} catch (e) {
+			if (gen === cardGeneration) console.error('작곡가 통계 로딩 실패 (견습 포함 요약)', e);
+		}
+	}
 	$: rankNote = composerRankNote(rank, composerId, summary?.total_plays, previousRank);
 	// 줄의 첫머리(많이 튼 작곡가 3위)는 통계의 그 표로 가는 링크다. 표에 없는 '100위 밖'은 글 그대로 둔다.
 	$: rankLead = composerRankLead(rank, composerId);
@@ -295,6 +315,7 @@
 		wholeError = false;
 		rank = null;
 		clubSummary = null;
+		menteeSummary = null;
 		timelineBucket = nextTimelineBucket();
 		loading = Object.fromEntries(CARD_KEYS.map((key) => [key, Boolean(id)]));
 		loadPreviousSummary();
@@ -342,6 +363,13 @@
 		if (document.activeElement === e.currentTarget) heading?.focus();
 		userId = null;
 		includeMentees = false;
+		applyMember();
+	}
+	// 고른 지기가 견습으로만 이 작곡가를 튼 빈 보기에서 견습 포함을 켠다. 지기 옆 '견습 포함'을 누른 것과 같다
+	// (단추가 사라지므로 포커스는 h1 으로).
+	function widenMentees(e) {
+		if (document.activeElement === e.currentTarget) heading?.focus();
+		includeMentees = true;
 		applyMember();
 	}
 
@@ -855,7 +883,12 @@
 	$: wholeLastLink = composerDayHref(composerId, wholeSummary?.date_end);
 	// 기간에 이 작곡가의 선곡이 없을 때 카드 대신 보이는 말. 화면 낭독기의 로드 상태도 같은 말을 한다.
 	// 지기를 골랐으면 같은 기간 클럽 전체의 수를 붙이고 '전체 지기에서 보기'를 둔다(클럽도 0 이면 두지 않는다).
-	$: emptyState = composerEmptyText({ period, userId }, clubSummary?.total_plays);
+	// 견습으로 들어간 타임에서 튼 곡이 있으면(menteeSummary) 그 수와 '견습 포함해 보기'를 먼저 둔다.
+	$: emptyState = composerEmptyText(
+		{ period, userId, includeMentees },
+		clubSummary?.total_plays,
+		menteeSummary?.total_plays
+	);
 	// 화면 낭독기에 알릴 로드 상태(통계와 같다): 작곡가 정보나 카드를 불러오는 동안과 작곡가를 찾을 수 없을 때는
 	// 비우고, 다 끝나면 실패한 카드의 이름(페이지 순서)이나 다 불러왔음을, 선곡이 없는 기간이면 그 말을 한다.
 	// 처음 튼 곡을 묻지 않으면 loading·errors 가 없어 이름에 들지 않는다.
@@ -1195,17 +1228,19 @@
 
 		{#if summary && summary.total_plays === 0}
 			<div class="empty-hint">
-				{#if period === ALL}
-					{emptyState.text}
-				{:else}
-					{emptyState.text}
-					{#if !composerIsWholeRecord({ period, start: customStart, end: customEnd })}
-						<button
-							class="tool-btn"
-							on:click={widenPeriod}
-							title="기간만 전체 기간으로 바꿔 다시 보기">전체 기간에서 보기</button
-						>
-					{/if}
+				{emptyState.text}
+				{#if emptyState.widenMentees}
+					<button class="tool-btn" on:click={widenMentees} title="견습 포함을 켜고 다시 보기"
+						>견습 포함해 보기</button
+					>
+				{/if}
+				<!-- 지기를 빼면 전체 기간(또는 날짜가 빈 직접 지정)이 전체 기록이다: 그때는 넓힐 기간이 없다 -->
+				{#if !composerIsWholeRecord({ period, start: customStart, end: customEnd })}
+					<button
+						class="tool-btn"
+						on:click={widenPeriod}
+						title="기간만 전체 기간으로 바꿔 다시 보기">전체 기간에서 보기</button
+					>
 				{/if}
 				{#if emptyState.widenMember}
 					<button class="tool-btn" on:click={widenMember} title="지기만 전체 지기로 바꿔 다시 보기"
