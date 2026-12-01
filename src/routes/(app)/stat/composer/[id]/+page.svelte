@@ -82,6 +82,7 @@
 		cardHref
 	} from '$lib/statQuery.js';
 	import { loadStatusText, withPreviousFailure, withFailedLines } from '$lib/statCards.js';
+	import { createAnswerCache } from '$lib/answerCache.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import {
 		readComposerId,
@@ -128,6 +129,21 @@
 	// 이번 학기 = 가장 최근 학기의 시작일부터 오늘까지(통계와 같다).
 	const current = currentSemesterRange();
 
+	// 받은 통계 응답을 2분 동안 기억한다(answerCache.js, 통계와 같다): 방금 본 기간·지기·견습 포함으로 돌아오면
+	// 다시 묻지 않고 바로 그린다. 주소마다 composer_id 가 있으므로 다른 작곡가의 응답은 섞이지 않는다.
+	// 페이지마다 하나라 페이지를 떠나면 사라진다.
+	const answers = createAnswerCache();
+	// 같은 주소의 응답이 기억에 있으면 그것을, 없으면 서버에 묻는다. 실패·취소된 요청은 넣지 않으므로
+	// '다시 시도'(retry·retryWhole·retryPrevious)는 늘 서버에 묻는다. endpoint 는 오류 글에만 쓴다.
+	async function cachedJson(url, endpoint, signal) {
+		const kept = answers.get(url);
+		if (kept !== undefined) return kept;
+		const res = await fetch(url, { signal });
+		if (!res.ok) throw new Error(`${endpoint} ${res.status}`);
+		const json = await res.json();
+		answers.set(url, json);
+		return json;
+	}
 	// withMember 가 false 면 지기를 빼고 같은 기간 클럽 전체를 묻는다(KPI 칸의 클럽 몫, 통계와 같다).
 	// signal 은 그 요청이 속한 보기의 것이다(cardAbort·previousAbort): 보기가 바뀌면 끊긴다.
 	const getJson = async (endpoint, id, extra = {}, withMember = true, signal) => {
@@ -137,9 +153,7 @@
 			...(withMember ? composerMemberParams({ userId, includeMentees }) : {}),
 			...extra
 		});
-		const res = await fetch(`/api/stats/${endpoint}?${params}`, { signal });
-		if (!res.ok) throw new Error(`${endpoint} ${res.status}`);
-		return res.json();
+		return cachedJson(`/api/stats/${endpoint}?${params}`, endpoint, signal);
 	};
 	// 선곡 카드의 bucket: 여러 학기면 학기별, 한 학기면 월별. loadCards 가 정하고 '다시 시도'도 그대로 쓴다.
 	// (filter 는 $: 라 기간을 바꾼 직후에는 아직 이전 값이다. getJson 처럼 기간 변수를 바로 쓴다.)
@@ -234,11 +248,11 @@
 	let wholeError = false;
 	async function loadWhole(id, gen) {
 		try {
-			const res = await fetch(`/api/stats/summary?composer_id=${id}`, {
-				signal: cardAbort.signal
-			});
-			if (!res.ok) throw new Error(`summary ${res.status}`);
-			const result = await res.json();
+			const result = await cachedJson(
+				`/api/stats/summary?composer_id=${id}`,
+				'summary',
+				cardAbort.signal
+			);
 			if (gen === cardGeneration) wholeSummary = result;
 		} catch (e) {
 			if (gen !== cardGeneration) return;
@@ -257,9 +271,11 @@
 				...composerMemberParams({ userId, includeMentees }),
 				limit: String(RANK_LIMIT)
 			});
-			const res = await fetch(`/api/stats/composers?${params}`, { signal: cardAbort.signal });
-			if (!res.ok) throw new Error(`composers ${res.status}`);
-			const result = await res.json();
+			const result = await cachedJson(
+				`/api/stats/composers?${params}`,
+				'composers',
+				cardAbort.signal
+			);
 			if (gen === cardGeneration) rank = result;
 		} catch (e) {
 			if (gen !== cardGeneration) return;
@@ -600,19 +616,20 @@
 	}
 	// 순위 줄의 지난 학기 자리: loadRank 처럼 composer_id 없이 묻는다(getJson 은 늘 composer_id 를 붙이므로
 	// previousRequests 에 둘 수 없다). 같은 지기, 기간만 앞 학기. 카드가 아니어서 실패하면 말만 붙이지 않는다
-	// (previousFailed 에 넣지 않으므로 지난 학기 오류 줄과 다시 시도는 그대로다).
+	// (previousFailed 에 넣지 않으므로 지난 학기 오류 줄과 다시 시도는 그대로다). 파라미터는 loadRank 의 순서
+	// (기간, 지기, limit)로 둔다: 그 학기로 옮겨 가면 순위 줄이 같은 주소라 기억한 응답을 쓴다.
 	async function loadPreviousRank(gen) {
 		try {
 			const params = new URLSearchParams({
-				...composerMemberParams({ userId, includeMentees }),
 				semester_id: String(previousTarget.id),
+				...composerMemberParams({ userId, includeMentees }),
 				limit: String(RANK_LIMIT)
 			});
-			const res = await fetch(`/api/stats/composers?${params}`, {
-				signal: previousAbort.signal
-			});
-			if (!res.ok) throw new Error(`composers ${res.status}`);
-			const result = await res.json();
+			const result = await cachedJson(
+				`/api/stats/composers?${params}`,
+				'composers',
+				previousAbort.signal
+			);
 			if (gen === previousGeneration) previousRank = result;
 		} catch (e) {
 			if (gen === previousGeneration) console.error('지난 학기 많이 튼 작곡가 순위 로딩 실패', e);
