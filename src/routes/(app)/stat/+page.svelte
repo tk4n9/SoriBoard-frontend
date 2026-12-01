@@ -133,7 +133,9 @@
 		tasteCsv,
 		tasteNote,
 		tasteBarNotes,
+		tasteDrillIndex,
 		TASTE_EMPTY,
+		TASTE_LIMIT,
 		TASTE_MIN_PLAYS,
 		TASTE_MIN_RATIO
 	} from '$lib/statTaste.js';
@@ -1015,6 +1017,9 @@
 			`${viewLabel}\n클럽보다 ${TASTE_MIN_RATIO}배 이상 자주 튼 작곡가(${TASTE_MIN_PLAYS}번 이상)`,
 			tasteBarNotes(taste)
 		);
+	// 취향의 막대·행은 그 작곡가의 많이 튼 작곡가 패널을 연다(drill=composers). 열린 패널의 작곡가는 여기에도 표시한다.
+	$: tasteMark = drillMark(drill, 'composers', taste, TASTE_LIMIT);
+	const openTaste = (index) => openDrill('composers', tasteDrillIndex(taste, composers, index));
 	$: timelineTitle = `${timelineBucketName(timelineBucket)} 선곡 추이`;
 	// 화면 낭독기에 알리는 로드 상태(statCards.js)가 읽는 카드 이름, 페이지 순서. 선곡 다양성은 그 절의 제목이다.
 	$: cardNames = [
@@ -1782,6 +1787,12 @@
 						error={errors.composers || errors.clubComposers}
 						retry={retryTaste}
 						{fileTag}
+						rowLabel="곡 보기"
+						markedBar={tasteMark.bar}
+						markedRow={tasteMark.row}
+						on:itemclick={(e) =>
+							openTaste(barItemIndex(e.detail.dataIndex, taste?.labels.length ?? 0))}
+						on:rowselect={(e) => openTaste(e.detail)}
 						table={taste && tasteTable(taste)}
 						csv={taste && tasteCsv(taste)}
 					/>

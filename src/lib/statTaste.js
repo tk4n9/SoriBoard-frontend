@@ -3,7 +3,7 @@
 // 견준다. 둘 다 백엔드의 상한(WORKS_LIMIT, 100)까지 부른다.
 // 배율 = (지기의 선곡 / 지기의 전체 선곡) ÷ (클럽의 선곡 / 클럽의 전체 선곡).
 import { formatCount, formatShare, competitionRanks } from './statTable.js';
-import { WORKS_LIMIT } from './statDrill.js';
+import { WORKS_LIMIT, drillItemIndex } from './statDrill.js';
 
 // 지기가 적어도 이만큼 틀어야 하고(우연한 한두 곡은 빼고), 배율이 이 이상이어야 한다.
 export const TASTE_MIN_PLAYS = 3;
@@ -139,6 +139,20 @@ export function tasteCsv({ items }) {
 			roundRatio(item.ratio)
 		])
 	};
+}
+
+// 취향 막대·행의 위치(items 의 i) → 같은 작곡가의 많이 튼 작곡가 응답(composers) 속 위치. drill-down 패널은
+// 많이 튼 작곡가의 것으로 연다(같은 응답이므로 취향의 작곡가는 다 있다). 취향 순위와 그 순위는 다르다.
+// 범위 밖이거나 그 id 가 없으면 -1.
+/**
+ * @param {TasteView | null | undefined} view
+ * @param {{ items?: { id: number | null }[] } | null | undefined} composers
+ * @param {number} index
+ * @returns {number}
+ */
+export function tasteDrillIndex(view, composers, index) {
+	const item = Number.isInteger(index) && index >= 0 ? view?.items?.[index] : undefined;
+	return item ? drillItemIndex(composers, item.id) : -1;
 }
 
 // 카드 아래 줄: 클럽 목록에 없어 견주지 못한 작곡가 수(빈 카드의 까닭은 TASTE_EMPTY 가 말한다).

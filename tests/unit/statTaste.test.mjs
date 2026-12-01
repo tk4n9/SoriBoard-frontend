@@ -6,12 +6,14 @@ import {
 	tasteCsv,
 	tasteNote,
 	tasteBarNotes,
+	tasteDrillIndex,
 	formatRatio,
 	TASTE_EMPTY,
+	TASTE_LIMIT,
 	TASTE_MIN_PLAYS,
 	TASTE_MIN_RATIO
 } from '../../src/lib/statTaste.js';
-import { WORKS_LIMIT } from '../../src/lib/statDrill.js';
+import { WORKS_LIMIT, drillMark, drillTarget } from '../../src/lib/statDrill.js';
 
 /** @param {number} total @param {[number, string, number][]} rows */
 const envelope = (total, rows, filters = {}) => ({
@@ -198,4 +200,49 @@ test('each bar tooltip says which shares the ratio compares', () => {
 		'지기 70.0% · 클럽 5.0% (1,050번)',
 		'지기 30.0% · 클럽 10.0% (450번)'
 	]);
+});
+
+// 많이 튼 작곡가 순서(지기의 응답): 라 500, 가 300, 다 150, 나 50.
+// 취향: 가 3배(300번), 다 3배(150번). 라 1.25배와 나 0.25배는 빠진다.
+const drillMine = envelope(1000, [
+	[4, '가상 라', 500],
+	[1, '가상 가', 300],
+	[3, '가상 다', 150],
+	[2, '가상 나', 50]
+]);
+
+test('a 취향 bar or row opens the panel at the same composer in the composers answer', () => {
+	const view = tasteComposers(drillMine, club);
+	assert.deepEqual(
+		view.items.map((item) => item.id),
+		[1, 3]
+	);
+	assert.equal(tasteDrillIndex(view, drillMine, 0), 1);
+	assert.equal(tasteDrillIndex(view, drillMine, 1), 2);
+	// 패널의 대상은 많이 튼 작곡가의 위치로 찾은 그 작곡가다(취향의 위치를 그대로 쓰면 가상 라·가상 가).
+	assert.equal(
+		drillTarget('composers', drillMine, tasteDrillIndex(view, drillMine, 1))?.name,
+		'가상 다'
+	);
+});
+
+test('an index out of range, or a composer missing from the composers answer, gives -1', () => {
+	const view = tasteComposers(drillMine, club);
+	for (const index of [-1, 2, 1.5, NaN]) assert.equal(tasteDrillIndex(view, drillMine, index), -1);
+	assert.equal(tasteDrillIndex(view, envelope(1000, [[4, '가상 라', 500]]), 0), -1);
+	assert.equal(tasteDrillIndex(view, null, 0), -1);
+	assert.equal(tasteDrillIndex(null, drillMine, 0), -1);
+});
+
+test('the open composer panel marks its 취향 row and bar', () => {
+	const view = tasteComposers(drillMine, club);
+	// 막대는 1위가 맨 위에 오도록 뒤집혀 그려진다: 2위(가상 다)의 막대는 dataIndex 0.
+	assert.deepEqual(drillMark({ card: 'composers', id: 3 }, 'composers', view, TASTE_LIMIT), {
+		row: 1,
+		bar: 0
+	});
+	// 취향에 없는 작곡가(가상 라)나 다른 카드의 패널은 표시하지 않는다.
+	const none = { row: -1, bar: -1 };
+	assert.deepEqual(drillMark({ card: 'composers', id: 4 }, 'composers', view, TASTE_LIMIT), none);
+	assert.deepEqual(drillMark({ card: 'soloists', id: 3 }, 'composers', view, TASTE_LIMIT), none);
 });
