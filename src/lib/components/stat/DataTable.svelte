@@ -145,6 +145,9 @@
 		padding: 5px 10px;
 		text-align: left;
 		border-bottom: 1px solid var(--gray-gray-300, #d4d4d4);
+		/* 한글 낱말 안에서는 줄을 바꾸지 않는다(띄어쓰기에서만). 한 낱말이 칸보다 길면 그때만 쪼갠다 */
+		word-break: keep-all;
+		overflow-wrap: break-word;
 	}
 	tbody th {
 		font-weight: 400;
