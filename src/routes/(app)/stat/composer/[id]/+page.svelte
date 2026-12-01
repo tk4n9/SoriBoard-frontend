@@ -202,9 +202,17 @@
 	// '다시 시도'는 세대를 그대로 두므로 지금의 signal 을 쓰고, 아무것도 끊지 않는다.
 	let cardAbort = new AbortController();
 
+	// 작곡가도 카드처럼 기억에서 먼저 찾는다: 돌아오면 첫 화면부터 이름·시대·탭 제목이 있다. 200 응답만 넣으므로
+	// 404(없는 작곡가)와 실패는 다음에도 서버에 묻고, '다시 시도'도 늘 묻는다. 작곡가 정리에서 저장하면 비워진다.
 	async function loadComposer(id, gen) {
+		const url = `/api/composers/${id}`;
+		const kept = answers.get(url);
+		if (kept !== undefined) {
+			composer = kept;
+			return;
+		}
 		try {
-			const res = await fetch(`/api/composers/${id}`);
+			const res = await fetch(url);
 			if (gen !== generation) return;
 			if (res.status === 404) {
 				notFound = true;
@@ -212,6 +220,7 @@
 			}
 			if (!res.ok) throw new Error(`composers ${res.status}`);
 			const result = await res.json();
+			answers.set(url, result);
 			if (gen === generation) composer = result;
 		} catch (e) {
 			if (gen !== generation) return;
