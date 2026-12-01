@@ -135,6 +135,7 @@
 		tasteBarNotes,
 		tasteDrillIndex,
 		tastePrevious,
+		formatRatio,
 		TASTE_EMPTY,
 		TASTE_LIMIT,
 		TASTE_MIN_PLAYS,
@@ -1031,7 +1032,10 @@
 			taste,
 			'취향',
 			`${viewLabel}\n클럽보다 ${TASTE_MIN_RATIO}배 이상 자주 튼 작곡가(${TASTE_MIN_PLAYS}번 이상)`,
-			tasteBarNotes(taste, tastePrev)
+			tasteBarNotes(taste, tastePrev),
+			undefined,
+			// 막대·툴팁·축도 표처럼 배율로 쓴다(1.7배, 눈금 0.3배).
+			{ format: formatRatio, axisFormat: (v) => `${v}배` }
 		);
 	// 취향의 막대·행은 그 작곡가의 많이 튼 작곡가 패널을 연다(drill=composers). 열린 패널의 작곡가는 여기에도 표시한다.
 	$: tasteMark = drillMark(drill, 'composers', taste, TASTE_LIMIT);

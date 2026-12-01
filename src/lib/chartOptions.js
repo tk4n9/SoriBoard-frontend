@@ -97,13 +97,14 @@ const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 
 // 막대 툴팁: ECharts 기본 축 툴팁(이름, 표식과 굵은 값)과 같은 모양에, 그 막대의 note 가 있으면
 // 한 줄 더(Micron). notes 는 막대 순서(뒤집힌 순서)이고, 축 툴팁은 params 를 배열로 준다.
-function barTooltip(notes) {
+// format 을 주면 굵은 값을 그것으로 쓴다(취향의 1.7배).
+function barTooltip(notes, format = (v) => Number(v).toLocaleString('en-US')) {
 	const row = (html) =>
 		`<div style="margin:10px 0 0;line-height:1">${html}<div style="clear:both"></div></div>`;
 	return (params) => {
 		const p = Array.isArray(params) ? params[0] : params;
 		const note = notes[p.dataIndex];
-		const value = escapeHtml(Number(p.value).toLocaleString('en-US'));
+		const value = escapeHtml(format(p.value));
 		return (
 			`<div style="line-height:1">${escapeHtml(p.name)}</div>` +
 			row(`${p.marker}<span style="float:right;margin-left:10px;font-weight:900">${value}</span>`) +
@@ -115,17 +116,25 @@ function barTooltip(notes) {
 // 가로 막대 (top-N): composers / works / conductors / orchestras 공용.
 // notes(1위부터, 막대마다 한 줄 또는 '')를 주면 툴팁에 덧붙인다(지난 학기 순위). 없으면 기본 툴팁.
 // 이름은 nameWidth px(기본 160)에서 잘린다. 곡 이름(`작곡가 - 곡`)은 더 넓어야 한다.
+// 값이 횟수가 아니면(취향의 배율) format(값 → 글자)이 막대 끝의 값과 툴팁의 굵은 값을, axisFormat 이
+// 값 축의 눈금을 쓴다(1.7배, 0.3배). 없으면 지금처럼 횟수(1,268)이고 툴팁·축은 ECharts 기본이다.
 export function horizontalBarOption(
 	{ labels, values },
 	title,
 	subtitle,
 	notes = null,
-	nameWidth = 160
+	nameWidth = 160,
+	{ format = null, axisFormat = null } = {}
 ) {
 	// ECharts category 축은 아래에서 위로 그려지므로 역순으로 넣어 1위가 맨 위로.
 	const cats = [...labels].reverse();
 	const vals = [...values].reverse();
-	const formatter = notes ? { formatter: barTooltip([...notes].reverse()) } : {};
+	const tipNotes = notes ? [...notes].reverse() : [];
+	const formatter =
+		notes || format
+			? { formatter: format ? barTooltip(tipNotes, format) : barTooltip(tipNotes) }
+			: {};
+	const axisFormatter = axisFormat ? { formatter: axisFormat } : {};
 	// 부제가 '\n' 으로 여러 줄이면(취향) 둘째 줄부터 한 줄마다 막대를 12px(부제의 줄 높이) 아래로 내린다.
 	const top = subtitle ? 70 + 12 * (subtitle.split('\n').length - 1) : 56;
 	return {
@@ -135,7 +144,7 @@ export function horizontalBarOption(
 		tooltip: { trigger: 'axis', axisPointer: BAND_POINTER, ...TOOLTIP_BOX, ...formatter },
 		xAxis: {
 			type: 'value',
-			axisLabel: { fontFamily: FONT, color: SUBTEXT },
+			axisLabel: { fontFamily: FONT, color: SUBTEXT, ...axisFormatter },
 			splitLine: SPLIT_LINE
 		},
 		yAxis: {
@@ -163,13 +172,14 @@ export function horizontalBarOption(
 					borderRadius: [0, 4, 4, 0]
 				},
 				emphasis: NO_EMPHASIS,
-				// 막대 끝의 수도 표·축처럼 천 단위 쉼표(1,268). markBar 의 { value, itemStyle } 도 p.value 는 수다.
+				// 막대 끝의 수도 표·축처럼 천 단위 쉼표(1,268), format 이 있으면 그것(1.7배).
+				// markBar 의 { value, itemStyle } 도 p.value 는 수다.
 				label: {
 					show: true,
 					position: 'right',
 					fontFamily: FONT,
 					color: SUBTEXT,
-					formatter: (p) => formatCount(p.value)
+					formatter: (p) => (format ?? formatCount)(p.value)
 				}
 			}
 		]

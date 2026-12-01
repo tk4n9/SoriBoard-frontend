@@ -9,6 +9,7 @@ import {
 	markBar
 } from '../../src/lib/chartOptions.js';
 import { shareTable, SHARE_PRECISION } from '../../src/lib/statTable.js';
+import { formatRatio } from '../../src/lib/statTaste.js';
 
 const labels = ['2025-1학기', '2025-2학기', '2026-1학기', '2026-2학기'];
 const series = [
@@ -321,9 +322,53 @@ test('bar ends write a count of 1,000 or more as the tables do (1,268), and smal
 	assert.equal(formatter({ value: 1268 }), '1,268');
 	assert.equal(formatter({ value: 336 }), '336');
 	assert.equal(formatter({ value: 12345 }), '12,345');
-	// 취향의 배율은 소수 한 자리 그대로(ECharts 의 기본 표시와 같다).
+	// format 이 없으면 소수도 그대로(ECharts 의 기본 표시와 같다). 취향은 format 으로 1.7배를 쓴다(아래).
 	assert.equal(formatter({ value: 2.5 }), '2.5');
 	assert.equal(formatter({ value: 3 }), '3');
+	// 축은 ECharts 기본 눈금 그대로.
+	assert.equal('formatter' in option.xAxis.axisLabel, false);
+});
+
+// 취향(stat/+page.svelte)이 주는 것과 같은 단위.
+const ratioUnits = { format: formatRatio, axisFormat: (v) => `${v}배` };
+const tasteBars = { labels: ['가상 작곡가 B', '가상 작곡가 C'], values: [1.7, 1.5] };
+
+test('취향 bars, their tooltip and their axis write the ratio as its table does (1.7배)', () => {
+	const notes = ['지기 19.7% · 클럽 11.6% (143번)', '지기 9.0% · 클럽 6.0% (12번)'];
+	const option = horizontalBarOption(tasteBars, '취향', 's', notes, undefined, ratioUnits);
+	assert.equal(option.series[0].label.formatter({ value: 1.7 }), '1.7배');
+	assert.equal(option.series[0].label.formatter({ value: 2 }), '2.0배');
+	// 막대는 뒤집혀 있다: dataIndex 1 이 맨 위의 1위.
+	assert.deepEqual(tooltipLines(option, 1), [
+		'가상 작곡가 B',
+		'1.7배',
+		'지기 19.7% · 클럽 11.6% (143번)'
+	]);
+	assert.deepEqual(tooltipLines(option, 0), [
+		'가상 작곡가 C',
+		'1.5배',
+		'지기 9.0% · 클럽 6.0% (12번)'
+	]);
+	const axis = option.xAxis.axisLabel.formatter;
+	assert.equal(axis(0), '0배');
+	assert.equal(axis(0.3), '0.3배');
+	assert.equal(axis(1.8), '1.8배');
+	// 이름 칸은 기본 160px 그대로.
+	assert.equal(option.yAxis.axisLabel.width, 160);
+});
+
+test('a ratio bar without notes still gets its 배 tooltip, and a marked one keeps it', () => {
+	const option = horizontalBarOption(tasteBars, '취향', 's', null, undefined, ratioUnits);
+	assert.deepEqual(tooltipLines(option, 1), ['가상 작곡가 B', '1.7배']);
+	// markBar 는 얕은 사본이라 함수(formatter)가 그대로 남는다.
+	const marked = markBar(option, 1);
+	assert.deepEqual(marked.series[0].data[1], { value: 1.7, itemStyle: { color: '#656667' } });
+	assert.equal(
+		marked.series[0].label.formatter({ value: marked.series[0].data[1].value }),
+		'1.7배'
+	);
+	assert.deepEqual(tooltipLines(marked, 1), ['가상 작곡가 B', '1.7배']);
+	assert.equal(marked.xAxis.axisLabel.formatter(1.5), '1.5배');
 });
 
 test('a marked bar writes its count with the separator too', () => {
