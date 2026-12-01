@@ -25,3 +25,21 @@ export function periodTitle({ period, start = '', end = '' }, semesters) {
 	const found = Array.isArray(semesters) && semesters.find((s) => String(s.id) === period);
 	return found ? semesterLabel(found) : '';
 }
+
+// 인쇄한 통계·작곡가 페이지의 머리말에 날짜 뒤로 붙는 보기: 학기면 그 학기의 이름, 그리고 지기('가상일',
+// '가상일+견습', 통계의 전체 보기면 '전체'). 종이에는 기간·지기 고르기가 없어서 누구의 어느 학기인지
+// 여기서 말한다. 이번 학기·직접 지정은 머리말의 날짜가, 전체 기간은 머리말의 '전체 기간'이 이미 말하므로
+// 학기 이름을 넣지 않는다. 학기 목록에 아직 없는 학기도 넣지 않는다. printViewText(학기, 목록, '가상일')
+// → '2026-1학기 · 가상일'.
+/**
+ * @param {{ period: string, start?: string, end?: string }} filter
+ * @param {{ id: number, year: number, semester_num: number }[] | null | undefined} semesters
+ * @param {string | null | undefined} member
+ */
+export function printViewText({ period, start = '', end = '' }, semesters, member) {
+	const semester =
+		period === CURRENT || period === ALL || period === CUSTOM
+			? ''
+			: periodTitle({ period, start, end }, semesters);
+	return pageTitle(semester, member);
+}

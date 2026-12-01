@@ -111,7 +111,7 @@
 		firstDayHref
 	} from '$lib/statFirsts.js';
 	import { memberFileText } from '$lib/statFileName.js';
-	import { pageTitle, periodTitle } from '$lib/statTitle.js';
+	import { pageTitle, periodTitle, printViewText } from '$lib/statTitle.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import {
 		splitSpellings,
@@ -972,6 +972,12 @@
 			? '이번 학기'
 			: periodTitle({ period, start: customStart, end: customEnd }, semesters)) || periodText;
 	$: viewLabel = pageTitle(periodName, scope === 'individual' ? memberText : '전체');
+	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체면 '전체'). 화면에서는 기간·지기 고르기가 말한다.
+	$: printView = printViewText(
+		{ period, start: customStart, end: customEnd },
+		semesters,
+		scope === 'individual' ? memberText : '전체'
+	);
 	$: subtitleFor = (envelope) =>
 		envelope ? `${viewLabel} · 총 ${envelope.total_plays.toLocaleString()}곡` : '';
 
@@ -1301,6 +1307,7 @@
 			<span class="period">{periodText}</span>
 			{#if ongoing}<span class="period">{ongoing}</span>{/if}
 			{#if upcoming}<span class="period">{upcoming}</span>{/if}
+			{#if printView}<span class="period print-only">{printView}</span>{/if}
 			<a class="history-link" href={historyLink}>선곡 기록</a>
 			<a class="history-link" href="/stat/composers">작곡가 정리</a>
 			<!-- 기간이 학기면 그 학기의, 아니면 가장 최근 학기의 결산(개인이면 그 지기의) -->
@@ -2094,6 +2101,11 @@
 		font-size: var(--small-medium-font-size, 13px);
 		color: var(--gray-gray-600, #7c7c7c);
 	}
+	/* 인쇄한 머리말의 학기·지기(아래 @media print). 긴 이름은 낱말 사이에서만 줄을 바꾼다 */
+	.print-only {
+		display: none;
+		word-break: keep-all;
+	}
 	.history-link {
 		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--small-medium-font-size, 13px);
@@ -2299,6 +2311,9 @@
 		.stat-page :global(.tool-btn),
 		.stat-page :global(.history-link) {
 			display: none !important;
+		}
+		.print-only {
+			display: inline !important;
 		}
 		/* 학기 결산과 같은 작은 칸: A4 폭의 아홉 칸에서 '오케스트라'가 글자 사이에서 줄을 바꾸지 않게 */
 		.kpi-row {

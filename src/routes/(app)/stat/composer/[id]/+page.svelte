@@ -17,7 +17,7 @@
 		PERFORMER_EMPTY
 	} from '$lib/statTable.js';
 	import { WORKS_LIMIT, barItemIndex } from '$lib/statDrill.js';
-	import { pageTitle } from '$lib/statTitle.js';
+	import { pageTitle, printViewText } from '$lib/statTitle.js';
 	import { memberFileText, downloadName } from '$lib/statFileName.js';
 	import { todayStamp } from '$lib/csv.js';
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
@@ -733,6 +733,9 @@
 	$: memberText = memberFileText({ userId, name: userName, includeMentees });
 	// 탭 제목과 내려받는 파일 이름에 작곡가와, 기본값이 아닌 기간·지기를 넣는다(이름을 못 받았으면 '작곡가 #id').
 	$: tabTitle = pageTitle(composer?.name, period === ALL ? '' : periodName, memberText, '작곡가');
+	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체 지기면 빼고, 차트 부제와 같다).
+	// 화면에서는 기간·지기 고르기가 말한다.
+	$: printView = printViewText(filter, semesters, memberText);
 	// 머리말의 '바로크 · 1685년생': 시대는 그 시대의 작곡가 정리로 가는 링크(ERAS 밖이면 글자)
 	$: facts = composerFactsParts(composer);
 	$: fileTag = [
@@ -994,6 +997,7 @@
 				<span class="facts">{periodText}</span>
 				{#if ongoing}<span class="facts">{ongoing}</span>{/if}
 				{#if upcoming}<span class="facts">{upcoming}</span>{/if}
+				{#if printView}<span class="facts print-only">{printView}</span>{/if}
 			{/if}
 			<a class="page-link" href={statLink}>통계</a>
 			{#if composerId && !notFound}
@@ -1540,6 +1544,10 @@
 		color: var(--gray-gray-600, #7c7c7c);
 		white-space: nowrap;
 	}
+	/* 인쇄한 머리말의 학기·지기(아래 @media print) */
+	.print-only {
+		display: none;
+	}
 	.controls {
 		display: flex;
 		flex-wrap: wrap;
@@ -1785,6 +1793,9 @@
 		.drill-hint,
 		.composer-page :global(.tool-btn) {
 			display: none !important;
+		}
+		.print-only {
+			display: inline !important;
 		}
 		/* 머리말의 시대 링크는 '바로크 · 1685년생'의 글자로 남긴다 */
 		.title-group .era-link {

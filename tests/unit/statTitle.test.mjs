@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageTitle, periodTitle } from '../../src/lib/statTitle.js';
+import { pageTitle, periodTitle, printViewText } from '../../src/lib/statTitle.js';
 
 test('pageTitle joins the parts, the specific one first', () => {
 	assert.equal(pageTitle('2025-2학기', '학기 결산'), '2025-2학기 · 학기 결산');
@@ -67,4 +67,35 @@ test('the pages put the view before the page name', () => {
 		pageTitle('가상 작곡가 D', '', periodTitle({ period: 'all' }, null), '선곡 기록'),
 		'가상 작곡가 D · 전체 기간 · 선곡 기록'
 	);
+});
+
+test('printViewText names a 학기 from the list and the 지기 or 전체', () => {
+	assert.equal(printViewText({ period: '1' }, SEMESTERS, '가상일'), '2025-2학기 · 가상일');
+	assert.equal(printViewText({ period: '3' }, SEMESTERS, '전체'), '2025-1학기 · 전체');
+	assert.equal(
+		printViewText({ period: '1' }, SEMESTERS, '가상일+견습'),
+		'2025-2학기 · 가상일+견습'
+	);
+});
+
+test('printViewText leaves the period to the header for 이번 학기, 직접 지정 and 전체 기간', () => {
+	assert.equal(printViewText({ period: 'current' }, SEMESTERS, '가상일'), '가상일');
+	assert.equal(
+		printViewText({ period: 'custom', start: '2025-09-01', end: '2025-10-31' }, SEMESTERS, '전체'),
+		'전체'
+	);
+	assert.equal(printViewText({ period: 'all' }, SEMESTERS, '가상일'), '가상일');
+});
+
+test('printViewText leaves a 학기 out until the list has it', () => {
+	assert.equal(printViewText({ period: '9' }, SEMESTERS, '가상일'), '가상일');
+	assert.equal(printViewText({ period: '1' }, [], '가상일'), '가상일');
+	assert.equal(printViewText({ period: '1' }, null, '전체'), '전체');
+});
+
+test('printViewText without a 지기 names only the 학기, and nothing when neither applies', () => {
+	assert.equal(printViewText({ period: '1' }, SEMESTERS, ''), '2025-2학기');
+	assert.equal(printViewText({ period: '1' }, SEMESTERS, undefined), '2025-2학기');
+	assert.equal(printViewText({ period: 'all' }, SEMESTERS, ''), '');
+	assert.equal(printViewText({ period: 'current' }, null, ''), '');
 });
