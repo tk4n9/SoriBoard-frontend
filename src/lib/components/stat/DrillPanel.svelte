@@ -288,9 +288,11 @@
 		color: var(--secondary-secondary-800, #95560d);
 		text-align: center;
 	}
+	/* 링크는 쪼개지 않고 통째로 다음 줄로 넘긴다 */
 	.note a {
 		color: inherit;
 		text-underline-offset: 3px;
+		white-space: nowrap;
 	}
 	/* 통계 KPI 칸 아래의 알림(.kpi-error)과 같은 글꼴·색 */
 	.previous-error {

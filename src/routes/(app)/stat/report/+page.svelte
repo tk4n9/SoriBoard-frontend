@@ -1819,9 +1819,11 @@
 		color: var(--secondary-secondary-800, #95560d);
 		text-align: center;
 	}
+	/* 링크는 쪼개지 않고 통째로 다음 줄로 넘긴다 */
 	.mix-note a {
 		color: inherit;
 		text-underline-offset: 3px;
+		white-space: nowrap;
 	}
 	/* 표 아래의 길잡이 링크: .mix-note 의 자리와 글꼴, 경고색이 아닌 흐린 색 */
 	.more-note {
@@ -1831,9 +1833,11 @@
 		color: var(--gray-gray-600, #7c7c7c);
 		text-align: center;
 	}
+	/* 링크는 쪼개지 않고 통째로 다음 줄로 넘긴다 */
 	.more-note a {
 		color: inherit;
 		text-underline-offset: 3px;
+		white-space: nowrap;
 	}
 
 	@page {
