@@ -79,6 +79,15 @@
 		monthlyTable
 	} from '$lib/semesterReport.js';
 	import { catalogEraHref, eraCatalogLinks, UNKNOWN_ERA } from '$lib/composerCatalog.js';
+	import {
+		tasteComposers,
+		tasteTable,
+		tasteCsv,
+		tasteNote,
+		TASTE_EMPTY,
+		TASTE_MIN_PLAYS,
+		TASTE_MIN_RATIO
+	} from '$lib/statTaste.js';
 
 	// 시대 미상 경고의 '작곡가 정리' 링크: 시대 미상 작곡가만 골라 연다.
 	const unknownEraHref = catalogEraHref('/stat/composers', UNKNOWN_ERA);
@@ -179,6 +188,25 @@
 				console.error('학기 결산 로딩 실패 (견습 포함 요약)', e);
 			});
 	}
+	// 취향(개인만, 통계와 같다): 지기를 뺀 같은 학기 클럽 전체의 작곡가 상위 100(지기 파라미터 없이, askClub 처럼).
+	// 지기의 작곡가(많이 튼 작곡가의 응답, 상위 100)를 받은 뒤에, 그중 TASTE_MIN_PLAYS 번 이상 튼 작곡가가
+	// 있을 때만 부른다: 없으면 클럽과 견줄 행이 없어 카드는 묻지 않고 TASTE_EMPTY 를 쓴다(빈 학기도 그렇다).
+	let clubComposers = null;
+	let clubComposersError = '';
+	const tasteCandidates = (mine) => !!mine?.items.some((item) => item.count >= TASTE_MIN_PLAYS);
+	function loadClubComposers(gen) {
+		clubComposersError = '';
+		const params = new URLSearchParams({ semester_id: String(semester.id), ...top100 });
+		cachedJson('composers', params, abort.signal)
+			.then((result) => {
+				if (gen === generation) clubComposers = result;
+			})
+			.catch((e) => {
+				if (gen !== generation) return;
+				console.error('학기 결산 로딩 실패 (클럽 작곡가)', e);
+				clubComposersError = '불러오지 못했습니다';
+			});
+	}
 	const CLUB_UNITS = { total_plays: '곡', sessions: '타임', requested: '곡' };
 	// 요약·상위 10·시대·장르·처음 튼 작곡가·곡은 지난 학기와 견준다(지난 학기가 없으면 previous 는 null).
 	// 지난 학기는 previousExtra 로 부른다(상위 10 은 지난 학기의 상위 100, 아래 compared).
@@ -241,6 +269,17 @@
 	$: works = topOf(data.works?.current, TOP);
 	$: conductors = topOf(data.conductors?.current, TOP);
 	$: orchestras = topOf(data.orchestras?.current, TOP);
+	// 취향: 지기의 작곡가 상위 100 전체(composers 는 앞 10 행뿐)를 클럽의 것과 견준다(통계와 같은 행).
+	// 클럽과 견줄 작곡가가 없으면 클럽을 부르지 않으므로 빈 클럽과 견준다(행 없이 TASTE_EMPTY).
+	const NO_CLUB = { total_plays: 0, items: [] };
+	$: tasteMine = data.composers?.current;
+	$: tasteLoading =
+		!!loading.composers || (tasteCandidates(tasteMine) && !clubComposers && !clubComposersError);
+	$: tasteError = errors.composers || clubComposersError;
+	$: taste =
+		tasteMine && !tasteLoading && !tasteError
+			? tasteComposers(tasteMine, clubComposers ?? NO_CLUB)
+			: null;
 	// 10 행이 동점을 잘랐을 때 표 아래의 말과 링크: 통계의 그 학기를 모든 차트 표로 보기로(표가 응답 전체를 싣는다).
 	const cutNote = (envelope, noun, unit) => tieNote(envelope, TOP, WORKS_LIMIT, noun, unit);
 	// 동점이 없어도 목록이 10 행보다 길면 표 아래에 같은 링크를 둔다: '통계에서 모두 보기 (작곡가 30명)'.
@@ -296,6 +335,8 @@
 				data[key] = result;
 				if (key === 'summary' && menteeSummary === null && soloEmpty(result.current))
 					loadMenteeSummary(gen);
+				if (key === 'composers' && scope === 'individual' && tasteCandidates(result.current))
+					loadClubComposers(gen);
 			})
 			.catch((e) => {
 				if (gen !== generation) return;
@@ -326,6 +367,8 @@
 		previousClubSummary = null;
 		clubFailed = false;
 		menteeSummary = null;
+		clubComposers = null;
+		clubComposersError = '';
 		// 개인에서 지기를 고르지 않았으면 부르지 않는다(카드 대신 안내 문구).
 		if (scope === 'individual' && !userId) return;
 		for (const key of CARD_KEYS) loadCard(key, gen);
@@ -686,6 +729,32 @@
 				}
 			: {};
 
+	// 취향 카드(개인만, 많이 튼 오케스트라와 시대별 분포 사이): 표·링크는 많이 튼 작곡가와 같이 이 학기와 지기의
+	// 작곡가 페이지로 간다. 부제는 학기와 규칙(statTaste.js 의 기준).
+	$: tasteCard = {
+		key: 'taste',
+		title: '취향',
+		subtitle: `${label} · 클럽보다 ${TASTE_MIN_RATIO}배 이상 자주 튼 작곡가(${TASTE_MIN_PLAYS}번 이상)`,
+		table: taste?.items.length ? tasteTable(taste) : null,
+		csv: taste?.items.length ? tasteCsv(taste) : null,
+		links: linksOf(
+			taste,
+			semesterId,
+			firstsByCount.firstComposers,
+			firstsByCount.firstWorks,
+			member
+		),
+		note: tasteNote(taste)
+	};
+	// 취향의 '다시 시도': 실패한 쪽만 다시 부른다. 지기의 작곡가가 실패했으면 그것을(받으면 클럽도 부른다),
+	// 아니면 클럽의 작곡가만. 단추는 사라지므로 포커스는 먼저 카드로 옮긴다.
+	function retryTaste(e) {
+		const section = e.currentTarget.closest('section');
+		if (errors.composers) return retry('composers', e, section);
+		if (document.activeElement === e.currentTarget) section?.focus();
+		loadClubComposers(generation);
+	}
+
 	// 시대·장르: 작은 도넛(크기 고정, 인쇄에서도 같은 크기)과 지난 학기와 견준 표.
 	// 수치는 옆의 표에 있으므로 도넛은 이름표 없이 범례만 둔다.
 	const pieOption = (envelope) => {
@@ -886,7 +955,8 @@
 	// 학기결산_2025-2학기_많이 튼 작곡가_20261030.csv, 개인이면 학기 뒤에 지기(학기결산_2025-2학기_가상이_…).
 	function saveCsv(card) {
 		if (!card.table) return;
-		const { headers, rows } = tableCsv(card.table);
+		// 취향은 통계처럼 수치 그대로(tasteCsv), 다른 카드는 보이는 표 그대로.
+		const { headers, rows } = card.csv ?? tableCsv(card.table);
 		downloadCsvTable(
 			downloadName(['학기결산', label, memberText, card.title, todayStamp()], 'csv'),
 			headers,
@@ -916,13 +986,15 @@
 	$: emptyText = emptyState.text;
 	// 로드 상태에 이름을 대는 카드(페이지 순서). 한 요청이 여러 카드를 그린다: 다양성 응답은
 	// 시대·장르별 분포·선곡 다양성·월별 선곡이 함께 쓰고, 넷 다 제 오류와 다시 시도를 띄운다.
-	const cardNames = [
+	// 취향은 개인 보기에만 있다.
+	$: cardNames = [
 		['summary', '요약'],
 		['composers', '많이 튼 작곡가'],
 		['soloists', '많이 튼 독주자'],
 		['works', '많이 튼 곡'],
 		['conductors', '많이 튼 지휘자'],
 		['orchestras', '많이 튼 오케스트라'],
+		...(scope === 'individual' ? [['taste', '취향']] : []),
 		['diversity', '시대별 분포'],
 		['diversity', '장르별 분포'],
 		['diversity', '선곡 다양성'],
@@ -940,7 +1012,11 @@
 				? ''
 				: empty
 					? emptyText
-					: loadStatusText(loading, errors, cardNames),
+					: loadStatusText(
+							{ ...loading, taste: tasteLoading },
+							{ ...errors, taste: tasteError },
+							cardNames
+						),
 		previousFailed.length ? previousLabel : ''
 	);
 </script>
@@ -1174,6 +1250,46 @@
 						{/if}
 					</section>
 				{/each}
+
+				{#if scope === 'individual'}
+					<section class="card wide" tabindex="-1" aria-labelledby="report-taste">
+						<button
+							class="tool-btn csv-btn"
+							on:click={() => saveCsv(tasteCard)}
+							disabled={!!(tasteLoading || tasteError || !tasteCard.table)}
+							title="표를 CSV로 저장"
+							aria-label="취향 CSV 저장"
+						>
+							CSV 저장
+						</button>
+						<h2 id="report-taste">취향</h2>
+						<p class="subtitle" id="report-taste-sub">{tasteCard.subtitle}</p>
+						{#if tasteLoading}
+							<div class="placeholder">불러오는 중...</div>
+						{:else if tasteError}
+							<div class="placeholder error">
+								취향 — {tasteError}
+								<button class="tool-btn" on:click={retryTaste} aria-label="취향 다시 시도">
+									다시 시도
+								</button>
+							</div>
+						{:else}
+							{#if !tasteCard.table}
+								<div class="placeholder">{TASTE_EMPTY}</div>
+							{:else}
+								<ReportTable
+									table={tasteCard.table}
+									links={tasteCard.links}
+									labelledby="report-taste"
+									describedby="report-taste-sub"
+								/>
+							{/if}
+							{#if tasteCard.note}
+								<p class="mix-note">{tasteCard.note}</p>
+							{/if}
+						{/if}
+					</section>
+				{/if}
 
 				{#each mixCards as card}
 					<section
