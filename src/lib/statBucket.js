@@ -104,6 +104,23 @@ export function bucketRange(bucket, label) {
 	return null;
 }
 
+// 시간 차트 툴팁의 이름. 주 버킷이면 축 이름(그 주의 월요일)이 아니라 그 주의 날짜를 적는다(bucketRange):
+// '2026-06-01 ~ 06-07', 해를 넘기면 끝도 연도까지('2026-12-28 ~ 2027-01-03'). 축 이름 끝의 표시
+// (timelineView 의 '(8/31까지)', '(4/15부터)', '(진행 중)')는 뒤에 그대로 둔다. 월·학기 버킷이나
+// 주 날짜로 읽을 수 없는 이름은 그대로 돌려준다.
+/**
+ * @param {string} bucket 'week' | 'month' | 'semester'
+ * @param {string} label 축에 보이는 이름('2026-08-31 (8/31까지)')
+ */
+export function bucketTipName(bucket, label) {
+	if (bucket !== 'week') return label;
+	const space = label.indexOf(' ');
+	const range = bucketRange('week', space < 0 ? label : label.slice(0, space));
+	if (!range) return label;
+	const end = range.end.slice(0, 4) === range.start.slice(0, 4) ? range.end.slice(5) : range.end;
+	return `${range.start} ~ ${end}${space < 0 ? '' : label.slice(space)}`;
+}
+
 // 학기 버킷 라벨('2025-2') → 학기 목록(/api/semester)에서 같은 연도·학기의 id(문자열).
 // 라벨이 학기 형식이 아니거나 목록에 없으면(목록을 못 받았으면) null.
 /**

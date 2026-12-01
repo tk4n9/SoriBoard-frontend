@@ -51,6 +51,7 @@
 		semesterOf,
 		semesterBefore,
 		bucketRange,
+		bucketTipName,
 		sameSpanBefore
 	} from '$lib/statBucket.js';
 	import {
@@ -1079,7 +1080,15 @@
 		previousFailed.length && !errors.summary ? semesterLabel(previousTarget) : ''
 	);
 	$: timelineData = timeline && timelineView(timeline, endDate);
-	$: timelineOpt = timelineData && timelineOption(timelineData, timelineTitle, viewLabel);
+	// 주별이면 툴팁은 그 주의 날짜를 적는다('2026-06-01 ~ 06-07', statBucket.js 의 bucketTipName).
+	// 월·학기별은 축의 이름 그대로라 주지 않는다(ECharts 기본 툴팁).
+	const weekTipNames = (bucket, labels) =>
+		bucket === 'week' ? labels.map((label) => bucketTipName(bucket, label)) : null;
+	$: timelineOpt =
+		timelineData &&
+		timelineOption(timelineData, timelineTitle, viewLabel, {
+			tipNames: weekTipNames(timeline.filters?.bucket ?? timelineBucket, timelineData.labels)
+		});
 	// 선곡이 없어 빠진 주·월·학기 수(bucketGaps.js). '(진행 중)'이 붙기 전의 원래 라벨로 센다.
 	$: timelineGapNote =
 		timeline && gapNote(timeline.filters?.bucket ?? timelineBucket, timeline.labels);
@@ -1161,7 +1170,13 @@
 		labels: diversityLabels,
 		values: diversity.timeline.plays
 	};
-	$: countOpt = countData && countBarOption(countData, `${bucketLabel} 선곡 수`, viewLabel);
+	$: diversityTipNames =
+		diversity && weekTipNames(diversity.filters?.bucket ?? diversityBucket, diversityLabels);
+	$: countOpt =
+		countData &&
+		countBarOption(countData, `${bucketLabel} 선곡 수`, viewLabel, {
+			tipNames: diversityTipNames
+		});
 	// 선곡 수와 다양성 추이는 같은 답이라 빠진 주·월도 같다: 두 카드에 같은 줄을 붙인다.
 	$: diversityGapNote =
 		diversity && gapNote(diversity.filters?.bucket ?? diversityBucket, diversity.timeline.labels);
@@ -1174,7 +1189,8 @@
 				{ name: '장르 다양성', values: diversity.timeline.genre_evenness }
 			],
 			`${bucketLabel} 다양성 추이`,
-			'0%=편중 · 100%=고름 (가능한 모든 시대·장르를 고르게 틀수록 100%)'
+			'0%=편중 · 100%=고름 (가능한 모든 시대·장르를 고르게 틀수록 100%)',
+			{ tipNames: diversityTipNames }
 		);
 	// 다양성 추이: 차트의 data(PNG·CSV 저장의 빈 데이터 판단용).
 	$: diversityCsvData = diversity && {

@@ -9,6 +9,7 @@ import {
 	readDiversityBucket,
 	writeDiversityBucket,
 	bucketRange,
+	bucketTipName,
 	clipRange,
 	semesterIdOf,
 	semesterRangeOf,
@@ -266,6 +267,23 @@ test('bucketRange gives the dates a week label covers, across a month and a year
 	assert.deepEqual(bucketRange('week', '2026-08-31'), { start: '2026-08-31', end: '2026-09-06' });
 	assert.deepEqual(bucketRange('week', '2025-12-29'), { start: '2025-12-29', end: '2026-01-04' });
 	assert.deepEqual(bucketRange('week', '2024-02-26'), { start: '2024-02-26', end: '2024-03-03' });
+});
+
+test('bucketTipName names the days a week covers, keeping the axis mark after them', () => {
+	assert.equal(bucketTipName('week', '2026-06-01'), '2026-06-01 ~ 06-07');
+	assert.equal(bucketTipName('week', '2026-08-31 (8/31까지)'), '2026-08-31 ~ 09-06 (8/31까지)');
+	assert.equal(bucketTipName('week', '2026-04-13 (4/15부터)'), '2026-04-13 ~ 04-19 (4/15부터)');
+	assert.equal(bucketTipName('week', '2026-10-26 (진행 중)'), '2026-10-26 ~ 11-01 (진행 중)');
+	// 해를 넘기는 주는 끝도 연도까지
+	assert.equal(bucketTipName('week', '2026-12-28'), '2026-12-28 ~ 2027-01-03');
+});
+
+test('bucketTipName leaves a month, a 학기 and a label it cannot read as they are', () => {
+	assert.equal(bucketTipName('month', '2026-05'), '2026-05');
+	assert.equal(bucketTipName('month', '2026-11 (진행 중)'), '2026-11 (진행 중)');
+	assert.equal(bucketTipName('semester', '2026-2학기 (진행 중)'), '2026-2학기 (진행 중)');
+	for (const odd of ['2026-02-30', '2026-06', '', ' (진행 중)', '2026-06-01x'])
+		assert.equal(bucketTipName('week', odd), odd);
 });
 
 test('bucketRange gives a whole month, with the right last day', () => {

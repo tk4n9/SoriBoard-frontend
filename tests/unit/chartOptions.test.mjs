@@ -393,3 +393,64 @@ test('pie tooltips write the count as the table does (1,268곡), still escaping 
 		'고전: 336곡 (11.6%)'
 	);
 });
+
+// 시간 차트 툴팁의 글자들(태그를 떼고 줄마다). params 는 계열마다 하나, 같은 dataIndex.
+const timeTipLines = (option, dataIndex, labels) =>
+	option.tooltip
+		.formatter(
+			option.series.map((s, i) => ({
+				name: labels[dataIndex],
+				value: s.data[dataIndex],
+				dataIndex,
+				seriesName: s.name ?? `series\u0000${i}`,
+				marker: '<i></i>'
+			}))
+		)
+		.split(/<[^>]+>/)
+		.map((part) => part.trim())
+		.filter(Boolean);
+const weeks = ['2026-05-25', '2026-06-01', '2026-08-31 (8/31까지)'];
+const weekNames = ['2026-05-25 ~ 05-31', '<2026-06-01 ~ 06-07>', '2026-08-31 ~ 09-06 (8/31까지)'];
+
+test('time chart tooltips name a week’s days when given, and write the count as 1,234곡', () => {
+	for (const option of [
+		timelineOption({ labels: weeks, values: [3, 1234, 20] }, '주별 선곡 추이', '', {
+			tipNames: weekNames
+		}),
+		countBarOption({ labels: weeks, values: [3, 1234, 20] }, '주별 선곡 수', '', {
+			tipNames: weekNames
+		})
+	]) {
+		assert.deepEqual(timeTipLines(option, 1, weeks), ['&#60;2026-06-01 ~ 06-07&#62;', '1,234곡']);
+		assert.deepEqual(timeTipLines(option, 2, weeks), ['2026-08-31 ~ 09-06 (8/31까지)', '20곡']);
+		// 축 이름과 표로 보기·CSV 가 읽는 카테고리는 그대로
+		assert.deepEqual(option.xAxis.data, weeks);
+	}
+	const diversity = diversityLineOption(weeks, series, '주별 다양성 추이', '', {
+		tipNames: weekNames
+	});
+	assert.deepEqual(timeTipLines(diversity, 0, weeks), [
+		'2026-05-25 ~ 05-31',
+		'시대 다양성',
+		'80%',
+		'장르 다양성',
+		'50%'
+	]);
+	assert.deepEqual(diversity.xAxis.data, weeks);
+});
+
+test('without tipNames time chart tooltips stay ECharts’ default, the count still 1,234곡', () => {
+	for (const option of [
+		timelineOption({ labels, values: [3, 1, 4, 1] }, '학기별 선곡 추이', '전체'),
+		countBarOption({ labels, values: [3, 1, 4, 1] }, '월별 선곡 수', '전체')
+	]) {
+		assert.equal('formatter' in option.tooltip, false);
+		const tip = option.tooltip.valueFormatter;
+		assert.equal(tip(1234), '1,234곡');
+		assert.equal(tip(0), '0곡');
+		assert.equal(tip(null), '—');
+	}
+	const diversity = diversityLineOption(labels, series, '월별 다양성 추이', '');
+	assert.equal('formatter' in diversity.tooltip, false);
+	assert.equal(diversity.tooltip.valueFormatter(0.66), '66%');
+});

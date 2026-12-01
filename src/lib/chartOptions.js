@@ -113,6 +113,33 @@ function barTooltip(notes, format = (v) => Number(v).toLocaleString('en-US')) {
 	};
 }
 
+// 선곡 수 툴팁의 굵은 값: 막대·표와 같은 1,268 에 단위(150곡).
+const countTip = (v) => (Number.isFinite(v) ? `${formatCount(v)}곡` : formatCount(null));
+
+// 시간 차트(추이, 선곡 수, 다양성 추이)의 축 툴팁. 값은 format 으로 쓴다(ECharts 의 valueFormatter).
+// tipNames(labels 와 같은 순서, statBucket.js 의 bucketTipName)를 주면 이름을 그것으로 바꾼다
+// ('2026-06-01 ~ 06-07'). 모양은 ECharts 기본 축 툴팁 그대로: 이름, 계열마다 표식, 계열 이름(이름 있는
+// 계열만, 다양성 추이), 오른쪽의 굵은 값. 주지 않으면 ECharts 기본 툴팁(이름은 축의 이름)이다.
+function timeTooltip(format, tipNames, named = false) {
+	if (!tipNames) return { valueFormatter: format };
+	const row = (html) =>
+		`<div style="margin:10px 0 0;line-height:1">${html}<div style="clear:both"></div></div>`;
+	const formatter = (params) => {
+		const list = Array.isArray(params) ? params : [params];
+		const name = tipNames[list[0].dataIndex] ?? list[0].name;
+		const rows = list.map((p) =>
+			row(
+				p.marker +
+					(named ? `<span style="margin-left:2px">${escapeHtml(p.seriesName)}</span>` : '') +
+					`<span style="float:right;margin-left:${named ? 20 : 10}px;font-weight:900">` +
+					`${escapeHtml(format(p.value))}</span>`
+			)
+		);
+		return `<div style="line-height:1">${escapeHtml(name)}</div>${rows.join('')}`;
+	};
+	return { valueFormatter: format, formatter };
+}
+
 // 가로 막대 (top-N): composers / works / conductors / orchestras 공용.
 // notes(1위부터, 막대마다 한 줄 또는 '')를 주면 툴팁에 덧붙인다(지난 학기 순위). 없으면 기본 툴팁.
 // 이름은 nameWidth px(기본 160)에서 잘린다. 곡 이름(`작곡가 - 곡`)은 더 넓어야 한다.
@@ -197,13 +224,18 @@ export function markBar(option, dataIndex) {
 	return { ...option, series: [{ ...series, data }, ...option.series.slice(1)] };
 }
 
-// 추이 라인 (timeline)
-export function timelineOption({ labels, values }, title, subtitle) {
+// 추이 라인 (timeline). tipNames: 툴팁의 이름(timeTooltip, 주별이면 그 주의 날짜).
+export function timelineOption({ labels, values }, title, subtitle, { tipNames = null } = {}) {
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
 		grid: { left: 8, right: 24, top: subtitle ? 70 : 56, bottom: 24, containLabel: true },
-		tooltip: { trigger: 'axis', axisPointer: LINE_POINTER, ...TOOLTIP_BOX },
+		tooltip: {
+			trigger: 'axis',
+			axisPointer: LINE_POINTER,
+			...TOOLTIP_BOX,
+			...timeTooltip(countTip, tipNames)
+		},
 		xAxis: {
 			type: 'category',
 			data: labels,
@@ -241,8 +273,8 @@ export function timelineOption({ labels, values }, title, subtitle) {
 	};
 }
 
-// 세로 막대 (주/월별 선곡 수 등 시계열 카운트)
-export function countBarOption({ labels, values }, title, subtitle) {
+// 세로 막대 (주/월별 선곡 수 등 시계열 카운트). tipNames: 툴팁의 이름(timeTooltip).
+export function countBarOption({ labels, values }, title, subtitle, { tipNames = null } = {}) {
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
@@ -257,7 +289,12 @@ export function countBarOption({ labels, values }, title, subtitle) {
 			outerBoundsMode: 'same',
 			outerBoundsContain: 'axisLabel'
 		},
-		tooltip: { trigger: 'axis', axisPointer: BAND_POINTER, ...TOOLTIP_BOX },
+		tooltip: {
+			trigger: 'axis',
+			axisPointer: BAND_POINTER,
+			...TOOLTIP_BOX,
+			...timeTooltip(countTip, tipNames)
+		},
 		xAxis: {
 			type: 'category',
 			data: labels,
@@ -294,8 +331,8 @@ export function countBarOption({ labels, values }, title, subtitle) {
 	};
 }
 
-// 다양성 추이 라인 (0~1 고른정도 여러 계열, 축과 툴팁은 칸처럼 % 로)
-export function diversityLineOption(labels, series, title, subtitle) {
+// 다양성 추이 라인 (0~1 고른정도 여러 계열, 축과 툴팁은 칸처럼 % 로). tipNames: 툴팁의 이름(timeTooltip).
+export function diversityLineOption(labels, series, title, subtitle, { tipNames = null } = {}) {
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
@@ -306,7 +343,7 @@ export function diversityLineOption(labels, series, title, subtitle) {
 			trigger: 'axis',
 			axisPointer: LINE_POINTER,
 			...TOOLTIP_BOX,
-			valueFormatter: (v) => formatEvenness(Number.isFinite(v) ? v : null)
+			...timeTooltip((v) => formatEvenness(Number.isFinite(v) ? v : null), tipNames, true)
 		},
 		legend: {
 			top: subtitle ? 66 : 34,
