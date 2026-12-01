@@ -28,6 +28,7 @@
 		cardHref
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
+	import { createAnswerCache } from '$lib/answerCache.js';
 	import {
 		requestGroups,
 		retryKeys,
@@ -212,10 +213,17 @@
 
 	// signal: 그 요청이 더는 어느 카드의 최신도 아니면 취소된다(latestRequest.js). 취소되면 fetch 가 실패하지만,
 	// 그때는 isLatest 가 거짓이라 아무것도 알리지 않는다.
+	// 방금(answers 의 ttl, 2분 안에) 받은 같은 주소의 응답이 있으면 묻지 않고 그것을 돌려준다(answerCache.js).
+	// 실패·취소된 요청은 넣지 않으므로 '다시 시도'는 늘 서버에 묻는다.
 	async function getJson(endpoint, extra, withMember = true, signal = undefined) {
-		const res = await fetch(`/api/stats/${endpoint}${buildQuery(extra, withMember)}`, { signal });
+		const url = `/api/stats/${endpoint}${buildQuery(extra, withMember)}`;
+		const kept = answers.get(url);
+		if (kept !== undefined) return kept;
+		const res = await fetch(url, { signal });
 		if (!res.ok) throw new Error(`${endpoint} 실패`);
-		return res.json();
+		const json = await res.json();
+		answers.set(url, json);
+		return json;
 	}
 
 	// 순위 카드의 차트 길이. 이번 기간은 표로 보기·CSV에 모두 싣도록 백엔드의 상한(WORKS_LIMIT, 100)까지
@@ -290,6 +298,8 @@
 
 	// 카드마다 자기를 덮는 가장 최근 요청의 응답만 반영한다. 늦게 도착한 이전 요청의 응답은 버린다.
 	const requests = createLatestRequests();
+	// 받은 응답을 2분 동안 기억한다: 방금 본 보기로 돌아오면 다시 묻지 않고 바로 그린다.
+	const answers = createAnswerCache();
 	// 페이지를 떠나면 아직 기다리던 요청을 끊는다: 다음 페이지의 요청이 브라우저의 대기열에서 그 뒤에 서지 않게.
 	onDestroy(() => requests.abortAll());
 
