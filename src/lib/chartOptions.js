@@ -6,7 +6,7 @@
 // 모든 색은 Pantone 2026 공식 스와치 값 그대로다(혼합·투명도·파생 색 없음).
 // ECharts 가 기본값으로 칠하는 색(축, 격자, 툴팁, 호버 강조)도 모두 스와치로 지정한다.
 
-import { SHARE_PRECISION, formatEvenness, formatShare } from './statTable.js';
+import { SHARE_PRECISION, formatCount, formatEvenness, formatShare } from './statTable.js';
 
 const ACCENT = '#DBD2DB'; // Orchid Tint 13-3802 TCX (= --action-bg / --primary-primary-600)
 const TEXT = '#2B2C30'; // Stretch Limo 19-4005 TCX (= --gray-gray-950)
@@ -163,7 +163,14 @@ export function horizontalBarOption(
 					borderRadius: [0, 4, 4, 0]
 				},
 				emphasis: NO_EMPHASIS,
-				label: { show: true, position: 'right', fontFamily: FONT, color: SUBTEXT }
+				// 막대 끝의 수도 표·축처럼 천 단위 쉼표(1,268). markBar 의 { value, itemStyle } 도 p.value 는 수다.
+				label: {
+					show: true,
+					position: 'right',
+					fontFamily: FONT,
+					color: SUBTEXT,
+					formatter: (p) => formatCount(p.value)
+				}
 			}
 		]
 	};
@@ -351,7 +358,8 @@ export function eraPieOption({ labels, values }, title, subtitle) {
 		color: CATEGORICAL,
 		tooltip: {
 			trigger: 'item',
-			formatter: (p) => `${escapeHtml(p.name)}: ${p.value}곡 (${formatShare(p.percent)})`,
+			formatter: (p) =>
+				`${escapeHtml(p.name)}: ${formatCount(p.value)}곡 (${formatShare(p.percent)})`,
 			...TOOLTIP_BOX
 		},
 		legend: {

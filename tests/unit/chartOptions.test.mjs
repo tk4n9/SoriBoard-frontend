@@ -275,9 +275,17 @@ test('markBar leaves the option as it is for no bar or a bar out of range', () =
 		assert.equal(markBar(option, index), option);
 });
 
+// structuredClone 처럼 깊이 복사하되, 복사할 수 없는 함수(막대 값 formatter)는 그대로 둔다.
+const cloneOption = (v) =>
+	typeof v !== 'object' || v === null
+		? v
+		: Array.isArray(v)
+			? v.map(cloneOption)
+			: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, cloneOption(x)]));
+
 test('markBar fills only the open name’s bar Micron, keeping its value and the series’ look', () => {
 	const option = horizontalBarOption(bars, '많이 튼 작곡가', '2026-1학기 · 전체');
-	const before = structuredClone(option);
+	const before = cloneOption(option);
 	// 막대는 뒤집혀 있다: dataIndex 2 가 맨 위의 1위(1234).
 	const marked = markBar(option, 2);
 	assert.notEqual(marked, option);
@@ -305,4 +313,38 @@ test('a marked bar’s tooltip still reads its name, count and note', () => {
 	);
 	assert.deepEqual(tooltipLines(marked, 2), ['브람스 &#60;1&#62;', '1,234', '지난 학기 3위']);
 	assert.deepEqual(tooltipLines(marked, 0), ['가상 작곡가', '3', '지난 학기 첫 선곡']);
+});
+
+test('bar ends write a count of 1,000 or more as the tables do (1,268), and smaller ones as they are', () => {
+	const option = horizontalBarOption({ labels: ['A', 'B'], values: [1268, 336] }, 't', 's');
+	const { formatter } = option.series[0].label;
+	assert.equal(formatter({ value: 1268 }), '1,268');
+	assert.equal(formatter({ value: 336 }), '336');
+	assert.equal(formatter({ value: 12345 }), '12,345');
+	// 취향의 배율은 소수 한 자리 그대로(ECharts 의 기본 표시와 같다).
+	assert.equal(formatter({ value: 2.5 }), '2.5');
+	assert.equal(formatter({ value: 3 }), '3');
+});
+
+test('a marked bar writes its count with the separator too', () => {
+	const option = horizontalBarOption({ labels: ['A', 'B'], values: [1268, 336] }, 't', 's');
+	const [series] = markBar(option, 1).series;
+	// 막대는 뒤집혀 있다: dataIndex 1 이 맨 위의 A(1268). ECharts 는 { value, itemStyle } 의 value 를 넘긴다.
+	assert.deepEqual(series.data[1], { value: 1268, itemStyle: { color: '#656667' } });
+	assert.equal(series.label.formatter({ value: series.data[1].value }), '1,268');
+	assert.equal(series.label.formatter({ value: series.data[0] }), '336');
+});
+
+test('pie tooltips write the count as the table does (1,268곡), still escaping the name', () => {
+	const option = eraPieOption({ labels: ['바로크'], values: [1268] }, 't', 's');
+	const tip = option.tooltip.formatter({ name: '바로크', value: 1268, percent: 43.9 });
+	assert.equal(tip, '바로크: 1,268곡 (43.9%)');
+	assert.equal(
+		option.tooltip.formatter({ name: '<b>', value: 1268, percent: 43.9 }),
+		'&#60;b&#62;: 1,268곡 (43.9%)'
+	);
+	assert.equal(
+		option.tooltip.formatter({ name: '고전', value: 336, percent: 11.6 }),
+		'고전: 336곡 (11.6%)'
+	);
 });
