@@ -2060,11 +2060,13 @@
 	.kpi-value .date {
 		white-space: nowrap;
 	}
+	/* 좁은 칸(개인 보기, 1024px)에서도 '오케스트라'가 글자 사이에서 줄을 바꾸지 않게 */
 	.kpi-label {
 		margin-top: 4px;
 		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--small-medium-font-size, 13px);
 		color: var(--gray-gray-600, #7c7c7c);
+		word-break: keep-all;
 	}
 	.kpi-change {
 		margin-top: 2px;
