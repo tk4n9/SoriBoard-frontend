@@ -7,6 +7,7 @@ import {
 	tasteNote,
 	tasteBarNotes,
 	tasteDrillIndex,
+	tastePrevious,
 	formatRatio,
 	TASTE_EMPTY,
 	TASTE_LIMIT,
@@ -245,4 +246,123 @@ test('the open composer panel marks its 취향 row and bar', () => {
 	const none = { row: -1, bar: -1 };
 	assert.deepEqual(drillMark({ card: 'composers', id: 4 }, 'composers', view, TASTE_LIMIT), none);
 	assert.deepEqual(drillMark({ card: 'soloists', id: 3 }, 'composers', view, TASTE_LIMIT), none);
+});
+
+// 지난 학기 배율(tastePrevious): 이번 학기의 취향 하나(가상 가, 3배)와 앞 학기의 응답 둘.
+const thisTaste = tasteComposers(envelope(100, [[1, '가상 가', 30]]), club);
+
+test('last 학기 ratio uses the same arithmetic as this 학기', () => {
+	// 지기 6/40 = 15% ÷ 클럽 30/400 = 7.5% → 2배.
+	const previous = tastePrevious(
+		thisTaste,
+		envelope(40, [[1, '가상 가', 6]]),
+		envelope(400, [[1, '가상 가', 30]])
+	);
+	assert.deepEqual(previous, [{ cell: '2.0배', ratio: 2 }]);
+	// 정확히 1.5배(15/100 ÷ 100/1000)는 1.5배다.
+	assert.equal(
+		tastePrevious(thisTaste, envelope(100, [[1, '가상 가', 15]]), club)?.[0].cell,
+		'1.5배'
+	);
+	// 정수끼리 먼저 곱한다: 7/20 ÷ 200/1000 = 1.75 는 1.8배(비중끼리 나누면 1.7499… → 1.7배).
+	const mine = envelope(20, [[1, '가상 가', 7]]);
+	const clubBefore = envelope(1000, [[1, '가상 가', 200]]);
+	const [cell] = tastePrevious(thisTaste, mine, clubBefore) ?? [];
+	assert.equal(cell.cell, '1.8배');
+	assert.equal(cell.ratio, 1.75);
+	// tasteComposers 의 배율과 같다.
+	assert.equal(cell.ratio, tasteComposers(mine, clubBefore, { minRatio: 0 }).items[0].ratio);
+});
+
+test('last 학기 ratio has no 3-play floor', () => {
+	// 한 번: 1/50 = 2% ÷ 100/1000 = 10% → 0.2배.
+	const previous = tastePrevious(thisTaste, envelope(50, [[1, '가상 가', 1]]), club);
+	assert.deepEqual(previous, [{ cell: '0.2배', ratio: 0.2 }]);
+});
+
+test('없음 when the 지기 did not play the composer and the list is complete', () => {
+	const previous = tastePrevious(thisTaste, envelope(50, [[3, '가상 다', 5]]), club);
+	assert.deepEqual(previous, [{ cell: '없음', ratio: null }]);
+});
+
+test('— when the ratio cannot be computed', () => {
+	// 지기의 목록이 WORKS_LIMIT 에서 잘렸는데 없다.
+	const capped = envelope(
+		1000,
+		Array.from({ length: WORKS_LIMIT }, (_, i) => [/** @type {number} */ (100 + i), `가상 ${i}`, 5])
+	);
+	assert.deepEqual(tastePrevious(thisTaste, capped, club), [{ cell: '—', ratio: null }]);
+	// 클럽의 목록에 없다.
+	const noClub = envelope(1000, [[2, '가상 나', 200]]);
+	assert.deepEqual(tastePrevious(thisTaste, envelope(50, [[1, '가상 가', 5]]), noClub), [
+		{ cell: '—', ratio: null }
+	]);
+	// 지기가 지난 학기에 튼 곡이 없다.
+	assert.deepEqual(tastePrevious(thisTaste, envelope(0, []), club), [{ cell: '—', ratio: null }]);
+});
+
+test('no last 학기 cells while either answer is missing', () => {
+	const mine = envelope(50, [[1, '가상 가', 5]]);
+	assert.equal(tastePrevious(thisTaste, mine, null), null);
+	assert.equal(tastePrevious(thisTaste, null, club), null);
+	assert.equal(tastePrevious(null, mine, club), null);
+});
+
+test('the table gets a 지난 학기 column only with last 학기 cells', () => {
+	const mine = envelope(100, [
+		[1, '가상 가', 30],
+		[3, '가상 다', 10]
+	]);
+	const view = tasteComposers(mine, club);
+	assert.equal(tasteTable(view).columns.length, 6);
+	assert.equal(tasteTable(view, null).columns.length, 6);
+	const previous = tastePrevious(view, envelope(50, [[1, '가상 가', 6]]), club);
+	const table = tasteTable(view, previous);
+	assert.deepEqual(table.columns[6], { name: '지난 학기', numeric: true });
+	// 가: 6/50 = 12% ÷ 10% = 1.2배. 다: 지기가 틀지 않았다.
+	assert.deepEqual(
+		table.rows.map((row) => row[6]),
+		['1.2배', '없음']
+	);
+	assert.deepEqual(table.rows[0].slice(0, 6), tasteTable(view).rows[0]);
+});
+
+test('the bar tooltip ends with last 학기 ratio, or nothing for —', () => {
+	const mine = envelope(100, [
+		[1, '가상 가', 30],
+		[3, '가상 다', 10]
+	]);
+	const view = tasteComposers(mine, club);
+	const plain = tasteBarNotes(view);
+	const notes = tasteBarNotes(view, [
+		{ cell: '1.2배', ratio: 1.2 },
+		{ cell: '없음', ratio: null }
+	]);
+	assert.deepEqual(notes, [`${plain[0]} · 지난 학기 1.2배`, `${plain[1]} · 지난 학기 없음`]);
+	assert.deepEqual(
+		tasteBarNotes(view, [
+			{ cell: '—', ratio: null },
+			{ cell: '—', ratio: null }
+		]),
+		plain
+	);
+});
+
+test('the CSV adds 지난학기배율 as a number or blank', () => {
+	const mine = envelope(100, [
+		[1, '가상 가', 30],
+		[3, '가상 다', 10]
+	]);
+	const view = tasteComposers(mine, club);
+	assert.equal(tasteCsv(view).headers.length, 5);
+	const csv = tasteCsv(view, [
+		{ cell: '1.8배', ratio: 1.75 },
+		{ cell: '없음', ratio: null }
+	]);
+	assert.equal(csv.headers[5], '지난학기배율');
+	assert.deepEqual(
+		csv.rows.map((row) => row[5]),
+		[1.8, '']
+	);
+	assert.deepEqual(csv.rows[0].slice(0, 5), tasteCsv(view).rows[0]);
 });

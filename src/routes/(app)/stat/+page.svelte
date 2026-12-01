@@ -134,6 +134,7 @@
 		tasteNote,
 		tasteBarNotes,
 		tasteDrillIndex,
+		tastePrevious,
 		TASTE_EMPTY,
 		TASTE_LIMIT,
 		TASTE_MIN_PLAYS,
@@ -404,6 +405,7 @@
 	let previousFirstComposers = null;
 	let previousFirstWorks = null;
 	let previousClubSummary = null; // 개인 범위에서 앞 학기 클럽 전체의 요약(지난 학기의 몫)
+	let previousClubComposers = null; // 개인 범위에서 앞 학기 클럽 전체의 작곡가(취향의 지난 학기 배율)
 	/** @type {Record<string, any>} 순위 카드별 앞 학기의 목록(LIMITS 의 키) */
 	let previousRanks = {};
 	let previousAsked = null; // 마지막으로 부른 앞 학기 id(없으면 null)
@@ -440,6 +442,13 @@
 			endpoint: 'summary',
 			withMember: false,
 			apply: (result) => (previousClubSummary = result)
+		},
+		// 개인 범위에서만: 지기를 뺀 앞 학기 클럽 전체의 작곡가. 취향의 지난 학기 배율을 지기의 것(composers)과 견준다.
+		clubComposers: {
+			endpoint: 'composers',
+			withMember: false,
+			extra: { limit: WORKS_LIMIT },
+			apply: (result) => (previousClubComposers = result)
 		},
 		diversity: {
 			extra: { bucket: 'month' },
@@ -508,12 +517,13 @@
 		previousFirstComposers = null;
 		previousFirstWorks = null;
 		previousClubSummary = null;
+		previousClubComposers = null;
 		previousRanks = {};
 		if (!previous || (scope === 'individual' && !userId)) return;
 		const individual = scope === 'individual' && userId;
 		await Promise.allSettled(
 			Object.keys(previousRequests)
-				.filter((key) => key !== 'clubSummary' || individual)
+				.filter((key) => !['clubSummary', 'clubComposers'].includes(key) || individual)
 				.map(askPrevious)
 		);
 	}
@@ -1010,13 +1020,18 @@
 		);
 	// 취향: 지기의 작곡가 가운데 같은 기간 클럽보다 비중이 큰 작곡가와 그 배율(statTaste.js, 개인 범위만).
 	$: taste = composers && data.clubComposers ? tasteComposers(composers, data.clubComposers) : null;
+	// 앞 학기가 있으면 같은 작곡가의 지난 학기 배율(표의 '지난 학기' 열, 툴팁, CSV). 둘 중 하나라도 없으면 null.
+	$: tastePrev =
+		scope === 'individual'
+			? tastePrevious(taste, previousRanks.composers, previousClubComposers)
+			: null;
 	$: tasteOpt =
 		taste &&
 		horizontalBarOption(
 			taste,
 			'취향',
 			`${viewLabel}\n클럽보다 ${TASTE_MIN_RATIO}배 이상 자주 튼 작곡가(${TASTE_MIN_PLAYS}번 이상)`,
-			tasteBarNotes(taste)
+			tasteBarNotes(taste, tastePrev)
 		);
 	// 취향의 막대·행은 그 작곡가의 많이 튼 작곡가 패널을 연다(drill=composers). 열린 패널의 작곡가는 여기에도 표시한다.
 	$: tasteMark = drillMark(drill, 'composers', taste, TASTE_LIMIT);
@@ -1794,8 +1809,8 @@
 						on:itemclick={(e) =>
 							openTaste(barItemIndex(e.detail.dataIndex, taste?.labels.length ?? 0))}
 						on:rowselect={(e) => openTaste(e.detail)}
-						table={taste && tasteTable(taste)}
-						csv={taste && tasteCsv(taste)}
+						table={taste && tasteTable(taste, tastePrev)}
+						csv={taste && tasteCsv(taste, tastePrev)}
 					/>
 				{/if}
 			</div>

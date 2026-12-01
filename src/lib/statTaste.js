@@ -82,12 +82,46 @@ export function tasteComposers(
 	};
 }
 
+// 취향의 작곡가마다 지난 학기의 배율: 같은 계산(지기의 비중 ÷ 클럽의 비중, 정수끼리 먼저)을 앞 학기의
+// 응답 둘(지기의 작곡가, 지기를 뺀 클럽의 작곡가, 둘 다 limit 까지)로 한다. 이번 학기의 3번 하한은 두지 않는다.
+// 칸은 '1.2배', 지기가 그 학기에 틀지 않았으면(목록이 limit 보다 짧아 잘리지 않았는데 없으면) '없음',
+// 견줄 수 없으면 '—': 잘린 목록(지기 또는 클럽)에 없거나, 지기가 그 학기에 튼 곡이 없을 때
+// (rankChangeTable 의 '—'처럼). ratio 는 CSV 의 수(없음·— 은 null).
+// 앞 학기의 응답 하나라도 없으면(앞 학기가 없거나, 불러오는 중이거나 실패) null: 카드는 지난 학기 없이 그대로다.
+/** @typedef {{ cell: string, ratio: number | null }} TastePrevious */
+/**
+ * @param {TasteView | null | undefined} view
+ * @param {Envelope | null | undefined} previousMine
+ * @param {Envelope | null | undefined} previousClub
+ * @param {number} [limit]
+ * @returns {TastePrevious[] | null}
+ */
+export function tastePrevious(view, previousMine, previousClub, limit = WORKS_LIMIT) {
+	if (!view || !previousMine || !previousClub) return null;
+	const total = previousMine.total_plays;
+	const clubTotal = previousClub.total_plays;
+	const mine = new Map(previousMine.items.map((item) => [item.id, item.count]));
+	const club = new Map(previousClub.items.map((item) => [item.id, item.count]));
+	const complete = previousMine.items.length < limit;
+	return view.items.map(({ id }) => {
+		const count = mine.get(id);
+		const clubCount = club.get(id);
+		if (!(total > 0) || !(clubTotal > 0)) return { cell: '—', ratio: null };
+		if (!count) return { cell: complete ? '없음' : '—', ratio: null };
+		if (!clubCount) return { cell: '—', ratio: null };
+		const ratio = (count * clubTotal) / (total * clubCount);
+		return { cell: formatRatio(ratio), ratio };
+	});
+}
+
 // '표로 보기': 순위(보이는 배율이 같으면 같은 순위), 작곡가, 지기의 횟수와 비중, 클럽의 비중, 배율.
+// previous(tastePrevious)가 있으면 맨 뒤에 '지난 학기' 열('1.2배', '없음', '—'), 많이 튼 표들처럼.
 /**
  * @param {TasteView} view
+ * @param {TastePrevious[] | null} [previous]
  * @returns {import('./statTable.js').Table}
  */
-export function tasteTable({ items, values }) {
+export function tasteTable({ items, values }, previous = null) {
 	const ranks = competitionRanks(values);
 	return {
 		columns: [
@@ -96,7 +130,8 @@ export function tasteTable({ items, values }) {
 			{ name: '횟수', numeric: true },
 			{ name: '지기 비중', numeric: true },
 			{ name: '클럽 비중', numeric: true },
-			{ name: '배율', numeric: true }
+			{ name: '배율', numeric: true },
+			...(previous ? [{ name: '지난 학기', numeric: true }] : [])
 		],
 		rowHeader: 1,
 		rows: items.map((item, i) => [
@@ -105,38 +140,56 @@ export function tasteTable({ items, values }) {
 			formatCount(item.count),
 			formatShare(item.share * 100),
 			formatShare(item.clubShare * 100),
-			formatRatio(item.ratio)
+			formatRatio(item.ratio),
+			...(previous ? [previous[i]?.cell ?? '—'] : [])
 		])
 	};
 }
 
 // 막대 툴팁의 한 줄(1위부터): 배율이 무엇을 견준 것인지. '지기 30.0% · 클럽 10.0% (45번)'.
+// previous 가 있으면 ' · 지난 학기 1.2배'·' · 지난 학기 없음'을 붙인다('—'이면 붙이지 않는다, rankNotes 처럼).
 /**
  * @param {TasteView} view
+ * @param {TastePrevious[] | null} [previous]
  * @returns {string[]}
  */
-export function tasteBarNotes({ items }) {
-	return items.map(
-		(item) =>
-			`지기 ${formatShare(item.share * 100)} · 클럽 ${formatShare(item.clubShare * 100)} (${formatCount(item.count)}번)`
-	);
+export function tasteBarNotes({ items }, previous = null) {
+	return items.map((item, i) => {
+		const note = `지기 ${formatShare(item.share * 100)} · 클럽 ${formatShare(item.clubShare * 100)} (${formatCount(item.count)}번)`;
+		const cell = previous?.[i]?.cell;
+		return cell && cell !== '—' ? `${note} · 지난 학기 ${cell}` : note;
+	});
 }
 
 // CSV: 표와 같은 열(순위 빼고), 수치는 그대로(비중은 %, 소수 한 자리).
+// previous 가 있으면 '지난학기배율': 수(1.2), 없음·— 은 빈 칸.
 /**
  * @param {TasteView} view
+ * @param {TastePrevious[] | null} [previous]
  * @returns {{ headers: string[], rows: unknown[][] }}
  */
-export function tasteCsv({ items }) {
+export function tasteCsv({ items }, previous = null) {
 	const percent = (/** @type {number} */ v) => Math.round(v * 1000) / 10;
+	const before = (/** @type {number} */ i) => {
+		const ratio = previous?.[i]?.ratio;
+		return ratio == null ? '' : roundRatio(ratio);
+	};
 	return {
-		headers: ['작곡가', '횟수', '지기비중(%)', '클럽비중(%)', '배율'],
-		rows: items.map((item) => [
+		headers: [
+			'작곡가',
+			'횟수',
+			'지기비중(%)',
+			'클럽비중(%)',
+			'배율',
+			...(previous ? ['지난학기배율'] : [])
+		],
+		rows: items.map((item, i) => [
 			item.name,
 			item.count,
 			percent(item.share),
 			percent(item.clubShare),
-			roundRatio(item.ratio)
+			roundRatio(item.ratio),
+			...(previous ? [before(i)] : [])
 		])
 	};
 }
