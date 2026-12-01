@@ -1,5 +1,5 @@
 <script>
-	import { onMount, tick } from 'svelte';
+	import { getContext, onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import { composerHref } from '$lib/composerStats.js';
@@ -41,6 +41,7 @@
 		searchVariants,
 		DEFAULT_KIND
 	} from '$lib/catalogSpelling.js';
+	import { ANSWERS_KEY } from '$lib/answerCache.js';
 	import SpellingVariants from '$lib/components/stat/SpellingVariants.svelte';
 	import MarkedText from '$lib/components/stat/MarkedText.svelte';
 
@@ -227,6 +228,10 @@
 	/** @param {HTMLElement} node */
 	const reveal = (node) => node.scrollIntoView({ block: 'nearest' });
 
+	// 통계 페이지들이 함께 쓰는 응답 기억(stat/+layout.svelte). 저장하면 비운다: 고친 시대가 통계·작곡가
+	// 페이지·학기 결산의 시대별 분포에 바로 보이도록.
+	const answers = getContext(ANSWERS_KEY);
+
 	// 저장하는 동안에는 다른 줄을 열 수 없고(수정 단추가 꺼진다) Escape 도 듣지 않는다.
 	// 그래서 답은 늘 저장한 그 줄에 닿는다. 검색으로 그 줄이 닫혔다면 결과를 상태 줄에 알린다.
 	async function save(composer) {
@@ -254,6 +259,7 @@
 		}
 		const open = editingId === composer.id;
 		if (!failure) {
+			answers?.clear();
 			composers = replaceComposer(composers, result);
 			if (era && result.era !== era) keepIds = new Set([...keepIds, result.id]);
 			status = `‘${result.name}’ 저장됨 · 시대 ${result.era}`;

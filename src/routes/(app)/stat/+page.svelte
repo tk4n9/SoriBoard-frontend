@@ -1,5 +1,5 @@
 <script>
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import ChartCard from '$lib/components/stat/ChartCard.svelte';
@@ -28,7 +28,7 @@
 		cardHref
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
-	import { createAnswerCache } from '$lib/answerCache.js';
+	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
 	import {
 		requestGroups,
 		retryKeys,
@@ -300,8 +300,9 @@
 
 	// 카드마다 자기를 덮는 가장 최근 요청의 응답만 반영한다. 늦게 도착한 이전 요청의 응답은 버린다.
 	const requests = createLatestRequests();
-	// 받은 응답을 2분 동안 기억한다: 방금 본 보기로 돌아오면 다시 묻지 않고 바로 그린다.
-	const answers = createAnswerCache();
+	// 받은 응답을 2분 동안 기억한다: 방금 본 보기로 돌아오면 다시 묻지 않고 바로 그린다. 기억은 통계의
+	// 레이아웃이 건네므로(stat/+layout.svelte) 작곡가 페이지·학기 결산에 갔다가 돌아와도 남아 있다.
+	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
 	// 페이지를 떠나면 아직 기다리던 요청을 끊는다: 다음 페이지의 요청이 브라우저의 대기열에서 그 뒤에 서지 않게.
 	onDestroy(() => requests.abortAll());
 

@@ -1,5 +1,5 @@
 <script>
-	import { onDestroy, tick } from 'svelte';
+	import { getContext, onDestroy, tick } from 'svelte';
 	import { page } from '$app/stores';
 	import { afterNavigate, goto } from '$app/navigation';
 	import ChartCard from '$lib/components/stat/ChartCard.svelte';
@@ -82,7 +82,7 @@
 		cardHref
 	} from '$lib/statQuery.js';
 	import { loadStatusText, withPreviousFailure, withFailedLines } from '$lib/statCards.js';
-	import { createAnswerCache } from '$lib/answerCache.js';
+	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import {
 		readComposerId,
@@ -131,8 +131,8 @@
 
 	// 받은 통계 응답을 2분 동안 기억한다(answerCache.js, 통계와 같다): 방금 본 기간·지기·견습 포함으로 돌아오면
 	// 다시 묻지 않고 바로 그린다. 주소마다 composer_id 가 있으므로 다른 작곡가의 응답은 섞이지 않는다.
-	// 페이지마다 하나라 페이지를 떠나면 사라진다.
-	const answers = createAnswerCache();
+	// 통계의 레이아웃이 건네는 기억이라(stat/+layout.svelte) 통계·학기 결산에 갔다가 돌아와도 남아 있다.
+	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
 	// 같은 주소의 응답이 기억에 있으면 그것을, 없으면 서버에 묻는다. 실패·취소된 요청은 넣지 않으므로
 	// '다시 시도'(retry·retryWhole·retryPrevious)는 늘 서버에 묻는다. endpoint 는 오류 글에만 쓴다.
 	async function cachedJson(url, endpoint, signal) {

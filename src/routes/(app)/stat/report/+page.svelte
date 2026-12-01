@@ -1,5 +1,5 @@
 <script>
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import EChart from '$lib/components/stat/EChart.svelte';
@@ -39,7 +39,7 @@
 	import { downloadName, memberFileText } from '$lib/statFileName.js';
 	import { todayStamp } from '$lib/csv.js';
 	import { byCount, firstDayHref } from '$lib/statFirsts.js';
-	import { createAnswerCache } from '$lib/answerCache.js';
+	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
 	import {
 		splitSpellings,
 		splitSpellingNote,
@@ -122,8 +122,9 @@
 	// 방금(answers 의 ttl, 2분 안에) 받은 같은 주소의 응답이 있으면 묻지 않고 그것을 돌려준다(통계와 같다,
 	// answerCache.js). 이 학기·지난 학기·클럽·견습 포함 요약이 모두 이것으로 부르므로, 2026-1 의 지난 학기 쪽이
 	// 2025-2 의 이 학기 쪽을, 전체의 요약이 개인의 클럽 줄을 그린다. 실패·취소된 요청은 넣지 않으므로
-	// '다시 시도'는 늘 서버에 묻는다. 페이지를 떠나면 사라진다.
-	const answers = createAnswerCache();
+	// '다시 시도'는 늘 서버에 묻는다. 통계의 레이아웃이 건네는 기억이라(stat/+layout.svelte) 통계에 갔다가
+	// 돌아와도 남아 있다.
+	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
 	const cachedJson = async (endpoint, params, signal) => {
 		const url = `/api/stats/${endpoint}?${params}`;
 		const kept = answers.get(url);

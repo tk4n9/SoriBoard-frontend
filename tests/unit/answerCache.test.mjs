@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createAnswerCache } from '../../src/lib/answerCache.js';
+import { ANSWERS_KEY, createAnswerCache } from '../../src/lib/answerCache.js';
 
 // A clock the tests move by hand.
 function clock(start = 1000) {
@@ -126,4 +126,32 @@ test('setting a key again refreshes its time', () => {
 	assert.deepEqual(answers.get(URL_A), { total_plays: 2 });
 	time.advance(201);
 	assert.equal(answers.get(URL_A), undefined);
+});
+
+test('clear forgets every answer', () => {
+	const answers = createAnswerCache();
+	answers.set(URL_A, { total_plays: 1 });
+	answers.set(URL_B, { total_plays: 2 });
+	answers.set('/api/stats/composers?composer_id=15', { results: [] });
+	answers.clear();
+	assert.equal(answers.get(URL_A), undefined);
+	assert.equal(answers.get(URL_B), undefined);
+	assert.equal(answers.get('/api/stats/composers?composer_id=15'), undefined);
+});
+
+test('an answer set after clear is kept, and max still counts from empty', () => {
+	const answers = createAnswerCache({ max: 2 });
+	answers.set('a', 1);
+	answers.set('b', 2);
+	answers.clear();
+	answers.set('c', 3);
+	answers.set(URL_A, { total_plays: 4 });
+	assert.equal(answers.get('c'), 3);
+	assert.deepEqual(answers.get(URL_A), { total_plays: 4 });
+	assert.equal(answers.get('a'), undefined);
+});
+
+test('ANSWERS_KEY is a non-empty string', () => {
+	assert.equal(typeof ANSWERS_KEY, 'string');
+	assert.ok(ANSWERS_KEY.length > 0);
 });
