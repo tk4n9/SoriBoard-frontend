@@ -114,23 +114,29 @@ export function drillSubtitle(target, scopeLabel, works, previous = null, total 
 	);
 }
 
+// 곡이 없는 패널의 기본 말. 페이지는 빈 통계와 같은 말(statCards.js 의 emptyPeriodState)을 준다.
+export const DRILL_EMPTY_TEXT = '이 기간에는 선곡이 없습니다';
+
 // 화면 낭독기에 알리는 패널의 로드 상태(role="status"): 불러오는 중이면 빈 줄, 다 오면 곡 수·없음·실패를
 // 한 문장으로. 지난 학기 횟수를 못 불렀으면(previousError: 그 학기 이름) 표가 있을 때만 덧붙인다(그 알림이
 // 표 아래에만 보인다). works 가 없고 불러오는 중도 실패도 아니면(개인 범위에 지기 미선택) 빈 줄.
 // 제목 '…의 곡'은 늘 '곡'으로 끝나므로 조사는 '을'이다. 부제처럼 잘렸으면 '상위 100개', 대상의 곡 수(total)를
-// 알면 '(150곡 중)'도 붙인다.
+// 알면 '(150곡 중)'도 붙인다. 곡이 없으면 패널에 보이는 말(empty, 끝의 '.' 없이)을 그대로 읽는다.
 /**
  * @param {string} name
  * @param {{ loading?: boolean, error?: string, works?: { items: unknown[] } | null, previousError?: string,
- *   total?: number | null }} state
+ *   total?: number | null, empty?: string }} state
  */
-export function drillStatusText(name, { loading, error, works, previousError, total = null }) {
+export function drillStatusText(
+	name,
+	{ loading, error, works, previousError, total = null, empty = DRILL_EMPTY_TEXT }
+) {
 	const title = `${name}의 곡`;
 	if (loading) return '';
 	if (error) return `${title}을 불러오지 못했습니다. 다시 시도로 다시 부를 수 있습니다.`;
 	if (!works) return '';
 	const count = works.items.length;
-	if (count === 0) return `${title}: 이 기간에는 선곡이 없습니다.`;
+	if (count === 0) return `${title}: ${empty.replace(/\.$/, '')}.`;
 	// 부제와 같은 판단: 꼬리가 붙으면 잘린 목록이다.
 	const cut = rankCapSubtitle(works, WORKS_LIMIT, total, '곡') !== '';
 	const known = typeof total === 'number' && Number.isFinite(total);

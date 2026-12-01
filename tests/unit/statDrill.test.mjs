@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
 	DRILL_CARDS,
 	WORKS_LIMIT,
+	DRILL_EMPTY_TEXT,
 	barItemIndex,
 	drillTarget,
 	drillParams,
@@ -612,6 +613,40 @@ test('drillStatusText says when the period has no plays', () => {
 	assert.equal(
 		drillStatusText('브람스', { loading: false, error: '', works: { total_plays: 0, items: [] } }),
 		'브람스의 곡: 이 기간에는 선곡이 없습니다.'
+	);
+});
+
+test('drillStatusText reads the empty text the panel shows', () => {
+	const empty = { loading: false, error: '', works: { total_plays: 0, items: [] } };
+	assert.equal(
+		drillStatusText('브람스', {
+			...empty,
+			empty: '이 기간에 이 지기가 튼 곡이 없습니다 · 클럽 전체 1곡'
+		}),
+		'브람스의 곡: 이 기간에 이 지기가 튼 곡이 없습니다 · 클럽 전체 1곡.'
+	);
+	// emptyPeriodState's text may end in '.': no double '.'
+	assert.equal(
+		drillStatusText('브람스', {
+			...empty,
+			empty: '이 기간에 이 지기가 튼 곡이 없습니다 · 견습으로 3곡.'
+		}),
+		'브람스의 곡: 이 기간에 이 지기가 튼 곡이 없습니다 · 견습으로 3곡.'
+	);
+	// the default is today's line
+	assert.equal(DRILL_EMPTY_TEXT, '이 기간에는 선곡이 없습니다');
+	assert.equal(
+		drillStatusText('브람스', { ...empty, empty: undefined }),
+		'브람스의 곡: 이 기간에는 선곡이 없습니다.'
+	);
+	// the text is read only when the panel is empty
+	assert.equal(
+		drillStatusText('브람스', { ...empty, loading: true, empty: '아직 선곡이 없습니다' }),
+		''
+	);
+	assert.equal(
+		drillStatusText('브람스', { works: { items: [{ id: 1 }] }, empty: '아직 선곡이 없습니다' }),
+		'브람스의 곡 1개를 불러왔습니다.'
 	);
 });
 

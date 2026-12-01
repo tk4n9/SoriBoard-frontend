@@ -1,7 +1,12 @@
 <script>
 	import { onMount, createEventDispatcher } from 'svelte';
 	import DataTable from './DataTable.svelte';
-	import { drillStatusText, drillSubtitle, drillWorksTable } from '$lib/statDrill.js';
+	import {
+		DRILL_EMPTY_TEXT,
+		drillStatusText,
+		drillSubtitle,
+		drillWorksTable
+	} from '$lib/statDrill.js';
 	import { workDateLinks } from '$lib/statFirsts.js';
 	import { closeOnEscape } from '$lib/escapeKey.js';
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
@@ -31,6 +36,10 @@
 	export let fileTag = ''; // 내려받는 파일 이름에서 제목 뒤에 붙는 보기(기간, 지기 등, statFileName.js)
 	export let note = ''; // 표 아래의 알림(예: 작품 번호가 같은 곡을 따로 센다, drillSplitNote)
 	export let noteLink = null; // { href, text }: 알림 뒤에 붙는 링크(예: 표기 정리), ChartCard 와 같다
+	// 곡이 없을 때의 말과 그 뒤의 넓히는 단추(통계의 빈 보기와 같은 말·단추, statCards.js 의 emptyPeriodState).
+	// 단추를 누르면 widen 이벤트('mentees' | 'period' | 'scope')로 페이지의 보기를 바꾼다.
+	export let emptyText = DRILL_EMPTY_TEXT;
+	export let widen = { mentees: false, period: false, scope: false };
 
 	const dispatch = createEventDispatcher();
 	let panel;
@@ -51,6 +60,12 @@
 	function onRetryPrevious() {
 		panel.focus();
 		retryPrevious();
+	}
+	// 넓히면 패널이 같은 대상으로 다시 불러오며 단추가 사라지므로, 이것도 먼저 패널로 포커스를 옮긴다.
+	/** @param {'mentees' | 'period' | 'scope'} kind */
+	function onWiden(kind) {
+		panel.focus();
+		dispatch('widen', kind);
 	}
 
 	// 보이는 표 그대로(순위·곡·횟수·처음·마지막, 지난 학기) 저장한다. 파일 이름은 카드의 CSV 저장과 같은 꼴.
@@ -73,7 +88,8 @@
 		error,
 		works,
 		previousError,
-		total: worksTotal
+		total: worksTotal,
+		empty: emptyText
 	});
 </script>
 
@@ -152,7 +168,31 @@
 				{/if}
 			</div>
 		{:else}
-			<div class="placeholder">이 기간에는 선곡이 없습니다</div>
+			<!-- 버튼 차례는 통계의 빈 보기와 같다: 견습 포함, 전체 기간, 전체 통계 -->
+			<div class="placeholder empty">
+				<span>{emptyText}</span>
+				{#if widen.mentees}
+					<button
+						class="tool-btn"
+						on:click={() => onWiden('mentees')}
+						title="견습 포함을 켜고 다시 보기">견습 포함해 보기</button
+					>
+				{/if}
+				{#if widen.period}
+					<button
+						class="tool-btn"
+						on:click={() => onWiden('period')}
+						title="기간만 전체 기간으로 바꿔 다시 보기">전체 기간에서 보기</button
+					>
+				{/if}
+				{#if widen.scope}
+					<button
+						class="tool-btn"
+						on:click={() => onWiden('scope')}
+						title="범위만 전체로 바꿔 다시 보기">전체 통계 보기</button
+					>
+				{/if}
+			</div>
 		{/if}
 	{/if}
 </section>
@@ -230,6 +270,13 @@
 	.placeholder.error {
 		gap: 10px;
 		color: var(--secondary-secondary-800, #95560d);
+	}
+	/* 말과 단추(오류의 다시 시도와 같은 간격). 좁은 패널에서는 줄을 바꾼다. */
+	.placeholder.empty {
+		flex-wrap: wrap;
+		gap: 10px;
+		padding: 0 12px;
+		text-align: center;
 	}
 	/* ChartCard 의 .note 와 같은 글꼴·색 */
 	.note {

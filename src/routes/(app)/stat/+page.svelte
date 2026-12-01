@@ -631,6 +631,16 @@
 	let previousDrillWorks = null;
 	let previousDrillFailed = false;
 	let previousDrillFor = null; // 마지막으로 부른 앞 학기 id(없으면 null)
+	// 패널의 곡이 없으면 통계의 빈 보기처럼 까닭과 넓히는 단추를 보인다(statCards.js 의 emptyPeriodState).
+	// 그 대상의 클럽 전체(개인만)·전체 기간(기간이 전체 기록이 아니면)·견습 포함(개인에서 꺼져 있으면) 선곡 수를
+	// 그때만 부른다. 불러오는 중이거나 실패하면 null 이고, 그 수 없이 emptyPeriodState 의 규칙대로 보인다.
+	/** @type {number | null} */
+	let drillEmptyClub = null;
+	/** @type {number | null} */
+	let drillEmptyWhole = null;
+	/** @type {number | null} */
+	let drillEmptyMentee = null;
+	const DRILL_EMPTY_KEYS = ['drillEmptyClub', 'drillEmptyWhole', 'drillEmptyMentee'];
 
 	async function loadPreviousDrill() {
 		const id = requests.begin(['previousDrill']);
@@ -661,9 +671,10 @@
 	async function loadDrill() {
 		if (!drill || (scope === 'individual' && !userId)) return;
 		loadPreviousDrill();
-		const id = requests.begin(['drill', 'drillTotal']);
+		const id = requests.begin(['drill', 'drillTotal', ...DRILL_EMPTY_KEYS]);
 		drillWorks = null;
 		drillTotal = null;
+		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
 		drillLoading = true;
 		drillError = '';
 		try {
@@ -676,6 +687,7 @@
 			if (requests.isLatest('drill', id)) {
 				drillWorks = result;
 				if (result.items.length >= WORKS_LIMIT) loadDrillTotal(drill, id);
+				if (result.items.length === 0) loadDrillEmpty(drill, id);
 			}
 		} catch (e) {
 			if (requests.isLatest('drill', id)) {
@@ -699,6 +711,51 @@
 		} catch (e) {
 			if (requests.isLatest('drillTotal', id)) console.error('통계 로딩 실패 (drill summary)', e);
 		}
+	}
+	// 곡이 없는 패널의 세 수: 같은 대상의 요약(loadDrillTotal 과 같다)을 클럽 전체(지기 없이)·전체 기간(빈 start 는
+	// 기간을 모두 뺀다, buildQuery)·견습 포함으로. 새 loadDrill 이 시작되면 버린다(같은 id).
+	function loadDrillEmpty(target, id) {
+		const individual = scope === 'individual';
+		const counts = [
+			individual && ['drillEmptyClub', {}, false],
+			!wholeRecord && ['drillEmptyWhole', { start: '' }, true],
+			individual && !includeMentees && ['drillEmptyMentee', { include_mentees: 'true' }, true]
+		];
+		for (const count of counts) if (count) loadDrillEmptyCount(target, id, ...count);
+	}
+	async function loadDrillEmptyCount(target, id, key, extra, withMember) {
+		try {
+			const result = await getJson(
+				'summary',
+				{ [target.param]: String(target.id), ...extra },
+				withMember,
+				requests.signal(id, [key])
+			);
+			if (!requests.isLatest(key, id)) return;
+			if (key === 'drillEmptyClub') drillEmptyClub = result.total_plays;
+			else if (key === 'drillEmptyWhole') drillEmptyWhole = result.total_plays;
+			else drillEmptyMentee = result.total_plays;
+		} catch (e) {
+			if (requests.isLatest(key, id)) console.error(`통계 로딩 실패 (drill ${key})`, e);
+		}
+	}
+	$: drillEmpty = emptyPeriodState(
+		{
+			wholePeriod: period === ALL,
+			wholeRecord,
+			individual: scope === 'individual',
+			includeMentees
+		},
+		drillEmptyClub,
+		drillEmptyMentee,
+		drillEmptyWhole
+	);
+	// 패널의 넓히는 단추: 통계의 빈 보기의 단추(widenMentees·widenPeriod·widenScope)와 같은 보기로 바꾼다.
+	// 패널은 같은 대상으로 다시 불러온다(drill 은 그대로). 포커스는 패널이 먼저 자기로 옮긴다.
+	function onDrillWiden(e) {
+		if (e.detail === 'mentees') onMemberChange({ detail: { userId, includeMentees: true } });
+		else if (e.detail === 'period') onPeriodChange({ detail: ALL });
+		else if (e.detail === 'scope') onScopeChange({ detail: 'all' });
 	}
 	function openDrill(card, index) {
 		const target = drillTarget(card, data[card], index);
@@ -732,10 +789,11 @@
 			barItemIndex(e.detail.dataIndex, Math.min(data[card]?.labels?.length ?? 0, LIMITS[card]))
 		);
 	async function closeDrill() {
-		requests.begin(['drill', 'previousDrill', 'drillTotal']); // 진행 중인 응답은 버린다.
+		requests.begin(['drill', 'previousDrill', 'drillTotal', ...DRILL_EMPTY_KEYS]); // 진행 중인 응답은 버린다.
 		drill = null;
 		drillWorks = null;
 		drillTotal = null;
+		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
 		previousDrillWorks = null;
 		previousDrillFailed = false;
 		syncUrl();
@@ -1742,6 +1800,13 @@
 							: null}
 						historyLink={drillHistoryLink}
 						workLink={drillWorkLink}
+						emptyText={drillEmpty.text.replace(/\.$/, '')}
+						widen={{
+							mentees: drillEmpty.widenMentees,
+							period: drillEmpty.widenPeriod,
+							scope: drillEmpty.widenScope
+						}}
+						on:widen={onDrillWiden}
 						composerLink={drill.card === 'composers'
 							? firstsByCountHref(
 									tableViewHref(
