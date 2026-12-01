@@ -1084,11 +1084,15 @@
 	// 월·학기별은 축의 이름 그대로라 주지 않는다(ECharts 기본 툴팁).
 	const weekTipNames = (bucket, labels) =>
 		bucket === 'week' ? labels.map((label) => bucketTipName(bucket, label)) : null;
+	$: timelineTipNames =
+		timelineData && weekTipNames(timeline.filters?.bucket ?? timelineBucket, timelineData.labels);
 	$: timelineOpt =
 		timelineData &&
-		timelineOption(timelineData, timelineTitle, viewLabel, {
-			tipNames: weekTipNames(timeline.filters?.bucket ?? timelineBucket, timelineData.labels)
-		});
+		timelineOption(timelineData, timelineTitle, viewLabel, { tipNames: timelineTipNames });
+	// 표로 보기와 CSV 도 툴팁처럼 주의 날짜를 적는다. 차트는 option 으로 그리고, 링크는 답의 라벨로 만든다.
+	$: timelineCardData = timelineTipNames
+		? { ...timelineData, labels: timelineTipNames }
+		: timelineData;
 	// 선곡이 없어 빠진 주·월·학기 수(bucketGaps.js). '(진행 중)'이 붙기 전의 원래 라벨로 센다.
 	$: timelineGapNote =
 		timeline && gapNote(timeline.filters?.bucket ?? timelineBucket, timeline.labels);
@@ -1177,6 +1181,7 @@
 		countBarOption(countData, `${bucketLabel} 선곡 수`, viewLabel, {
 			tipNames: diversityTipNames
 		});
+	$: countCardData = diversityTipNames ? { ...countData, labels: diversityTipNames } : countData;
 	// 선곡 수와 다양성 추이는 같은 답이라 빠진 주·월도 같다: 두 카드에 같은 줄을 붙인다.
 	$: diversityGapNote =
 		diversity && gapNote(diversity.filters?.bucket ?? diversityBucket, diversity.timeline.labels);
@@ -1201,7 +1206,7 @@
 	// CSV 는 이 표를 화면 그대로(41%) 저장한다.
 	$: diversityTable =
 		diversity &&
-		seriesTable(diversityLabels, '기간', [
+		seriesTable(diversityTipNames ?? diversityLabels, '기간', [
 			{ name: '시대 다양성', values: diversity.timeline.era_evenness, format: formatEvenness },
 			{ name: '장르 다양성', values: diversity.timeline.genre_evenness, format: formatEvenness }
 		]);
@@ -1785,7 +1790,7 @@
 					title={timelineTitle}
 					note={timelineGapNote}
 					option={timelineOpt}
-					data={timelineData}
+					data={timelineCardData}
 					loading={loading.timeline}
 					error={errors.timeline}
 					retry={() => retry('timeline')}
@@ -1988,7 +1993,7 @@
 					headingLevel={3}
 					note={diversityGapNote}
 					option={countOpt}
-					data={countData}
+					data={countCardData}
 					loading={loading.diversity}
 					error={errors.diversity}
 					retry={() => retry('diversity')}
