@@ -1,5 +1,5 @@
 <script>
-	import { onDestroy, onMount, tick } from 'svelte';
+	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
 	import { goto } from '$app/navigation';
 	import PeriodSelect from '$lib/components/stat/PeriodSelect.svelte';
@@ -15,6 +15,7 @@
 	import { ongoingText, upcomingText, reportHref } from '$lib/semesterReport.js';
 	import { statQueryHref } from '$lib/statQuery.js';
 	import { clubShareText } from '$lib/statShare.js';
+	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
 	import {
 		PAGE_SIZE,
 		EXPORT_PAGE_SIZE,
@@ -115,6 +116,28 @@
 	let listAbort = new AbortController();
 	let clubAbort = new AbortController();
 
+	// 받은 목록·클럽 수·빈 목록의 두 수·id 필터의 이름을 2분 동안 기억한다(answerCache.js, 통계와 같다): 방금
+	// 본 목록(신청곡만 → 신청곡 포함, 작곡가 페이지에서 뒤로)으로 돌아오면 다시 묻지 않고 바로 그린다. 주소에
+	// offset·limit 이 있으므로 '더 보기'·'모두 보기'의 쪽은 따로 기억한다. 통계의 레이아웃이 건네는 기억이라
+	// (stat/+layout.svelte) 통계의 다른 페이지에 갔다가 돌아와도 남아 있다. CSV 저장은 늘 서버에 묻는다.
+	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
+	// 같은 주소의 응답이 기억에 있으면 그것을, 없으면 서버에 묻는다. 실패(!res.ok 는 던진다)·취소된 요청은 넣지
+	// 않으므로 '다시 시도'는 늘 서버에 묻는다. 기억한 응답은 같은 작업 안에서 오므로 아래의 requestId·signal·
+	// shownList 확인은 그대로 맞다.
+	/**
+	 * @param {string} url
+	 * @param {AbortSignal} [signal]
+	 */
+	async function cachedJson(url, signal) {
+		const kept = answers.get(url);
+		if (kept !== undefined) return kept;
+		const res = await fetch(url, { signal });
+		if (!res.ok) throw new Error(`${url} ${res.status}`);
+		const json = await res.json();
+		answers.set(url, json);
+		return json;
+	}
+
 	async function load(more = false, limit = PAGE_SIZE) {
 		const id = ++requestId;
 		listAbort.abort();
@@ -139,8 +162,7 @@
 		/** @type {number | null | undefined} undefined: 아직 답이 없다 */
 		let club = clubQuery ? undefined : null;
 		if (clubQuery) {
-			fetch(`/api/plays?${clubQuery}`, { signal: clubSignal })
-				.then((res) => (res.ok ? res.json() : null))
+			cachedJson(`/api/plays?${clubQuery}`, clubSignal)
 				.then((result) => (typeof result?.count === 'number' ? result.count : null))
 				.catch(() => null)
 				.then((answer) => {
@@ -150,12 +172,10 @@
 				});
 		}
 		try {
-			const res = await fetch(
+			const result = await cachedJson(
 				`/api/plays?${playsParams(wanted, current, more ? offset : 0, limit)}`,
-				{ signal }
+				signal
 			);
-			if (!res.ok) throw new Error(`plays ${res.status}`);
-			const result = await res.json();
 			if (id !== requestId) return false;
 			if (more) {
 				rows = appendPage(rows, result.results);
@@ -212,8 +232,7 @@
 	 */
 	function loadCount(query, signal, id, set) {
 		if (!query) return;
-		fetch(`/api/plays?${query}`, { signal })
-			.then((res) => (res.ok ? res.json() : null))
+		cachedJson(`/api/plays?${query}`, signal)
 			.then((result) => (typeof result?.count === 'number' ? result.count : null))
 			.catch(() => null)
 			.then((answer) => {
@@ -287,9 +306,10 @@
 		const lookup = targetLookup(wanted);
 		if (!lookup) return;
 		try {
-			const res = await fetch(`/api/stats/${lookup.endpoint}?${lookup.params}`);
-			if (!res.ok) throw new Error(`${lookup.endpoint} ${res.status}`);
-			const name = targetName(await res.json(), wanted);
+			const name = targetName(
+				await cachedJson(`/api/stats/${lookup.endpoint}?${lookup.params}`),
+				wanted
+			);
 			if (targets.includes(wanted)) {
 				targetLabels = { ...targetLabels, [wanted.param]: targetText(wanted, name) };
 				targetNames = { ...targetNames, [wanted.param]: name };
