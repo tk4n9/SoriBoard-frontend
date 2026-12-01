@@ -1818,6 +1818,9 @@
 		font-size: var(--small-medium-font-size, 13px);
 		color: var(--secondary-secondary-800, #95560d);
 		text-align: center;
+		/* 한글 낱말 안에서는 줄을 바꾸지 않는다(띄어쓰기에서만). 한 낱말이 줄보다 길면 그때만 쪼갠다 */
+		word-break: keep-all;
+		overflow-wrap: break-word;
 	}
 	/* 링크는 쪼개지 않고 통째로 다음 줄로 넘긴다 */
 	.mix-note a {
