@@ -1378,6 +1378,7 @@
 							subtitle={worksSubtitle}
 							links={worksLinks}
 							cellLinks={worksDateLinks}
+							fit
 						/>
 						{#if worksSplit}
 							<!-- 곡 표기 정리도 이 작곡가 이름으로 찾는다(작곡가 칸이 맞아 이 작곡가의 곡 묶음만) -->

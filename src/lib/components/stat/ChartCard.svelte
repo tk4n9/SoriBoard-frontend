@@ -148,6 +148,7 @@
 					{linkTitle}
 					{cellLinks}
 					selectedRow={markedRow}
+					fit
 					on:rowselect
 				/>
 			{/if}
