@@ -415,15 +415,17 @@
 	// 독주자, 지휘자, 오케스트라) 처음 한 번만 부르고 둔다(다른 작곡가로 옮겨 가거나 기간·지기를 바꿔도 다시
 	// 부르지 않는다). 작곡가 묶음은 제목 아래 '표기만 다른 이름' 줄에, 나머지는 많이 튼 독주자·지휘자·오케스트라에
 	// 한 묶음의 표기가 둘 이상 들면 그 카드의 줄에 알린다(통계와 같다). 많이 튼 곡은 작품 번호가 같은 곡
-	// (kind=music, 한 작곡가 안의 묶음)으로 같다. 못 받은 종류만 줄을 두지 않는다.
+	// (kind=music, 한 작곡가 안의 묶음)으로 같다. 못 받은 종류만 줄을 두지 않는다. 묶음은 cachedJson 으로 부르므로
+	// 통계 안의 다른 페이지가 방금 받은 종류는 다시 묻지 않는다.
 	/** @type {Record<string, any>} */
 	let duplicates = {};
 	let duplicatesAsked = false;
 	async function loadDuplicates(kind) {
 		try {
-			const res = await fetch(`/api/catalog/duplicates${duplicatesSearch(kind)}`);
-			if (!res.ok) throw new Error(`catalog/duplicates ${res.status}`);
-			const groups = await res.json();
+			const groups = await cachedJson(
+				`/api/catalog/duplicates${duplicatesSearch(kind)}`,
+				'catalog/duplicates'
+			);
 			// 나란히 부르므로, 받은 뒤의 duplicates 에 더한다(await 앞에서 펼치면 먼저 온 종류를 덮는다).
 			duplicates = { ...duplicates, [kind]: groups };
 		} catch (e) {
@@ -498,11 +500,18 @@
 		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
-	// 기간이 바뀌면 URL을 바꾼다. 히스토리를 쌓지 않고, 포커스·스크롤도 그대로 둔다.
-	function onPeriodChange() {
+	// 기간·지기를 지금 보기대로 적은 URL. 둘 다 적는다: 링크의 학기와 지기가 모두 목록에 없으면 두 select 가
+	// 같은 작업 안에서 change 를 보내는데(학기·지기 목록을 기억에서 바로 받을 때), 그때 $page.url 은 앞의 goto 를
+	// 아직 반영하지 않았으므로 한쪽만 적으면 뒤의 goto 가 앞의 고침을 되돌린다.
+	function viewUrl() {
 		const url = new URL($page.url);
 		writeComposerPeriod(url.searchParams, { period, start: customStart, end: customEnd });
-		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+		writeComposerMember(url.searchParams, { userId, includeMentees });
+		return url;
+	}
+	// 기간이 바뀌면 URL을 바꾼다. 히스토리를 쌓지 않고, 포커스·스크롤도 그대로 둔다.
+	function onPeriodChange() {
+		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });
 		loadCards();
 	}
 	// 지기도 같다(링크의 지기가 목록에 없어 전체 지기로 되돌릴 때도 MemberSelect 가 change 를 보낸다).
@@ -511,9 +520,7 @@
 		applyMember();
 	}
 	function applyMember() {
-		const url = new URL($page.url);
-		writeComposerMember(url.searchParams, { userId, includeMentees });
-		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });
 		loadCards();
 	}
 	let userName = ''; // 고른 지기의 이름(MemberSelect)
