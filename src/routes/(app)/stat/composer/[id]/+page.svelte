@@ -38,7 +38,7 @@
 	} from '$lib/statBucket.js';
 	import {
 		previousSemester,
-		kpiChangeText,
+		emptyViewChangeText,
 		rankChangeTable,
 		rankNotes,
 		chartTieNote,
@@ -688,10 +688,12 @@
 	// 이미 불렀으므로, 앞 학기가 마지막으로 부른 것과 다를 때만 부른다.
 	$: previousId = previousOf(period, semesters)?.id ?? null;
 	$: if (previousId !== previousAsked) loadPreviousSummary();
+	// 지기를 골랐는데 이 작곡가의 곡을 튼 적이 없는 기간: KPI 칸에 클럽 몫 줄과 '0 · 지난 학기 0'을 쓰지 않는다.
+	$: individualEmpty = !!userId && summary?.total_plays === 0;
 	// 칸마다 { diff: '+3', before: '지난 학기 9' }. 앞 학기가 없거나 아직 없으면 null.
 	$: changes = Object.fromEntries(
 		['total_plays', 'sessions', 'requested', 'works'].map((key) => {
-			const text = kpiChangeText(summary?.[key], previousSummary?.[key]);
+			const text = emptyViewChangeText(summary?.[key], previousSummary?.[key], individualEmpty);
 			const [diff, before] = text.split(' · ');
 			return [key, text ? { diff, before } : null];
 		})
@@ -699,7 +701,8 @@
 
 	// 지기를 고르면 총 선곡·타임·신청곡 칸에 클럽 몫 줄(통계와 같다). 앞 학기가 있으면 끝 괄호에 그 학기의 몫
 	// ('(지난 학기 40.0%)'). 불러오는 중이거나 실패했거나 클럽이 튼 것이 없으면 그 부분은 ''이다.
-	$: clubShares = userId
+	$: showShares = !!userId && !individualEmpty;
+	$: clubShares = showShares
 		? Object.fromEntries(
 				[
 					['total_plays', '곡'],

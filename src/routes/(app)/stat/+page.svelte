@@ -92,7 +92,7 @@
 	import {
 		reportHref,
 		previousSemester,
-		kpiChangeText,
+		emptyViewChangeText,
 		evennessChangeText,
 		mixTable,
 		rankChangeTable,
@@ -282,6 +282,8 @@
 	// 요약을 받았는데 선곡이 0이면 카드 대신 한 줄로 알린다(작곡가 페이지·학기 결산과 같다).
 	// 불러오는 중(null)·실패에는 카드 그대로다. 카드는 숨은 동안에도 지금처럼 부른다.
 	$: empty = summary?.total_plays === 0;
+	// 고른 지기가 튼 곡이 없는 개인 보기: KPI 칸에 클럽 몫 줄과 '0 · 지난 학기 0'을 쓰지 않는다(전체는 그대로).
+	$: individualEmpty = empty && scope === 'individual' && !!userId;
 	// 개인이면 같은 기간 클럽의 총 선곡(clubSummary)을 붙이고 넓히는 단추를 보인다(statCards.js).
 	// 견습 포함이 꺼져 있으면 그 지기가 견습으로 든 타임까지 센 선곡(menteeSummary)도 붙인다.
 	// 기간이 전체 기록이 아니면 기간 없이 같은 보기의 총 선곡(wholeSummary)도 붙인다.
@@ -587,7 +589,7 @@
 	// 앞 학기가 있으면 같은 줄 끝 괄호에 그 학기의 몫을 붙인다('(지난 학기 9.8%)'). 불러오는 중이거나
 	// 실패했거나 앞 학기에 클럽이 튼 것이 없으면 previous 는 ''이고 괄호를 쓰지 않는다.
 	$: clubShares =
-		scope === 'individual' && userId
+		scope === 'individual' && userId && !individualEmpty
 			? Object.fromEntries(
 					[
 						['total_plays', '곡'],
@@ -618,7 +620,7 @@
 	$: changes = Object.fromEntries(
 		['total_plays', 'sessions', 'requested', 'composers', 'works', 'conductors', 'orchestras'].map(
 			(key) => {
-				const text = kpiChangeText(summary?.[key], previousSummary?.[key]);
+				const text = emptyViewChangeText(summary?.[key], previousSummary?.[key], individualEmpty);
 				const [diff, before] = text.split(' · ');
 				return [key, text ? { diff, before } : null];
 			}

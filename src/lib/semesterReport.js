@@ -260,6 +260,19 @@ export function kpiChangeText(now, before) {
 	return `${sign}${formatCount(Math.abs(diff))} · 지난 학기 ${formatCount(before)}`;
 }
 
+// 고른 지기가 그 기간에 튼 곡이 없는 개인 보기(empty)의 KPI 칸 아래 줄: 지난 학기도 0 이면 '0 · 지난 학기 0'은
+// 아무것도 견주지 않으므로 ''. 지난 학기에 틀었으면('-645 · 지난 학기 645') 알릴 만하니 그대로 쓴다.
+// empty 가 아니면(선곡이 있거나, 불러오는 중·실패) kpiChangeText 와 같다.
+/**
+ * @param {number | null | undefined} now
+ * @param {number | null | undefined} before
+ * @param {boolean} empty
+ */
+export function emptyViewChangeText(now, before, empty) {
+	if (empty && !before) return '';
+	return kpiChangeText(now, before);
+}
+
 // 다양성 칸(고른정도 0–1) 아래의 지난 학기 비교: '+4%p · 지난 학기 58%'. 칸처럼 먼저 각각을
 // 정수 %로 반올림하고 뺀다(보이는 두 값의 차이). 어느 한쪽이 없으면('—') ''.
 /**

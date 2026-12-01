@@ -72,7 +72,7 @@
 		semesterOptionLabel,
 		semesterUpcoming,
 		reportEmptyText,
-		kpiChangeText,
+		emptyViewChangeText,
 		evennessChangeText,
 		eraPair,
 		genrePair,
@@ -325,7 +325,7 @@
 	// previous 는 괄호 안의 지난 학기 몫: 지난 학기가 없거나, 불러오는 중·실패했거나, 그 학기에 클럽이 튼
 	// 것이 없으면 ''이고 괄호를 쓰지 않는다.
 	$: clubShares =
-		scope === 'individual' && userId
+		scope === 'individual' && userId && !individualEmpty
 			? Object.fromEntries(
 					Object.entries(CLUB_UNITS).map(([key, unit]) => [
 						key,
@@ -543,6 +543,8 @@
 	const total = (envelope) => (envelope ? `총 ${envelope.total_plays.toLocaleString()}곡` : '');
 	const count = (v) => (v == null ? '—' : formatCount(v));
 	$: empty = summary && summary.total_plays === 0;
+	// 고른 지기가 튼 곡이 없는 개인 결산: KPI 칸에 클럽 몫 줄과 '0 · 지난 학기 0'을 쓰지 않는다(전체는 그대로).
+	$: individualEmpty = !!empty && scope === 'individual' && !!userId;
 	// 시작 전인 학기의 빈 결산에 두는 '2026-2학기 결산 보기': 가장 최근의 시작한 학기(목록의 학기가
 	// 모두 시작 전이면 단추가 없다). 단추는 사라지므로 포커스는 먼저 학기 select 로 옮긴다.
 	const startedOf = (list) => {
@@ -1121,7 +1123,11 @@
 			<!-- 총 선곡·신청곡의 숫자는 그 선곡의 선곡 기록을 연다(0 이나 '—' 이면 글자 그대로) -->
 			<!-- 작곡가·곡·지휘자·오케스트라의 숫자는 아래의 많이 튼 … 카드로 간다(타임은 세는 카드가 없다) -->
 			{#each KPIS as [key, name]}
-				{@const change = kpiChangeText(summary?.[key], previousSummary?.[key])}
+				{@const change = emptyViewChangeText(
+					summary?.[key],
+					previousSummary?.[key],
+					individualEmpty
+				)}
 				<div class="kpi">
 					<div class="kpi-value">
 						{#if kpiLinks[key] && summary?.[key] > 0}

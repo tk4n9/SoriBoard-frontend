@@ -7,6 +7,7 @@ import {
 	mergeLabels,
 	formatChange,
 	kpiChangeText,
+	emptyViewChangeText,
 	evennessChangeText,
 	mixTable,
 	mixSubtitle,
@@ -118,6 +119,29 @@ test('kpiChangeText compares a KPI with the previous 학기', () => {
 	]) {
 		assert.equal(kpiChangeText(now, before), '', `${now}, ${before}`);
 	}
+});
+
+test('emptyViewChangeText drops 0 · 지난 학기 0 from a 지기 with no plays in the view', () => {
+	// 튼 곡이 없는 개인 보기: 지난 학기도 0 이거나 없으면 줄이 없다
+	assert.equal(emptyViewChangeText(0, 0, true), '');
+	assert.equal(emptyViewChangeText(0, null, true), '');
+	assert.equal(emptyViewChangeText(0, undefined, true), '');
+	// 지난 학기에 틀었으면 그대로 알린다
+	assert.equal(emptyViewChangeText(0, 645, true), '-645 · 지난 학기 645');
+	assert.equal(emptyViewChangeText(0, 1234, true), '-1,234 · 지난 학기 1,234');
+	// 선곡이 있거나 전체 보기, 불러오는 중이면 kpiChangeText 와 같다(0 · 지난 학기 4 도 남는다)
+	for (const [now, before] of [
+		[0, 0],
+		[0, 4],
+		[1553, 645],
+		[4, 4],
+		[312, null],
+		[null, 280]
+	]) {
+		assert.equal(emptyViewChangeText(now, before, false), kpiChangeText(now, before));
+	}
+	assert.equal(emptyViewChangeText(0, 0, false), '0 · 지난 학기 0');
+	assert.equal(emptyViewChangeText(1553, 645, false), '+908 · 지난 학기 645');
 });
 
 test('evennessChangeText compares the shown percentages with the previous 학기', () => {
