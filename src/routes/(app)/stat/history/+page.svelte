@@ -320,7 +320,8 @@
 	}
 
 	// 표기 정리의 묶음(catalog/duplicates/, 전체 기간·전체 지기): id 필터와 검색이 쓰는 종류마다 이 페이지에서
-	// 한 번만 부른다(부르는 중에도 다시 부르지 않는다). 못 받으면 그 종류의 줄을 두지 않는다.
+	// 한 번만 부른다(부르는 중에도 다시 부르지 않는다). 못 받으면 그 종류의 줄을 두지 않는다. cachedJson 으로
+	// 부르므로 통계 안의 다른 페이지가 방금 받은 종류는 다시 묻지 않는다.
 	/** @type {Record<string, any>} */
 	let duplicates = {};
 	const askedKinds = new Set();
@@ -329,9 +330,7 @@
 		if (askedKinds.has(kind)) return;
 		askedKinds.add(kind);
 		try {
-			const res = await fetch(`/api/catalog/duplicates${duplicatesSearch(kind)}`);
-			if (!res.ok) throw new Error(`catalog/duplicates ${res.status}`);
-			const result = await res.json();
+			const result = await cachedJson(`/api/catalog/duplicates${duplicatesSearch(kind)}`);
 			duplicates = { ...duplicates, [kind]: result };
 		} catch (e) {
 			console.error('표기만 다른 이름 로딩 실패', e);

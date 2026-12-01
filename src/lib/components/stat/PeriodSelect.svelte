@@ -1,5 +1,5 @@
 <script>
-	import { onMount, createEventDispatcher } from 'svelte';
+	import { onMount, createEventDispatcher, getContext } from 'svelte';
 	import {
 		CURRENT,
 		ALL,
@@ -10,6 +10,7 @@
 		currentSemesterRange
 	} from '$lib/statPeriod.js';
 	import { semesterOptionLabel } from '$lib/semesterReport.js';
+	import { ANSWERS_KEY, keptJson } from '$lib/answerCache.js';
 
 	export let period = CURRENT; // 'current' | 'all' | 'custom' | 학기 id
 	// 직접 지정의 적용된 범위(YYYY-MM-DD, 빈 값 = 그쪽이 열림).
@@ -19,6 +20,8 @@
 	export let shownRange = { start: '', end: '' };
 
 	const dispatch = createEventDispatcher();
+	// 통계의 응답 기억(stat/+layout.svelte): 통계 안에서 방금 받은 학기 목록이면 묻지 않고 바로 쓴다.
+	const answers = getContext(ANSWERS_KEY);
 	// 아직 시작하지 않은 학기에 '(시작 전)'을 붙일 때의 오늘(페이지를 연 날).
 	const today = currentSemesterRange().end;
 	const errorId = 'period-range-error';
@@ -34,9 +37,7 @@
 	async function loadList() {
 		let loaded = false;
 		try {
-			const res = await fetch('/api/semester');
-			if (!res.ok) throw new Error(`Failed to fetch semesters: ${res.status}`);
-			semesters = sortSemesters(await res.json());
+			semesters = sortSemesters(await keptJson(answers, '/api/semester'));
 			loaded = true;
 		} catch (e) {
 			console.error('학기 목록을 불러오지 못했습니다.', e);

@@ -1,7 +1,8 @@
 <script>
-	import { onMount, createEventDispatcher } from 'svelte';
+	import { onMount, createEventDispatcher, getContext } from 'svelte';
 	import { knownUser } from '$lib/statQuery.js';
 	import { memberGroups } from '$lib/memberGroups.js';
+	import { ANSWERS_KEY, keptJson } from '$lib/answerCache.js';
 
 	export let userId = null;
 	export let includeMentees = false;
@@ -11,6 +12,8 @@
 	export let userName = '';
 
 	const dispatch = createEventDispatcher();
+	// 통계의 응답 기억(stat/+layout.svelte): 통계 안에서 방금 받은 지기 목록이면 묻지 않고 바로 쓴다.
+	const answers = getContext(ANSWERS_KEY);
 	const errorId = 'member-list-error';
 	// 받은 지기 목록(읽기 전용, /api/user/ 의 항목들). 받기 전이나 못 받았으면 [].
 	// 안의 users 를 그대로 내보내지 않고 따로 둔다: users 를 bind 하면 부모가 되돌려 준 값에 select 가
@@ -25,9 +28,7 @@
 	// 지기 목록을 부른다(처음, 그리고 '다시 시도'). 받았는지를 돌려준다.
 	async function loadList() {
 		try {
-			const res = await fetch('/api/user/');
-			if (!res.ok) throw new Error(`Failed to fetch users: ${res.status}`);
-			users = await res.json();
+			users = await keptJson(answers, '/api/user/');
 		} catch (e) {
 			console.error('지기 목록을 불러오지 못했습니다.', e);
 			listError = '지기 목록을 불러오지 못했습니다.';

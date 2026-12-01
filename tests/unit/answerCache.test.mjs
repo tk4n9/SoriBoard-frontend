@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ANSWERS_KEY, createAnswerCache } from '../../src/lib/answerCache.js';
+import { ANSWERS_KEY, createAnswerCache, keptJson } from '../../src/lib/answerCache.js';
 
 // A clock the tests move by hand.
 function clock(start = 1000) {
@@ -154,4 +154,68 @@ test('an answer set after clear is kept, and max still counts from empty', () =>
 test('ANSWERS_KEY is a non-empty string', () => {
 	assert.equal(typeof ANSWERS_KEY, 'string');
 	assert.ok(ANSWERS_KEY.length > 0);
+});
+
+// A fetch stand-in that answers from a list of [status, body] and counts its calls.
+function server(...answers) {
+	const asked = [];
+	return {
+		asked,
+		fetch: async (url) => {
+			asked.push(url);
+			const [status, body] = answers[Math.min(asked.length, answers.length) - 1];
+			return { ok: status >= 200 && status < 300, status, json: async () => structuredClone(body) };
+		}
+	};
+}
+const SEMESTERS = [{ id: 1, year: 2025, semester_num: 2 }];
+
+test('keptJson asks the server once, then answers from the cache without asking', async () => {
+	const answers = createAnswerCache();
+	const host = server([200, SEMESTERS]);
+	assert.deepEqual(await keptJson(answers, '/api/semester', host.fetch), SEMESTERS);
+	assert.deepEqual(await keptJson(answers, '/api/semester', host.fetch), SEMESTERS);
+	assert.deepEqual(host.asked, ['/api/semester']);
+});
+
+test('keptJson keys by URL: another URL asks again', async () => {
+	const answers = createAnswerCache();
+	const host = server([200, []]);
+	await keptJson(answers, '/api/catalog/duplicates?kind=composer', host.fetch);
+	await keptJson(answers, '/api/catalog/duplicates?kind=music', host.fetch);
+	assert.equal(host.asked.length, 2);
+});
+
+test('keptJson throws on a failed answer and does not keep it: the next call asks again', async () => {
+	const answers = createAnswerCache();
+	const host = server([502, null], [200, SEMESTERS]);
+	await assert.rejects(keptJson(answers, '/api/semester', host.fetch), /502/);
+	assert.equal(answers.get('/api/semester'), undefined);
+	assert.deepEqual(await keptJson(answers, '/api/semester', host.fetch), SEMESTERS);
+	assert.equal(host.asked.length, 2);
+});
+
+test('keptJson gives a copy: changing it leaves the kept answer as it was', async () => {
+	const answers = createAnswerCache();
+	const host = server([200, SEMESTERS]);
+	const first = await keptJson(answers, '/api/semester', host.fetch);
+	first.push({ id: 9 });
+	assert.deepEqual(await keptJson(answers, '/api/semester', host.fetch), SEMESTERS);
+});
+
+test('keptJson asks again once the answer is older than the ttl', async () => {
+	const time = clock();
+	const answers = createAnswerCache({ now: time.now });
+	const host = server([200, SEMESTERS]);
+	await keptJson(answers, '/api/semester', host.fetch);
+	time.advance(120001);
+	await keptJson(answers, '/api/semester', host.fetch);
+	assert.equal(host.asked.length, 2);
+});
+
+test('keptJson with no cache (outside 통계) always asks', async () => {
+	const host = server([200, SEMESTERS]);
+	assert.deepEqual(await keptJson(undefined, '/api/user/', host.fetch), SEMESTERS);
+	assert.deepEqual(await keptJson(null, '/api/user/', host.fetch), SEMESTERS);
+	assert.equal(host.asked.length, 2);
 });

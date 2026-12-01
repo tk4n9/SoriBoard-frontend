@@ -28,7 +28,7 @@
 		cardHref
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
-	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
+	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import {
 		requestGroups,
 		retryKeys,
@@ -846,14 +846,13 @@
 	// 표기 정리의 묶음(catalog/duplicates/, 전체 기간): 기간·지기와 상관없으므로 처음 한 번만 부르고,
 	// 많이 튼 작곡가·독주자·지휘자·오케스트라에 한 묶음의 표기가 둘 이상 들면(많이 튼 곡은 작곡가와 작품 번호가
 	// 같은 곡이 둘 이상 들면) 그 카드의 줄에 알린다.
-	// 종류마다 따로 부르고, 못 받은 종류만 줄을 두지 않는다.
+	// 종류마다 따로 부르고, 못 받은 종류만 줄을 두지 않는다. 묶음은 answers 로 부르므로 통계 안의 다른 페이지가
+	// 방금 받은 종류는 다시 묻지 않는다.
 	/** @type {Record<string, any>} */
 	let duplicates = {};
 	async function loadDuplicates(kind) {
 		try {
-			const res = await fetch(`/api/catalog/duplicates${duplicatesSearch(kind)}`);
-			if (!res.ok) throw new Error(`catalog/duplicates ${res.status}`);
-			const groups = await res.json();
+			const groups = await keptJson(answers, `/api/catalog/duplicates${duplicatesSearch(kind)}`);
 			// 나란히 부르므로, 받은 뒤의 duplicates 에 더한다(await 앞에서 펼치면 먼저 온 종류를 덮는다).
 			duplicates = { ...duplicates, [kind]: groups };
 		} catch (e) {

@@ -39,7 +39,7 @@
 	import { downloadName, memberFileText } from '$lib/statFileName.js';
 	import { todayStamp } from '$lib/csv.js';
 	import { byCount, firstDayHref } from '$lib/statFirsts.js';
-	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
+	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import {
 		splitSpellings,
 		splitSpellingNote,
@@ -473,11 +473,10 @@
 		loadAll();
 	}
 
+	// 학기 목록은 통계의 기간 select(PeriodSelect)와 같은 열쇠로 answers 에 둔다: 통계에서 왔으면 묻지 않는다.
 	async function loadSemesters() {
 		try {
-			const res = await fetch('/api/semester');
-			if (!res.ok) throw new Error(`semester ${res.status}`);
-			semesters = sortSemesters(await res.json());
+			semesters = sortSemesters(await keptJson(answers, '/api/semester'));
 		} catch (e) {
 			console.error('학기 목록을 불러오지 못했습니다.', e);
 			semestersError = '학기 목록을 불러오지 못했습니다.';
@@ -636,7 +635,8 @@
 	// 표기 정리의 묶음(catalog/duplicates/, 전체 기간): 학기와 상관없으므로 처음 한 번만 부르고(통계처럼),
 	// 많이 튼 작곡가·독주자·지휘자·오케스트라의 응답(상위 100 전체, 표의 10 행만이 아니다)에 한 묶음의
 	// 표기가 둘 이상 들면 그 카드의 표 아래에 알린다. 많이 튼 곡은 작품 번호가 같은 곡(kind=music)으로 같다.
-	// 종류마다 따로 부르고, 못 받은 종류만 줄을 두지 않는다.
+	// 종류마다 따로 부르고, 못 받은 종류만 줄을 두지 않는다. answers 로 부르므로 통계 안의 다른 페이지가 방금
+	// 받은 종류는 다시 묻지 않는다.
 	/** @type {Record<string, string>} 카드 → catalog/duplicates/ 의 kind */
 	const SPLIT_KINDS = Object.fromEntries(
 		Object.keys(DRILL_CARDS).map((card) => [card, spellingKindOf(DRILL_CARDS[card].param)])
@@ -645,9 +645,7 @@
 	let duplicates = {};
 	async function loadDuplicates(kind) {
 		try {
-			const res = await fetch(`/api/catalog/duplicates${duplicatesSearch(kind)}`);
-			if (!res.ok) throw new Error(`catalog/duplicates ${res.status}`);
-			const groups = await res.json();
+			const groups = await keptJson(answers, `/api/catalog/duplicates${duplicatesSearch(kind)}`);
 			// 나란히 부르므로, 받은 뒤의 duplicates 에 더한다(await 앞에서 펼치면 먼저 온 종류를 덮는다).
 			duplicates = { ...duplicates, [kind]: groups };
 		} catch (e) {

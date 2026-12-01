@@ -43,3 +43,22 @@ export function createAnswerCache({ ttl = 120000, max = 200, now = () => Date.no
 		}
 	};
 }
+
+// 기억(answers)에 같은 주소의 응답이 있으면 묻지 않고 그것을, 없으면 서버에 묻고 받은 응답을 넣는다. 열쇠는
+// 주소다. 실패한 응답(!res.ok 는 던진다)은 넣지 않으므로 '다시 시도'는 늘 서버에 묻는다. 통계 밖(answers 가
+// 없을 때)에서는 늘 묻는다. 통계의 학기·지기 목록과 표기 정리의 묶음이 이것으로 불러, 통계 안의 다른 페이지에
+// 갔다가 돌아오면(또는 다음 페이지로 가면) 받은 목록을 바로 쓴다.
+/**
+ * @param {{ get: (key: string) => any, set: (key: string, value: any) => void } | null | undefined} answers
+ * @param {string} url
+ * @param {(url: string) => Promise<{ ok: boolean, status: number, json: () => Promise<any> }>} [fetchFn]
+ */
+export async function keptJson(answers, url, fetchFn = (u) => fetch(u)) {
+	const kept = answers?.get(url);
+	if (kept !== undefined) return kept;
+	const res = await fetchFn(url);
+	if (!res.ok) throw new Error(`${url} ${res.status}`);
+	const json = await res.json();
+	answers?.set(url, json);
+	return json;
+}
