@@ -454,3 +454,75 @@ test('without tipNames time chart tooltips stay ECharts’ default, the count st
 	assert.equal('formatter' in diversity.tooltip, false);
 	assert.equal(diversity.tooltip.valueFormatter(0.66), '66%');
 });
+
+test('a line chart with one point writes its value beside a larger dot, as the tooltip does', () => {
+	const [line] = timelineOption(
+		{ labels: ['2026-03-02 (3/7까지)'], values: [1268] },
+		'주별 선곡 추이',
+		'이번 학기'
+	).series;
+	assert.equal(line.label.show, true);
+	assert.equal(line.label.formatter({ value: 1268 }), '1,268곡');
+	assert.ok(line.symbolSize > 6);
+	// 선·면·점 모양은 여러 점일 때와 같다
+	const [many] = timelineOption(
+		{ labels, values: [3, 1, 4, 1] },
+		'학기별 선곡 추이',
+		'전체'
+	).series;
+	for (const key of ['smooth', 'lineStyle', 'itemStyle', 'areaStyle']) {
+		assert.deepEqual(line[key], many[key]);
+	}
+
+	const [era, genre] = diversityLineOption(
+		['2026-03'],
+		[
+			{ name: '시대 다양성', values: [0.74] },
+			{ name: '장르 다양성', values: [0.55] }
+		],
+		'월별 다양성 추이',
+		''
+	).series;
+	assert.equal(era.label.show, true);
+	assert.equal(genre.label.show, true);
+	assert.equal(era.label.formatter({ value: 0.74 }), '74%');
+	assert.equal(genre.label.formatter({ value: 0.55 }), '55%');
+	assert.notEqual(era.label.position, genre.label.position);
+	assert.ok(era.symbolSize > 9 && genre.symbolSize > 9);
+	assert.equal(era.connectNulls, true);
+});
+
+test('a series with one value among nulls gets its label; two or more points get none', () => {
+	const lone = diversityLineOption(
+		['2026-03', '2026-04', '2026-05'],
+		[{ name: '시대 다양성', values: [null, 0.6, null] }],
+		'월별 다양성 추이',
+		''
+	).series[0];
+	assert.equal(lone.label.show, true);
+	assert.equal(lone.label.formatter({ value: 0.6 }), '60%');
+
+	const two = diversityLineOption(
+		['2026-03', '2026-04'],
+		[{ name: '시대 다양성', values: [0.8, 0.7] }],
+		'월별 다양성 추이',
+		''
+	).series[0];
+	assert.equal(two.label?.show ?? false, false);
+	assert.equal(two.symbolSize, 9);
+
+	const [line] = timelineOption(
+		{ labels, values: [3, 1, 4, 1] },
+		'학기별 선곡 추이',
+		'전체'
+	).series;
+	assert.equal(line.label?.show ?? false, false);
+	assert.equal(line.symbolSize, 6);
+	for (const s of diversityLineOption(labels, series, '월별 다양성 추이', '').series) {
+		assert.equal(s.label?.show ?? false, false);
+		assert.equal(s.symbolSize, 9);
+	}
+	// 값이 없는 계열(모두 null)에도 이름표는 없다
+	const empty = diversityLineOption(['2026-03'], [{ name: '장르 다양성', values: [null] }], '', '');
+	assert.equal(empty.series[0].label?.show ?? false, false);
+});

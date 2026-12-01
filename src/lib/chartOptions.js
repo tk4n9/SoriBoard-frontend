@@ -224,6 +224,23 @@ export function markBar(option, dataIndex) {
 	return { ...option, series: [{ ...series, data }, ...option.series.slice(1)] };
 }
 
+// 값 있는 점이 하나뿐인 계열(학기 첫 주·첫 달)은 선도 면도 없이 작은 점만 남는다. 그때만 값을 점 옆에
+// 툴팁과 같은 글로 쓰고 점을 키운다. 점은 그리드 가운데라 옆(right/left)은 잘리지 않는다(위는 값이 축의
+// 끝 눈금이면 부제에 닿는다). 둘 이상이면 {} 라 차트는 그대로다.
+function lonePoint(values, position, format) {
+	if ((values ?? []).filter((v) => Number.isFinite(v)).length !== 1) return {};
+	return {
+		symbolSize: 11,
+		label: {
+			show: true,
+			position,
+			formatter: (p) => format(p.value),
+			fontFamily: FONT,
+			color: TEXT
+		}
+	};
+}
+
 // 추이 라인 (timeline). tipNames: 툴팁의 이름(timeTooltip, 주별이면 그 주의 날짜).
 export function timelineOption({ labels, values }, title, subtitle, { tipNames = null } = {}) {
 	return {
@@ -267,7 +284,8 @@ export function timelineOption({ labels, values }, title, subtitle, { tipNames =
 				lineStyle: { color: TEXT, width: 2 },
 				itemStyle: { color: ACCENT, borderColor: OUTLINE, borderWidth: 1 },
 				areaStyle: { color: ACCENT, opacity: 1 },
-				emphasis: NO_EMPHASIS
+				emphasis: NO_EMPHASIS,
+				...lonePoint(values, 'right', countTip)
 			}
 		]
 	};
@@ -333,6 +351,7 @@ export function countBarOption({ labels, values }, title, subtitle, { tipNames =
 
 // 다양성 추이 라인 (0~1 고른정도 여러 계열, 축과 툴팁은 칸처럼 % 로). tipNames: 툴팁의 이름(timeTooltip).
 export function diversityLineOption(labels, series, title, subtitle, { tipNames = null } = {}) {
+	const evenness = (v) => formatEvenness(Number.isFinite(v) ? v : null);
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
@@ -343,7 +362,7 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 			trigger: 'axis',
 			axisPointer: LINE_POINTER,
 			...TOOLTIP_BOX,
-			...timeTooltip((v) => formatEvenness(Number.isFinite(v) ? v : null), tipNames, true)
+			...timeTooltip(evenness, tipNames, true)
 		},
 		legend: {
 			top: subtitle ? 66 : 34,
@@ -391,7 +410,9 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 				borderColor: OUTLINE,
 				borderWidth: 1
 			},
-			emphasis: NO_EMPHASIS
+			emphasis: NO_EMPHASIS,
+			// 두 계열의 값이 같아도(둘 다 0%) 겹치지 않게 시대는 오른쪽, 장르는 왼쪽에 쓴다.
+			...lonePoint(s.values, i % 2 ? 'left' : 'right', evenness)
 		}))
 	};
 }
