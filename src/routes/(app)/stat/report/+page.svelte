@@ -84,6 +84,7 @@
 		tasteTable,
 		tasteCsv,
 		tasteNote,
+		tastePrevious,
 		TASTE_EMPTY,
 		TASTE_MIN_PLAYS,
 		TASTE_MIN_RATIO
@@ -206,6 +207,25 @@
 				if (gen !== generation) return;
 				console.error('학기 결산 로딩 실패 (클럽 작곡가)', e);
 				clubComposersError = '불러오지 못했습니다';
+			});
+	}
+	// 취향의 지난 학기 배율(통계와 같다): 지기를 뺀 지난 학기 클럽 전체의 작곡가 상위 100. 지기의 것은 많이 튼
+	// 작곡가의 지난 학기 쪽(data.composers.previous, 같은 학기·같은 limit)이다. 이 학기의 클럽을 부를 때 함께
+	// 부르고(지난 학기가 있을 때만), 실패하면 KPI 칸 아래 지난 학기 줄(previousFailed)에 들어 그 줄의 '다시 시도'가
+	// 다시 부른다. 받기 전·실패한 동안 취향 표는 지난 학기 열 없이 그대로다(tastePrevious 가 null).
+	let previousClubComposers = null;
+	let previousClubComposersFailed = false;
+	function loadPreviousClubComposers(gen) {
+		previousClubComposersFailed = false;
+		const params = new URLSearchParams({ semester_id: String(previous.id), ...top100 });
+		cachedJson('composers', params, abort.signal)
+			.then((result) => {
+				if (gen === generation) previousClubComposers = result;
+			})
+			.catch((e) => {
+				if (gen !== generation) return;
+				console.error('학기 결산 지난 학기 로딩 실패 (클럽 작곡가)', e);
+				previousClubComposersFailed = true;
 			});
 	}
 	const CLUB_UNITS = { total_plays: '곡', sessions: '타임', requested: '곡' };
@@ -336,8 +356,10 @@
 				data[key] = result;
 				if (key === 'summary' && menteeSummary === null && soloEmpty(result.current))
 					loadMenteeSummary(gen);
-				if (key === 'composers' && scope === 'individual' && tasteCandidates(result.current))
+				if (key === 'composers' && scope === 'individual' && tasteCandidates(result.current)) {
 					loadClubComposers(gen);
+					if (previous) loadPreviousClubComposers(gen);
+				}
 			})
 			.catch((e) => {
 				if (gen !== generation) return;
@@ -370,6 +392,8 @@
 		menteeSummary = null;
 		clubComposers = null;
 		clubComposersError = '';
+		previousClubComposers = null;
+		previousClubComposersFailed = false;
 		// 개인에서 지기를 고르지 않았으면 부르지 않는다(카드 대신 안내 문구).
 		if (scope === 'individual' && !userId) return;
 		for (const key of CARD_KEYS) loadCard(key, gen);
@@ -409,15 +433,20 @@
 	}
 
 	// 지난 학기 쪽만 실패한 카드(학기를 바꾸면 data 와 함께 비워진다). 다시 부르는 동안은 줄에서 뺀다.
-	$: previousFailed = Object.keys(compared).filter(
-		(key) => data[key]?.previousError && !data[key].retryingPrevious
-	);
+	// 취향의 지난 학기 클럽 작곡가(compared 밖)가 실패했으면 'clubComposers'도 든다.
+	$: previousFailed = [
+		...Object.keys(compared).filter(
+			(key) => data[key]?.previousError && !data[key].retryingPrevious
+		),
+		...(previousClubComposersFailed ? ['clubComposers'] : [])
+	];
 	// 지난 학기 수치의 '다시 시도': 실패한 카드의 지난 학기만 다시 부르고, 이 학기의 표는 그대로 둔다.
 	// 그 사이 학기를 바꾸거나 카드의 '다시 시도'가 새 짝(current)을 받았으면 늦은 응답은 버린다.
 	// 부르는 동안 previousError 는 두어, 분포 카드의 부제가 '지난 학기 없음'으로 바뀌지 않게 한다.
 	function retryPrevious() {
 		kpiRow?.focus();
-		for (const key of previousFailed) {
+		if (previousClubComposersFailed) loadPreviousClubComposers(generation);
+		for (const key of previousFailed.filter((key) => key in compared)) {
 			const gen = generation;
 			const before = previous;
 			const { current } = data[key];
@@ -732,12 +761,15 @@
 
 	// 취향 카드(개인만, 많이 튼 오케스트라와 시대별 분포 사이): 표·링크는 많이 튼 작곡가와 같이 이 학기와 지기의
 	// 작곡가 페이지로 간다. 부제는 학기와 규칙(statTaste.js 의 기준).
+	// 지난 학기가 있으면 표·CSV 끝에 그 학기의 배율('1.2배'·'없음'·'—', 통계와 같다). 지기의 지난 학기 작곡가나
+	// 클럽의 것이 없으면(지난 학기가 없거나, 불러오는 중·실패) null 이고 표는 여섯 열 그대로다.
+	$: tastePrev = tastePrevious(taste, data.composers?.previous, previousClubComposers);
 	$: tasteCard = {
 		key: 'taste',
 		title: '취향',
 		subtitle: `${label} · 클럽보다 ${TASTE_MIN_RATIO}배 이상 자주 튼 작곡가(${TASTE_MIN_PLAYS}번 이상)`,
-		table: taste?.items.length ? tasteTable(taste) : null,
-		csv: taste?.items.length ? tasteCsv(taste) : null,
+		table: taste?.items.length ? tasteTable(taste, tastePrev) : null,
+		csv: taste?.items.length ? tasteCsv(taste, tastePrev) : null,
 		links: linksOf(
 			taste,
 			semesterId,
