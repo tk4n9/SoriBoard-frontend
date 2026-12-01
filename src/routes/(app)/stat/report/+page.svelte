@@ -39,6 +39,7 @@
 	import { downloadName, memberFileText } from '$lib/statFileName.js';
 	import { todayStamp } from '$lib/csv.js';
 	import { byCount, firstDayHref } from '$lib/statFirsts.js';
+	import { createAnswerCache } from '$lib/answerCache.js';
 	import {
 		splitSpellings,
 		splitSpellingNote,
@@ -109,18 +110,33 @@
 	/** @type {{ id: number, year: number, semester_num: number } | null} */
 	let previous = null;
 
+	// 방금(answers 의 ttl, 2분 안에) 받은 같은 주소의 응답이 있으면 묻지 않고 그것을 돌려준다(통계와 같다,
+	// answerCache.js). 이 학기·지난 학기·클럽·견습 포함 요약이 모두 이것으로 부르므로, 2026-1 의 지난 학기 쪽이
+	// 2025-2 의 이 학기 쪽을, 전체의 요약이 개인의 클럽 줄을 그린다. 실패·취소된 요청은 넣지 않으므로
+	// '다시 시도'는 늘 서버에 묻는다. 페이지를 떠나면 사라진다.
+	const answers = createAnswerCache();
+	const cachedJson = async (endpoint, params, signal) => {
+		const url = `/api/stats/${endpoint}?${params}`;
+		const kept = answers.get(url);
+		if (kept !== undefined) return kept;
+		const res = await fetch(url, { signal });
+		if (!res.ok) throw new Error(`${endpoint} ${res.status}`);
+		const json = await res.json();
+		answers.set(url, json);
+		return json;
+	};
 	// 지기 파라미터는 여기서 붙인다: 이 학기·지난 학기·다시 시도가 모두 같은 지기를 부른다.
 	// signal 은 그 요청이 속한 보기의 것이다(abort): 보기가 바뀌면 끊긴다.
-	const getJson = async (endpoint, id, extra = {}, signal) => {
-		const params = new URLSearchParams({
-			semester_id: String(id),
-			...composerMemberParams(memberOf(scope, userId, includeMentees)),
-			...extra
-		});
-		const res = await fetch(`/api/stats/${endpoint}?${params}`, { signal });
-		if (!res.ok) throw new Error(`${endpoint} ${res.status}`);
-		return res.json();
-	};
+	const getJson = (endpoint, id, extra = {}, signal) =>
+		cachedJson(
+			endpoint,
+			new URLSearchParams({
+				semester_id: String(id),
+				...composerMemberParams(memberOf(scope, userId, includeMentees)),
+				...extra
+			}),
+			signal
+		);
 	// 개인에서 지기를 고르면 총 선곡·타임·신청곡 칸 아래에 같은 학기 클럽 전체에서의 몫을 쓴다(통계와 같다,
 	// '클럽 342곡 중 12.3%'). 클럽의 요약은 지기 파라미터 없이 부르고, 실패하면 줄만 없다(오류 줄은 없다).
 	// 요약의 '다시 시도'가 그때 함께 다시 부른다(clubFailed).
@@ -133,11 +149,7 @@
 		clubFailed = false;
 		const { signal } = abort;
 		const askClub = (id, apply) =>
-			fetch(`/api/stats/summary?${new URLSearchParams({ semester_id: String(id) })}`, { signal })
-				.then((res) => {
-					if (!res.ok) throw new Error(`summary ${res.status}`);
-					return res.json();
-				})
+			cachedJson('summary', new URLSearchParams({ semester_id: String(id) }), signal)
 				.then((result) => {
 					if (gen === generation) apply(result);
 				})
@@ -158,11 +170,7 @@
 			semester_id: String(semester.id),
 			...composerMemberParams({ userId, includeMentees: true })
 		});
-		fetch(`/api/stats/summary?${params}`, { signal: abort.signal })
-			.then((res) => {
-				if (!res.ok) throw new Error(`summary ${res.status}`);
-				return res.json();
-			})
+		cachedJson('summary', params, abort.signal)
 			.then((result) => {
 				if (gen === generation) menteeSummary = result;
 			})
