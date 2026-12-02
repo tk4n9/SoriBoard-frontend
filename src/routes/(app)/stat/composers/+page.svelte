@@ -41,7 +41,7 @@
 		searchVariants,
 		DEFAULT_KIND
 	} from '$lib/catalogSpelling.js';
-	import { ANSWERS_KEY } from '$lib/answerCache.js';
+	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import SpellingVariants from '$lib/components/stat/SpellingVariants.svelte';
 	import MarkedText from '$lib/components/stat/MarkedText.svelte';
 
@@ -89,6 +89,13 @@
 	// 가장 최근 검색의 응답만 반영한다.
 	let requestId = 0;
 
+	// 통계 페이지들이 함께 쓰는 응답 기억(stat/+layout.svelte). 같은 검색어의 목록이 기억에 있으면 묻지 않고 그것을
+	// 그린다: 작곡가 페이지나 선곡 기록에서 뒤로 오거나, 검색어를 바꿨다가 돌아오면 바로 보인다. 저장하면 비운다:
+	// 고친 시대가 통계·작곡가 페이지·학기 결산의 시대별 분포와 이 목록에 바로 보이도록.
+	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
+	// 저장할 때마다 올린다. 저장 전에 보낸 검색의 답은 저장 전의 값일 수 있으므로 그리기만 하고 기억에 넣지 않는다.
+	let saves = 0;
+
 	async function load() {
 		const id = ++requestId;
 		loading = true;
@@ -96,10 +103,16 @@
 		editingId = null;
 		// 물은 검색어를 기다리기 전에 잡아 둔다: 답을 기다리는 동안 표기 정리에서 q 가 바뀌어도 shownQ 는 답한 검색어다.
 		const asked = q;
+		const url = `/api/composers${composersSearch(asked)}`;
+		const savesAsked = saves;
 		try {
-			const res = await fetch(`/api/composers${composersSearch(asked)}`);
-			if (!res.ok) throw new Error(`composers ${res.status}`);
-			const result = await res.json();
+			let result = answers.get(url);
+			if (result === undefined) {
+				const res = await fetch(url);
+				if (!res.ok) throw new Error(`composers ${res.status}`);
+				result = await res.json();
+				if (savesAsked === saves) answers.set(url, result);
+			}
 			if (id !== requestId) return;
 			received = unknownFirst(result);
 			composers = sort ? byBirthYear(received) : received;
@@ -228,10 +241,6 @@
 	/** @param {HTMLElement} node */
 	const reveal = (node) => node.scrollIntoView({ block: 'nearest' });
 
-	// 통계 페이지들이 함께 쓰는 응답 기억(stat/+layout.svelte). 저장하면 비운다: 고친 시대가 통계·작곡가
-	// 페이지·학기 결산의 시대별 분포에 바로 보이도록.
-	const answers = getContext(ANSWERS_KEY);
-
 	// 저장하는 동안에는 다른 줄을 열 수 없고(수정 단추가 꺼진다) Escape 도 듣지 않는다.
 	// 그래서 답은 늘 저장한 그 줄에 닿는다. 검색으로 그 줄이 닫혔다면 결과를 상태 줄에 알린다.
 	async function save(composer) {
@@ -259,7 +268,8 @@
 		}
 		const open = editingId === composer.id;
 		if (!failure) {
-			answers?.clear();
+			saves += 1;
+			answers.clear();
 			composers = replaceComposer(composers, result);
 			if (era && result.era !== era) keepIds = new Set([...keepIds, result.id]);
 			status = `‘${result.name}’ 저장됨 · 시대 ${result.era}`;
@@ -305,6 +315,7 @@
 	// 검색어와 표기만 다른 작곡가: 목록의 검색(composers/ 의 q, icontains)은 이름만 글자 그대로 찾으므로,
 	// 띄어쓰기·마침표·줄표만 다른 표기는 그 검색에 들지 않는다(searchVariants, 선곡 기록과 같다). 묶음
 	// (catalog/duplicates/, 전체 기간)은 첫 검색이 답한 뒤 이 페이지에서 한 번만 부르고, 못 받으면 줄을 두지 않는다.
+	// 통계의 다른 페이지가 방금 받은 묶음이면 응답 기억(answers)에서 꺼내 묻지 않는다.
 	// 줄은 개수 줄처럼 보이는 목록이 답한 검색어(shownQ)를 따른다.
 	// 받은 묶음은 표기 정리와 나눠 쓴다(spellingAnswers: 종류 → 답, 받은 것만). 표기 정리가 먼저 받았으면
 	// 묻지 않고, 표기 정리를 보는 동안에는 그쪽이 묻게 둔다(줄은 작곡가 목록에만 있다).
@@ -320,9 +331,8 @@
 		if (duplicatesAsked || spellingAnswers[DEFAULT_KIND]) return;
 		duplicatesAsked = true;
 		try {
-			const res = await fetch(`/api/catalog/duplicates${duplicatesSearch(DEFAULT_KIND)}`);
-			if (!res.ok) throw new Error(`catalog/duplicates ${res.status}`);
-			keepSpelling(DEFAULT_KIND, await res.json());
+			const url = `/api/catalog/duplicates${duplicatesSearch(DEFAULT_KIND)}`;
+			keepSpelling(DEFAULT_KIND, await keptJson(answers, url));
 		} catch (e) {
 			console.error('표기만 다른 이름 로딩 실패', e);
 		}

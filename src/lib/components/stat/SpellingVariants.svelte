@@ -1,5 +1,5 @@
 <script>
-	import { createEventDispatcher, tick } from 'svelte';
+	import { createEventDispatcher, getContext, tick } from 'svelte';
 	import {
 		SPELLING_KINDS,
 		duplicatesSearch,
@@ -12,6 +12,7 @@
 		spellingCsv,
 		spellingFileParts
 	} from '$lib/catalogSpelling.js';
+	import { ANSWERS_KEY, keptJson } from '$lib/answerCache.js';
 	import MarkedText from '$lib/components/stat/MarkedText.svelte';
 	import { downloadCsvTable } from '$lib/csvTable.js';
 	import { downloadName } from '$lib/statFileName.js';
@@ -28,6 +29,10 @@
 	export let q = '';
 
 	const dispatch = createEventDispatcher();
+	// 통계 페이지들이 함께 쓰는 응답 기억(stat/+layout.svelte). 작곡가 페이지·학기 결산·선곡 기록·통계가 방금 받은
+	// 묶음은 묻지 않고 그것을 그린다. 실패한 답은 넣지 않으므로 '다시 시도'는 늘 서버에 묻는다. 통계 밖에서는 없다
+	// (keptJson 이 늘 묻는다).
+	const kept = getContext(ANSWERS_KEY);
 
 	/** @type {import('$lib/catalogSpelling.js').SpellingGroup[]} */
 	let groups = [];
@@ -37,7 +42,7 @@
 	let requestId = 0;
 
 	// 받은 답이 있으면 곧바로 쓴다(requestId 를 올려 아직 오는 다른 종류의 답이 덮지 못하게).
-	// '다시 시도'(fresh)는 늘 묻는다.
+	// '다시 시도'(fresh)는 페이지가 받은 답을 보지 않고 응답 기억을 거쳐 묻는다(실패한 답은 기억에 없다).
 	/**
 	 * @param {string} target
 	 * @param {boolean} [fresh]
@@ -54,9 +59,7 @@
 		}
 		loading = true;
 		try {
-			const res = await fetch(`/api/catalog/duplicates${duplicatesSearch(target)}`);
-			if (!res.ok) throw new Error(`catalog/duplicates ${res.status}`);
-			const result = await res.json();
+			const result = await keptJson(kept, `/api/catalog/duplicates${duplicatesSearch(target)}`);
 			// 늦게 온 답도 그 종류의 답이니 페이지에는 알린다(화면에는 가장 최근 요청의 답만).
 			dispatch('loaded', { kind: target, result });
 			if (id !== requestId) return;
@@ -125,9 +128,8 @@
 	async function askOther(target) {
 		askedKinds.add(target);
 		try {
-			const res = await fetch(`/api/catalog/duplicates${duplicatesSearch(target)}`);
-			if (!res.ok) throw new Error(`catalog/duplicates ${res.status}`);
-			dispatch('loaded', { kind: target, result: await res.json() });
+			const url = `/api/catalog/duplicates${duplicatesSearch(target)}`;
+			dispatch('loaded', { kind: target, result: await keptJson(kept, url) });
 		} catch (e) {
 			console.error('표기 정리 다른 종류 로딩 실패', e);
 		}
