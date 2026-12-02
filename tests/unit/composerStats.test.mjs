@@ -11,6 +11,7 @@ import {
 	composerMemberParams,
 	composerPeriodName,
 	composerStatHref,
+	composerReportHref,
 	composerWorkHref,
 	composerHistoryHref,
 	composerRequestedHref,
@@ -36,6 +37,8 @@ import { readHistoryQuery, workHistoryHref } from '../../src/lib/playHistory.js'
 import { toCsvTable, tableCsv } from '../../src/lib/csvTable.js';
 import { WORKS_LIMIT } from '../../src/lib/statDrill.js';
 import { byCount } from '../../src/lib/statFirsts.js';
+import { reportHref } from '../../src/lib/semesterReport.js';
+import { statQueryHref, firstsByCountHref } from '../../src/lib/statQuery.js';
 
 test('the route id must be a positive integer', () => {
 	assert.equal(readComposerId('12'), '12');
@@ -1422,4 +1425,62 @@ test('composerEmptyText: 전체 기간이나 날짜가 빈 직접 지정이면 �
 			widenPeriod: false
 		});
 	}
+});
+
+const NO_BY_COUNT = { composers: false, works: false };
+
+test('composerReportHref: 학기면 그 학기의 결산, 이번 학기·전체 기간·직접 지정이면 가장 최근 학기의 결산', () => {
+	assert.equal(composerReportHref({ period: '3' }, NO_BY_COUNT), '/stat/report?semester_id=3');
+	assert.equal(composerReportHref({ period: 'current' }, NO_BY_COUNT), '/stat/report');
+	assert.equal(composerReportHref({ period: 'all' }, NO_BY_COUNT), '/stat/report');
+	assert.equal(
+		composerReportHref({ period: 'custom', start: '2026-03-01', end: '2026-03-20' }, NO_BY_COUNT),
+		'/stat/report'
+	);
+});
+
+test('composerReportHref: 지기를 고르면 그 지기(와 견습 포함)의 개인 결산, 지기가 없으면 클럽 결산', () => {
+	assert.equal(
+		composerReportHref({ period: '3', userId: '7', includeMentees: true }, NO_BY_COUNT),
+		'/stat/report?semester_id=3&scope=individual&user_id=7&include_mentees=true'
+	);
+	assert.equal(
+		composerReportHref({ period: 'all', userId: '7', includeMentees: false }, NO_BY_COUNT),
+		'/stat/report?scope=individual&user_id=7'
+	);
+	assert.equal(
+		composerReportHref({ period: '3', userId: null, includeMentees: true }, NO_BY_COUNT),
+		'/stat/report?semester_id=3'
+	);
+});
+
+test('composerReportHref: by_count 를 이어 가고, 통계의 reportLink 와 같은 링크다', () => {
+	// 통계(stat/+page.svelte)의 reportLink 와 같은 순서로 만든 링크
+	const statReportLink = (period, firsts, member) =>
+		statQueryHref(
+			new URL(firstsByCountHref(reportHref(period), firsts), 'http://localhost'),
+			member
+		);
+	const member = { scope: 'individual', userId: '7', includeMentees: true };
+	const club = { scope: 'all', userId: null, includeMentees: false };
+	const worksOnly = { composers: false, works: true };
+	const both = { composers: true, works: true };
+	assert.equal(
+		composerReportHref({ period: '3' }, worksOnly),
+		'/stat/report?semester_id=3&by_count=works'
+	);
+	for (const firsts of [worksOnly, both, NO_BY_COUNT]) {
+		assert.equal(
+			composerReportHref({ period: '3', userId: '7', includeMentees: true }, firsts),
+			statReportLink('3', firsts, member)
+		);
+		assert.equal(
+			composerReportHref({ period: 'current', userId: null }, firsts),
+			statReportLink('current', firsts, club)
+		);
+	}
+	assert.equal(
+		composerReportHref({ period: '3', userId: '7', includeMentees: true }, both),
+		'/stat/report?semester_id=3&by_count=composers%2Cworks&scope=individual&user_id=7&include_mentees=true'
+	);
 });

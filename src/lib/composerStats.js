@@ -8,7 +8,8 @@ import { DRILL_CARDS, previousWorkValue } from './statDrill.js';
 import { competitionRanks, formatCount, formatShare } from './statTable.js';
 import { periodTitle } from './statTitle.js';
 import { spansSemesters } from './statBucket.js';
-import { firstsTable } from './semesterReport.js';
+import { firstsTable, reportHref } from './semesterReport.js';
+import { statQueryHref, firstsByCountHref } from './statQuery.js';
 import { tableCsv } from './csvTable.js';
 import { ERAS, catalogEraHref } from './composerCatalog.js';
 
@@ -191,6 +192,23 @@ export function composerPeriodName(filter, semesters) {
 /** @param {ComposerPeriod} [filter] */
 export const composerStatHref = (filter = WHOLE) =>
 	statHref(composerHistoryFilter(null, [], filter));
+
+// 머리말의 학기 결산: 학기면 그 학기의, 아니면(이번 학기·전체 기간·직접 지정) 가장 최근의 시작한 학기의 결산.
+// 지기를 고르면 그 지기(와 견습 포함)의 개인 결산. 처음 튼 '많이 튼 순'(by_count)을 이어 간다.
+// 통계의 reportLink 와 같은 순서로 만들어 같은 보기에서 같은 링크가 된다.
+/**
+ * @param {ComposerPeriod} filter
+ * @param {{ composers: boolean, works: boolean }} byCount
+ */
+export function composerReportHref(filter, byCount) {
+	const url = new URL(firstsByCountHref(reportHref(filter.period), byCount), 'http://localhost');
+	return statQueryHref(
+		url,
+		filter.userId
+			? { scope: 'individual', userId: filter.userId, includeMentees: !!filter.includeMentees }
+			: { scope: 'all', userId: null, includeMentees: false }
+	);
+}
 
 // 이 작곡가의 선곡 기록(filter 의 기간·지기, 없으면 전체 기간·전체 지기). extra 를 주면 그 대상(예: 연주자)과 함께 튼 것만.
 /**

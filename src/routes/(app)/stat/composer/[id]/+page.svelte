@@ -94,6 +94,7 @@
 		composerMemberParams,
 		composerPeriodName,
 		composerStatHref,
+		composerReportHref,
 		composerWorkHref,
 		composerHistoryHref,
 		composerRequestedHref,
@@ -838,6 +839,11 @@
 	let firstWorksByCountKey = firstWorksByCount;
 	// 머리말의 통계 링크(같은 기간·지기, 모든 차트 표로 보기와 처음 튼 많이 튼 순까지). 순위 줄의 링크도 이것에 #composers 를 붙인다.
 	$: statLink = statLinkOf(filter, allTables, firstComposersByCount, firstWorksByCount);
+	// 머리말의 학기 결산(통계의 reportLink 와 같은 링크). 기간·지기와 '많이 튼 순'을 바로 따른다.
+	$: reportLink = composerReportHref(filter, {
+		composers: firstComposersByCount,
+		works: firstWorksByCount
+	});
 	// 순위 줄의 '지난 학기 5위'는 같은 지기·표시로 그 앞 학기(previousTarget)의 통계를 연다(#composers 는 마크업에서).
 	// previousTarget 은 반응 블록 안(loadPreviousSummary)에서 바뀌어 이 줄을 다시 부르지 않으므로, 늦게 오는
 	// previousRank(그 학기의 순위, 순위 줄의 글)와 함께 다시 만든다.
@@ -1014,6 +1020,8 @@
 			<a class="page-link" href={statLink}>통계</a>
 			{#if composerId && !notFound}
 				<a class="page-link" href={historyLink}>선곡 기록</a>
+				<!-- 학기면 그 학기의, 아니면 가장 최근 학기의 결산(지기를 고르면 그 지기의) -->
+				<a class="page-link" href={reportLink}>학기 결산</a>
 			{/if}
 			<!-- 이름으로 검색한 작곡가 정리: 시대·출생 연도를 고치는 곳 -->
 			{#if composer}
