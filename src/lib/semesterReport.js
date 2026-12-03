@@ -10,7 +10,7 @@ import {
 	seriesTable
 } from './statTable.js';
 import { periodRangeText, semesterLabel } from './statPeriod.js';
-import { bucketRange, timelineView, semesterOf } from './statBucket.js';
+import { bucketRange, timelineView, semesterOf, sameSpanBefore } from './statBucket.js';
 import { eraDistribution, genreDistribution } from './statCards.js';
 
 const ID = /^[1-9]\d*$/;
@@ -87,6 +87,29 @@ export function reportRangeText(summary, semester) {
 export function ongoingText(range, today) {
 	if (!range?.start || !range.end || !today) return '';
 	return range.start <= today && today <= range.end ? `진행 중 · ${today}까지` : '';
+}
+
+// 진행 중인 학기(own)와 견줄 지난 학기의 같은 기간: 첫날부터 같은 날수만큼(통계와 같다, sameSpanBefore). 아니면 null.
+/**
+ * @param {{ start?: string, end?: string } | null | undefined} own 이 학기의 범위
+ * @param {{ year: number, semester_num: number } | null | undefined} previous 지난 학기
+ * @param {string} today YYYY-MM-DD
+ * @returns {{ start: string, end: string } | null}
+ */
+export function previousSpan(own, previous, today) {
+	if (!previous || !own?.start || !ongoingText(own, today)) return null;
+	const range = bucketRange('semester', `${previous.year}-${previous.semester_num}`);
+	return sameSpanBefore(range, own.start, today);
+}
+
+// 지난 학기 요청의 기간: 같은 기간(span)이면 그 날짜, 아니면 학기 전체(semester_id). 둘을 함께 보내지 않는다.
+/**
+ * @param {{ start: string, end: string } | null | undefined} span
+ * @param {{ id: number }} previous
+ * @returns {Record<string, string>}
+ */
+export function previousPeriodParams(span, previous) {
+	return span ? { start: span.start, end: span.end } : { semester_id: String(previous.id) };
 }
 
 // 아직 시작하지 않은 학기(오늘 < 시작일)면 머리말에 '시작 전 · 2027-03-01부터'. 아니면 ''.

@@ -23,6 +23,8 @@ import {
 	reportRangeText,
 	reportRange,
 	ongoingText,
+	previousSpan,
+	previousPeriodParams,
 	upcomingText,
 	semesterOptionLabel,
 	semesterUpcoming,
@@ -684,6 +686,37 @@ test('ongoingText says 진행 중 only from the first to the last day of the ran
 	assert.equal(ongoingText({ start: '2026-09-01' }, '2026-11-01'), '');
 	assert.equal(ongoingText({ end: '2027-02-28' }, '2026-11-01'), '');
 	assert.equal(ongoingText({ start: '2026-09-01', end: '' }, '2026-11-01'), '');
+});
+
+test('previousSpan is the previous 학기 up to the same day while this one runs', () => {
+	const own = { start: '2026-09-01', end: '2027-02-28' };
+	const before = { id: 12, year: 2026, semester_num: 1 };
+	assert.deepEqual(previousSpan(own, before, '2026-11-09'), {
+		start: '2026-03-01',
+		end: '2026-05-09'
+	});
+	// 끝난 학기, 시작 전인 학기, 지난 학기 없음: 학기 전체(또는 비교 없음)
+	assert.equal(previousSpan(own, before, '2027-03-05'), null);
+	assert.equal(previousSpan(own, before, '2026-08-20'), null);
+	assert.equal(previousSpan(own, null, '2026-11-09'), null);
+	// 1학기가 지난 2학기보다 길면 지난 학기의 끝에서 멈춘다
+	assert.deepEqual(
+		previousSpan(
+			{ start: '2027-03-01', end: '2027-08-31' },
+			{ id: 13, year: 2026, semester_num: 2 },
+			'2027-08-31'
+		),
+		{ start: '2026-09-01', end: '2027-02-28' }
+	);
+});
+
+test('previousPeriodParams sends the span or the whole 학기, never both', () => {
+	const before = { id: 12, year: 2026, semester_num: 1 };
+	assert.deepEqual(previousPeriodParams({ start: '2026-03-01', end: '2026-05-09' }, before), {
+		start: '2026-03-01',
+		end: '2026-05-09'
+	});
+	assert.deepEqual(previousPeriodParams(null, before), { semester_id: '12' });
 });
 
 test('upcomingText says 시작 전 only before the first day of the range', () => {
