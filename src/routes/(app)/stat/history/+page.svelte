@@ -1,7 +1,7 @@
 <script>
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import PeriodSelect from '$lib/components/stat/PeriodSelect.svelte';
 	import MemberSelect from '$lib/components/stat/MemberSelect.svelte';
 	import PlayTable from '$lib/components/stat/PlayTable.svelte';
@@ -55,7 +55,7 @@
 	} from '$lib/catalogSpelling.js';
 
 	// 검색어·기간·지기·신청곡과 통계 drill-down 의 id 필터는 URL에 둔다(링크로 같은 목록을 연다).
-	// 페이지가 시작될 때 한 번만 읽는다.
+	// 페이지가 시작될 때 읽고, 이 페이지 안의 링크(곡·지기·표기만 다른 이름)와 뒤로·앞으로 때 다시 읽는다(afterNavigate).
 	const initial = readHistoryQuery($page.url.searchParams);
 	let period = initial.period; // 'current' | 'all' | 'custom' | 학기 id
 	let customStart = initial.start;
@@ -396,10 +396,32 @@
 				}).filter((line) => line.rows.length)
 			: [];
 
-	onMount(() => {
+	// 지금 조건의 목록과, id 필터의 이름·표기만 다른 이름을 부른다(처음 열 때와 afterNavigate).
+	function loadView() {
 		load();
 		targets.forEach(loadTargetName);
 		new Set(targets.map((t) => spellingKindOf(t.param)).filter(Boolean)).forEach(loadDuplicates);
+	}
+	onMount(loadView);
+	// 이 페이지 안의 링크(곡·지기·표기만 다른 이름)와 뒤로·앞으로: 페이지를 새로 불러오지 않고 URL의 조건을 다시
+	// 읽어 그 목록을 부른다(작곡가 페이지와 같다). 학기·지기 목록과 통계의 응답 기억은 그대로 남는다. 처음 열 때
+	// (from 이 없거나 다른 경로)는 onMount 가, 조건을 바꿔 apply() 가 URL을 고친 goto 는 apply() 가 이미 불렀다.
+	afterNavigate((navigation) => {
+		if (navigation.type !== 'link' && navigation.type !== 'popstate') return;
+		if (navigation.from?.url.pathname !== navigation.to?.url.pathname) return;
+		const next = readHistoryQuery($page.url.searchParams);
+		period = next.period;
+		customStart = next.start;
+		customEnd = next.end;
+		q = query = next.q;
+		userId = next.userId;
+		includeMentees = next.includeMentees;
+		requested = next.requested;
+		targets = next.targets;
+		targetLabels = Object.fromEntries(targets.map((t) => [t.param, targetText(t, null)]));
+		targetNames = {};
+		exportError = '';
+		loadView();
 	});
 	// 선곡 기록을 떠나면(작곡가·통계·학기 결산 링크) 아직 기다리던 목록·클럽 수 요청을 끊어 다음 화면의 요청이
 	// 먼저 가게 한다. requestId 를 올려 두므로 끊긴 요청의 catch 는 아무것도 적지 않고, '모두 보기'도 멈춘다.
@@ -662,14 +684,13 @@
 	</div>
 
 	<!-- 표기만 다른 이름(표기 정리의 묶음): 그 선곡은 이 목록에 들지 않으므로 알리고, 이 목록에서 그 필터의
-	     id 만 바꿔 연다. 이 페이지는 URL을 처음 한 번만 읽으므로 링크는 페이지를 새로 불러온다
-	     (data-sveltekit-reload). 이름은 띄어쓰기가 달라도 보이도록 그대로 둔다 -->
+	     id 만 바꿔 연다. 링크는 페이지를 새로 불러오지 않는다(afterNavigate 가 URL을 다시 읽는다).
+	     이름은 띄어쓰기가 달라도 보이도록 그대로 둔다 -->
 	{#each variantLines as line (line.target.param)}
 		<p class="variants-note">
 			{line.lead}: {#each line.rows as row, i (row.id)}{i ? ', ' : ''}‘<a
 					class="variant"
-					href={row.href}
-					data-sveltekit-reload>{row.name}</a
+					href={row.href}>{row.name}</a
 				>’{#if row.same}(같은 이름){/if} 선곡 {row.plays}회{/each}
 			(전체 기간). 이 목록에는 들지 않습니다. ·
 			<a href={line.catalog}>표기 정리</a>
@@ -681,8 +702,7 @@
 		<p class="variants-note">
 			검색어와 표기만 다른 {line.label}: {#each line.rows as row, i (row.id)}{i ? ', ' : ''}‘<a
 					class="variant"
-					href={row.href}
-					data-sveltekit-reload>{row.name}</a
+					href={row.href}>{row.name}</a
 				>’ 선곡 {row.plays}회{/each}{#if line.more}&nbsp;외
 				{line.more.toLocaleString()}개{/if}
 			(전체 기간). 이 검색에는 들지 않을 수 있습니다. ·

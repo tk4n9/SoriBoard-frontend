@@ -63,7 +63,7 @@
 				</th>
 				<td>
 					{#if work.composer || work.title}
-						<!-- 곡 제목 링크는 선곡 기록 자신으로 간다. 그 페이지는 URL을 처음 한 번만 읽으므로 새로 불러온다 -->
+						<!-- 곡 제목 링크는 선곡 기록 자신으로 간다. 그 페이지가 URL을 다시 읽으므로(afterNavigate) 새로 불러오지 않는다 -->
 						<div>
 							{#if work.composerId}<a
 									class="composer"
@@ -75,7 +75,6 @@
 								/>{/if}{#if work.composer && work.title}{' - '}{/if}{#if workLink}<a
 									class="work"
 									href={workLink}
-									data-sveltekit-reload
 									title="이 곡의 선곡 기록 보기"><MarkedText text={work.title} {q} /></a
 								>{:else}<MarkedText text={work.title} {q} />{/if}
 						</div>
@@ -92,7 +91,7 @@
 					{#if recording.source}<div class="semi recording">{recording.source}</div>{/if}
 				</td>
 				<td>
-					<!-- 지기 이름 링크도 선곡 기록 자신으로 가므로 새로 불러온다 -->
+					<!-- 지기 이름 링크도 선곡 기록 자신으로 간다(새로 불러오지 않는다) -->
 					{#each jigiEntries(play) as jigi, i}{@const jigiLink = jigiHistoryHref(
 							jigi.name,
 							jigi.mentee,
@@ -101,7 +100,6 @@
 						)}{#if i}{', '}{/if}{#if jigiLink}<a
 								class="jigi"
 								href={jigiLink}
-								data-sveltekit-reload
 								title={jigi.mentee ? '이 지기의 선곡만 보기 (견습 포함)' : '이 지기의 선곡만 보기'}
 								>{jigi.text}</a
 							>{:else}<span class="jigi">{jigi.text}</span>{/if}{/each}
