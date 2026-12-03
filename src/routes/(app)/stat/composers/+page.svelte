@@ -1,7 +1,7 @@
 <script>
 	import { getContext, onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { composerHref } from '$lib/composerStats.js';
 	import { targetHistoryHref } from '$lib/playHistory.js';
 	import {
@@ -46,7 +46,7 @@
 	import MarkedText from '$lib/components/stat/MarkedText.svelte';
 
 	// 작곡가 정리: 모든 작곡가의 시대·출생 연도·선곡 수. 시대 미상을 앞에 두고, 한 줄씩 고친다.
-	// 검색어는 URL에 두고, 페이지가 시작될 때 한 번만 읽는다.
+	// 검색어는 URL에 두고, 페이지가 시작될 때와 이 페이지 안의 링크·뒤로/앞으로 가기 때 읽는다(afterNavigate).
 	let q = readCatalogQuery($page.url.searchParams); // 적용된 검색어
 	let query = q; // 검색란의 값
 	const thisYear = new Date().getFullYear();
@@ -132,6 +132,29 @@
 		if (!spellingKind) load();
 	});
 
+	// 이 페이지 안의 링크(표기만 다른 작곡가, 표기 정리)와 뒤로/앞으로 가기: 페이지를 새로 부르지 않고 URL을 다시
+	// 읽는다. 이 페이지가 URL을 고친 goto(replaceState)와 처음 열 때는 건너뛴다(onMount·각 동작이 이미 했다).
+	// 새 검색처럼 수정 칸을 닫고, 아직 오는 답은 버린다(다른 검색어의 답이 이 목록을 덮지 못하게).
+	afterNavigate(({ type, from, to }) => {
+		if (type !== 'link' && type !== 'popstate') return;
+		if (!from || !to || from.url.pathname !== to.url.pathname) return;
+		const params = to.url.searchParams;
+		q = readCatalogQuery(params);
+		query = q;
+		spellingKind = readSpellingKind(params);
+		era = readCatalogEra(params);
+		sort = readCatalogSort(params);
+		keepIds = new Set();
+		editingId = null;
+		requestId += 1;
+		loading = false;
+		if (spellingKind) return;
+		// 작곡가 목록: 다른 검색어의 목록이거나 실패했으면 다시 부르고(2분 안에 본 것은 응답 기억에서), 아니면 URL의
+		// 순서로 둔다.
+		if (!loaded || error || shownQ !== q) load();
+		else composers = sort ? byBirthYear(composers) : inReceivedOrder(composers);
+	});
+
 	// '다시 시도'는 누르면 '불러오는 중...'이나 이전 표로 바뀌어 사라지므로, 먼저 목록 카드로 포커스를
 	// 옮긴다. 또 실패했는데 포커스가 아직 카드에 있으면 새 '다시 시도'로 되돌린다.
 	/** @type {HTMLElement} */
@@ -184,15 +207,17 @@
 		eraSelect?.focus();
 		setEra('');
 	}
-	// 출생 연도 순을 켜고 끈다. 끄면 각 줄을 받은 순서의 자리로 돌린다(저장한 값은 composers 의 것을 둔다).
+	// 보이는 줄을 받은 순서의 자리로 돌린다(저장한 값은 rows 의 것을 둔다).
+	/** @param {import('$lib/composerCatalog.js').CatalogComposer[]} rows */
+	function inReceivedOrder(rows) {
+		const order = new Map(received.map((c, i) => [c.id, i]));
+		return [...rows].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+	}
+	// 출생 연도 순을 켜고 끈다. 끄면 각 줄을 받은 순서의 자리로 돌린다.
 	function onSortToggle() {
 		sort = sort ? '' : 'birth';
 		editingId = null;
-		if (sort) composers = byBirthYear(composers);
-		else {
-			const order = new Map(received.map((c, i) => [c.id, i]));
-			composers = [...composers].sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
-		}
+		composers = sort ? byBirthYear(composers) : inReceivedOrder(composers);
 		goto(viewHref(spellingKind), { replaceState: true, keepFocus: true, noScroll: true });
 	}
 	// 검색란을 ✕(또는 Escape)로 비우면 곧바로 전체를 보인다. Enter 도 search 이벤트를 보내지만
@@ -355,7 +380,7 @@
 	$: missedMore = Math.max(missed.length - SEARCH_LINE_MAX, 0);
 
 	// '표기 정리'는 같은 검색어로 이 페이지의 표기 정리 보기를 연다. 새 검색을 부르는 중이면(q 가 이미
-	// 다르면) 링크대로 페이지를 새로 불러 줄이 말한 검색어로 연다. 새 탭으로 열기는 브라우저에 맡긴다.
+	// 다르면) 링크대로 가게 두어 afterNavigate 가 줄이 말한 검색어로 연다. 새 탭으로 열기는 브라우저에 맡긴다.
 	/** @param {MouseEvent} e */
 	function openSpelling(e) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || q !== shownQ) return;
@@ -464,21 +489,18 @@
 				{/if}
 			</p>
 		</div>
-		<!-- 이 페이지는 URL을 처음 한 번만 읽으므로 이름 링크는 페이지를 새로 불러온다(data-sveltekit-reload).
+		<!-- 이름 링크는 페이지를 새로 부르지 않고 그 표기로 검색한다(afterNavigate 가 URL을 다시 읽는다).
 		     이름은 띄어쓰기가 달라도 보이도록 그대로 둔다 -->
 		{#if missedRows.length}
 			<p class="variants-note">
 				검색어와 표기만 다른 작곡가: {#each missedRows as row, i (row.id)}{i ? ', ' : ''}‘<a
 						class="variant"
-						href={row.href}
-						data-sveltekit-reload>{row.name}</a
+						href={row.href}>{row.name}</a
 					>’ 선곡 {row.plays}회{/each}{#if missedMore}&nbsp;외
 					{missedMore.toLocaleString()}개{/if}
 				(전체 기간). 이 검색에는 들지 않습니다. ·
-				<a
-					href={catalogStateHref(shownQ, DEFAULT_KIND, era, sort)}
-					data-sveltekit-reload
-					on:click={openSpelling}>표기 정리</a
+				<a href={catalogStateHref(shownQ, DEFAULT_KIND, era, sort)} on:click={openSpelling}
+					>표기 정리</a
 				>
 			</p>
 		{/if}
