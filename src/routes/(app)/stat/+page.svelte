@@ -1187,6 +1187,7 @@
 	// 선곡 수와 다양성 추이는 같은 답이라 빠진 주·월도 같다: 두 카드에 같은 줄을 붙인다.
 	$: diversityGapNote =
 		diversity && gapNote(diversity.filters?.bucket ?? diversityBucket, diversity.timeline.labels);
+	// 부제는 다른 차트처럼 보기(기간 · 지기)를 먼저 말한다. 척도의 긴 풀이는 카드 위의 kpi-note 가 보인다.
 	$: diversityOpt =
 		diversity &&
 		diversityLineOption(
@@ -1196,7 +1197,7 @@
 				{ name: '장르 다양성', values: diversity.timeline.genre_evenness }
 			],
 			`${bucketLabel} 다양성 추이`,
-			'0%=편중 · 100%=고름 (가능한 모든 시대·장르를 고르게 틀수록 100%)',
+			`${viewLabel} · 0%=편중 · 100%=고름`,
 			{ tipNames: diversityTipNames }
 		);
 	// 다양성 추이: 차트의 data(PNG·CSV 저장의 빈 데이터 판단용).
