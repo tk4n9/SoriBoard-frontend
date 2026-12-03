@@ -254,22 +254,30 @@
 
 	// 기본값(전체 기간·전체 지기)이 아니면 처음·마지막 튼 날 칸 아래에 둘 이 작곡가의 전체 기록(기간·지기 없는
 	// stats/summary). 카드가 아니다: loadCard 는 머리말의 기간(appliedFilters)을 응답의 filters 로 바꾼다.
+	// 기간·지기와 상관없는 답이라 작곡가마다 한 번만 묻는다(wholeFor): 기간·지기를 바꿔도 줄은 그대로 있고,
+	// 요청은 끊기지 않는다(wholeAbort 는 다른 작곡가로 옮겨 가거나 페이지를 떠날 때만 끊는다). 실패하면 wholeFor 를
+	// 비워 다음 보기나 '다시 시도'가 다시 묻는다. 세대는 작곡가의 것(generation)이다.
 	let wholeSummary = null;
 	let wholeError = false;
+	let wholeFor = null; // wholeSummary 에 든(또는 묻고 있는) 전체 기록의 작곡가 id
+	let wholeAbort = new AbortController();
 	async function loadWhole(id, gen) {
 		try {
 			const result = await cachedJson(
 				`/api/stats/summary?composer_id=${id}`,
 				'summary',
-				cardAbort.signal
+				wholeAbort.signal
 			);
-			if (gen === cardGeneration) wholeSummary = result;
+			if (gen === generation) wholeSummary = result;
 		} catch (e) {
-			if (gen !== cardGeneration) return;
+			if (gen !== generation) return;
 			console.error('작곡가 통계 로딩 실패 (전체 기록)', e);
+			wholeFor = null;
 			wholeError = true;
 		}
 	}
+	// 전체 기록 줄이 없는 보기(전체 기간·전체 지기)에서는 그 실패도 알리지 않는다. 다른 보기로 가면 다시 묻는다.
+	$: wholeFailed = wholeError && !composerIsWholeRecord(filter);
 
 	// KPI 칸 아래 순위 줄의 많이 튼 작곡가(composer_id 없는 stats/composers, 같은 기간·지기, 상위 100).
 	// 카드가 아니다: 실패하면 줄만 두지 않는다(표기만 다른 이름과 같다. 다시 시도도, 읽어 주는 상태도 없다).
@@ -358,8 +366,6 @@
 		data = {};
 		errors = {};
 		appliedFilters = null;
-		wholeSummary = null;
-		wholeError = false;
 		rank = null;
 		clubSummary = null;
 		menteeSummary = null;
@@ -374,8 +380,13 @@
 		loadRank(gen);
 		if (userId) loadClubSummary(id, gen);
 		// filter 는 아직 이전 값일 수 있으므로 기간·지기 변수를 바로 쓴다(nextTimelineBucket 과 같다).
-		if (!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId })) {
-			loadWhole(id, gen);
+		if (
+			!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId }) &&
+			wholeFor !== id
+		) {
+			wholeFor = id;
+			wholeError = false;
+			loadWhole(id, generation);
 		}
 	}
 
@@ -391,8 +402,9 @@
 	}
 	function retryWhole(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
+		wholeFor = composerId;
 		wholeError = false;
-		loadWhole(composerId, cardGeneration);
+		loadWhole(composerId, generation);
 	}
 	function retryComposer(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
@@ -485,6 +497,12 @@
 		composerError = '';
 		if (id) loadComposer(id, gen);
 		if (id && !duplicatesAsked) loadAllDuplicates();
+		// 전체 기록은 작곡가마다 묻는다: 이전 작곡가의 것은 비우고 그 요청은 끊는다.
+		wholeAbort.abort();
+		wholeAbort = new AbortController();
+		wholeSummary = null;
+		wholeError = false;
+		wholeFor = null;
 		loadCards();
 	}
 	// 처음 열 때와, 같은 페이지에서 다른 작곡가로 옮겨 갈 때: 기간·지기도 URL에서 다시 읽는다.
@@ -563,10 +581,12 @@
 	// 페이지를 떠나면 아직 기다리던 통계 요청을 끊는다(다음 페이지의 요청이 그 뒤에 서지 않게). 세대를 먼저
 	// 올려 끊긴 요청의 catch 가 기간이 바뀔 때처럼 조용하다.
 	onDestroy(() => {
+		++generation;
 		++cardGeneration;
 		++previousGeneration;
 		cardAbort.abort();
 		previousAbort.abort();
+		wholeAbort.abort();
 	});
 	/** @type {string[]} 실패한 앞 학기 요청(엔드포인트). KPI 칸 아래에 다시 시도와 함께 알린다. */
 	let previousFailed = [];
@@ -986,7 +1006,7 @@
 		{
 			lead: [composerError && [composerError, '작곡가 정보 다시 시도']],
 			tail: [
-				wholeError && ['전체 기록의 처음·마지막 날을 불러오지 못했습니다.', '전체 기록 다시 시도']
+				wholeFailed && ['전체 기록의 처음·마지막 날을 불러오지 못했습니다.', '전체 기록 다시 시도']
 			]
 		}
 	);
@@ -1248,7 +1268,7 @@
 				</button>
 			</p>
 		{/if}
-		{#if wholeError}
+		{#if wholeFailed}
 			<p class="kpi-error">
 				전체 기록의 처음·마지막 날을 불러오지 못했습니다.
 				<button class="tool-btn" on:click={retryWhole} aria-label="전체 기록 다시 시도">
