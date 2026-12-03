@@ -1,7 +1,7 @@
 <script>
 	import { getContext, onDestroy, onMount, tick } from 'svelte';
 	import { page } from '$app/stores';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import ChartCard from '$lib/components/stat/ChartCard.svelte';
 	import ScopeToggle from '$lib/components/stat/ScopeToggle.svelte';
 	import MemberSelect from '$lib/components/stat/MemberSelect.svelte';
@@ -81,6 +81,7 @@
 		CUSTOM,
 		readStatPeriod,
 		readStatRange,
+		knownPeriod,
 		writeStatPeriod,
 		periodRangeText,
 		currentSemesterRange,
@@ -146,7 +147,8 @@
 	// 시대 미상 경고의 '작곡가 정리' 링크: 시대 미상 작곡가만 골라 연다(머리의 링크는 모든 시대).
 	const unknownEraHref = catalogEraHref('/stat/composers', UNKNOWN_ERA);
 
-	// 범위·지기·견습 포함·기간·주별/월별·열린 drill-down 패널은 URL에도 둔다(링크로 같은 보기를 연다). 페이지가 시작될 때 한 번만 읽는다.
+	// 범위·지기·견습 포함·기간·주별/월별·열린 drill-down 패널은 URL에도 둔다(링크로 같은 보기를 연다). 페이지가 시작될 때 읽고,
+	// 같은 페이지의 링크(지난 학기 칸)와 뒤로·앞으로 때 다시 읽는다(아래 afterNavigate).
 	const initial = readStatQuery($page.url.searchParams);
 	let scope = initial.scope;
 	let userId = initial.userId;
@@ -829,14 +831,43 @@
 		drillOpener = null;
 	}
 
-	onMount(loadAll);
-
 	// URL의 카드 해시(#works, 학기 결산의 '통계에서 모두 보기'): 처음 불러온 모든 카드가 끝나면 한 번 그 카드의
 	// 표를 연다(openTable). 위 카드들과 KPI 칸 아래의 지난 학기 줄이 다 그려진 뒤라야 스크롤한 자리가 밀리지
 	// 않는다. 해시는 브라우저에만 있다.
 	/** @type {string | null} */
 	let linkedCard = null;
-	onMount(() => (linkedCard = readLinkedCard($page.url.hash)));
+
+	// 처음 열 때와, 같은 페이지의 링크(지난 학기 칸)·뒤로·앞으로: 보기를 URL에서 다시 읽고 모두 다시 부른다.
+	// 방금 본 보기의 응답은 answers 가 묻지 않고 준다. 열린 패널은 닫고, URL의 패널(drill)만 다시 연다.
+	// 보기를 바꿔 이 페이지가 URL을 고친 goto(syncUrl)는 건너뛴다(바꾼 곳이 이미 불렀다).
+	afterNavigate((navigation) => {
+		if (navigation.type === 'goto' && navigation.from?.url.pathname === navigation.to?.url.pathname)
+			return;
+		const params = $page.url.searchParams;
+		({ scope, userId, includeMentees } = readStatQuery(params));
+		allTables = readTableView(params);
+		period = readStatPeriod(params);
+		({ start: customStart, end: customEnd } =
+			period === CUSTOM ? readStatRange(params) : { start: '', end: '' });
+		diversityBucket = readDiversityBucket(params);
+		firstsByCount = readFirstsByCount(params);
+		firstsByCountKey = `${firstsByCount.composers}${firstsByCount.works}`;
+		linkedCard = readLinkedCard($page.url.hash);
+		appliedFilters = null;
+		requests.begin(['drill', 'previousDrill', 'drillTotal', ...DRILL_EMPTY_KEYS]);
+		drill = drillWorks = drillTotal = previousDrillWorks = null;
+		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
+		previousDrillFailed = drillLoading = false;
+		drillOpener = null;
+		linkedDrill = readDrillQuery(params);
+		// 목록에 없는 학기면 이번 학기로(PeriodSelect 가 처음 목록을 받을 때와 같다). 처음에는 목록이 아직 없다.
+		const known = knownPeriod(period, semesters.length ? semesters : null);
+		if (known !== period) {
+			period = known;
+			syncUrl();
+		}
+		loadAll();
+	});
 	$: previousSettled =
 		previousId == null || previousSummary != null || previousFailed.includes('summary');
 	$: if (linkedCard && previousSettled && CARD_KEYS.every((key) => !loading[key])) openLinkedCard();
@@ -1154,14 +1185,13 @@
 						: `지난 학기(${semesterLabel(previousTarget)})`
 				}
 			: null;
-	// 순위인 칸만 같은 카드의 표(#composers)로 가는 링크다(없음·100위 밖·첫 선곡은 글자). 같은 페이지라 새로 불러온다.
+	// 순위인 칸만 같은 카드의 표(#composers)로 가는 링크다(없음·100위 밖·첫 선곡은 글자). 같은 페이지 안에서 연다(afterNavigate).
 	const previousCellLinks = (table, key, title, link) =>
 		table && link
 			? {
 					[table.columns.length - 1]: {
 						hrefs: previousRankHrefs(table, cardHref(link.href, key)),
-						title: `${link.label}의 ${title} 표 보기`,
-						reload: true
+						title: `${link.label}의 ${title} 표 보기`
 					}
 				}
 			: {};
