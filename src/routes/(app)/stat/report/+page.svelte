@@ -23,7 +23,12 @@
 		firstsByCountHref,
 		cardHref
 	} from '$lib/statQuery.js';
-	import { sortSemesters, semesterLabel, currentSemesterRange } from '$lib/statPeriod.js';
+	import {
+		sortSemesters,
+		semesterLabel,
+		currentSemesterRange,
+		periodRangeText
+	} from '$lib/statPeriod.js';
 	import { composerHref, composerMemberParams } from '$lib/composerStats.js';
 	import {
 		historyHref,
@@ -68,6 +73,8 @@
 		reportRangeText,
 		reportRange,
 		ongoingText,
+		previousSpan,
+		previousPeriodParams,
 		upcomingText,
 		semesterOptionLabel,
 		semesterUpcoming,
@@ -119,6 +126,10 @@
 	let semester = null;
 	/** @type {{ id: number, year: number, semester_num: number } | null} */
 	let previous = null;
+	// 이 학기가 진행 중이면 지난 학기는 첫날부터 같은 날수만큼만 센다(통계와 같다, previousSpan): 그 기간.
+	// 끝난 학기면 null 이고 지난 학기 전체와 견준다. previous 와 함께 choose 에서 정한다.
+	/** @type {{ start: string, end: string } | null} */
+	let span = null;
 
 	// 방금(answers 의 ttl, 2분 안에) 받은 같은 주소의 응답이 있으면 묻지 않고 그것을 돌려준다(통계와 같다,
 	// answerCache.js). 이 학기·지난 학기·클럽·견습 포함 요약이 모두 이것으로 부르므로, 2026-1 의 지난 학기 쪽이
@@ -137,12 +148,14 @@
 		return json;
 	};
 	// 지기 파라미터는 여기서 붙인다: 이 학기·지난 학기·다시 시도가 모두 같은 지기를 부른다.
+	// period 는 기간: 이 학기는 { semester_id }, 지난 학기는 previousPeriodParams(같은 기간이면 start·end).
 	// signal 은 그 요청이 속한 보기의 것이다(abort): 보기가 바뀌면 끊긴다.
-	const getJson = (endpoint, id, extra = {}, signal) =>
+	const thisPeriod = () => ({ semester_id: String(semester.id) });
+	const getJson = (endpoint, period, extra = {}, signal) =>
 		cachedJson(
 			endpoint,
 			new URLSearchParams({
-				semester_id: String(id),
+				...period,
 				...composerMemberParams(memberOf(scope, userId, includeMentees)),
 				...extra
 			}),
@@ -159,8 +172,8 @@
 	function loadClubSummary(gen) {
 		clubFailed = false;
 		const { signal } = abort;
-		const askClub = (id, apply) =>
-			cachedJson('summary', new URLSearchParams({ semester_id: String(id) }), signal)
+		const askClub = (period, apply) =>
+			cachedJson('summary', new URLSearchParams(period), signal)
 				.then((result) => {
 					if (gen === generation) apply(result);
 				})
@@ -169,8 +182,9 @@
 					console.error('학기 결산 로딩 실패 (클럽 요약)', e);
 					clubFailed = true;
 				});
-		askClub(semester.id, (result) => (clubSummary = result));
-		if (previous) askClub(previous.id, (result) => (previousClubSummary = result));
+		askClub(thisPeriod(), (result) => (clubSummary = result));
+		if (previous)
+			askClub(previousPeriodParams(span, previous), (result) => (previousClubSummary = result));
 	}
 	// 개인에서 견습 포함을 끄고 본 지기의 결산이 비면(요약의 총 선곡 0, 시작한 학기), 같은 지기를 견습 포함으로
 	// 한 번 더 센다: 견습으로만 들어간 학기면 빈 결산의 말에 '· 견습으로 177곡'과 '견습 포함해 보기'를 단다
@@ -217,7 +231,7 @@
 	let previousClubComposersFailed = false;
 	function loadPreviousClubComposers(gen) {
 		previousClubComposersFailed = false;
-		const params = new URLSearchParams({ semester_id: String(previous.id), ...top100 });
+		const params = new URLSearchParams({ ...previousPeriodParams(span, previous), ...top100 });
 		cachedJson('composers', params, abort.signal)
 			.then((result) => {
 				if (gen === generation) previousClubComposers = result;
@@ -234,11 +248,14 @@
 	// 지난 학기만 실패하면 이 학기만으로 그리고, KPI 칸 아래 줄(previousFailed)이 그렇다고 알린다.
 	// 그 줄의 '다시 시도'(retryPrevious)는 실패한 카드의 지난 학기 쪽만 다시 부른다.
 	// 보기가 바뀌어 끊긴 지난 학기 요청(signal.aborted)은 실패로 적지 않는다(그 짝은 loadCard 가 버린다).
+	// 지난 학기의 기간(span)은 before 와 함께 잡아 둔다: 한 짝이 두 기간을 섞지 않는다.
 	const withPrevious = async (signal, endpoint, extra = {}, previousExtra = extra) => {
 		const before = previous;
+		const beforeSpan = span;
 		const pair = await loadWithPrevious(
-			() => getJson(endpoint, semester.id, extra, signal),
-			before && (() => getJson(endpoint, before.id, previousExtra, signal))
+			() => getJson(endpoint, thisPeriod(), extra, signal),
+			before &&
+				(() => getJson(endpoint, previousPeriodParams(beforeSpan, before), previousExtra, signal))
 		);
 		if (pair.previousError && !signal.aborted) {
 			console.error(`학기 결산 지난 학기 로딩 실패 (${endpoint})`, pair.previousError);
@@ -311,10 +328,17 @@
 				view
 			)
 		: '';
-	// 상위 10 표의 지난 학기 칸('23위')은 지난 학기(previous, 그 칸을 셈한 학기)의 같은 목록을 연다.
+	// 상위 10 표의 지난 학기 칸('23위')은 지난 학기(previous, 그 칸을 셈한 기간)의 같은 목록을 연다.
+	// 진행 중인 학기면 그 칸을 센 같은 기간(span)을 직접 지정으로 연다(통계의 지난 학기 칸과 같다).
 	$: previousListHref = previous
 		? statViewHref(
-				firstsByCountHref(tableViewHref(`/stat?semester_id=${previous.id}`, true), statFirsts),
+				firstsByCountHref(
+					tableViewHref(
+						span ? `/stat?start=${span.start}&end=${span.end}` : `/stat?semester_id=${previous.id}`,
+						true
+					),
+					statFirsts
+				),
 				view
 			)
 		: '';
@@ -449,11 +473,12 @@
 		for (const key of previousFailed.filter((key) => key in compared)) {
 			const gen = generation;
 			const before = previous;
+			const beforeSpan = span;
 			const { current } = data[key];
 			const [endpoint, extra, previousExtra = extra] = compared[key];
 			const still = () => gen === generation && data[key]?.current === current;
 			data[key] = { ...data[key], retryingPrevious: true };
-			getJson(endpoint, before.id, previousExtra, abort.signal)
+			getJson(endpoint, previousPeriodParams(beforeSpan, before), previousExtra, abort.signal)
 				.then((result) => {
 					if (still()) data[key] = { current, previous: result, previousError: null };
 				})
@@ -470,6 +495,8 @@
 		// 시작 전인 학기는 견줄 것이 없다: 지난 학기를 부르지 않고 KPI 아래 비교 줄도 두지 않는다.
 		// today 는 아래에서 정한다(choose 는 onMount 뒤에만 불린다).
 		previous = semesterUpcoming(next, today) ? null : previousSemester(next, semesters);
+		// 진행 중이면 지난 학기의 같은 기간. 요약이 오기 전에 부르므로 학기 목록의 날짜(reportRange)로 센다.
+		span = previous ? previousSpan(reportRange(null, next), previous, today) : null;
 		loadAll();
 	}
 
@@ -535,7 +562,7 @@
 	// 요약을 받기 전(또는 받지 못하면)에는 학기 목록의 연도·학기로 짐작한 날짜(semesterReport.js).
 	$: rangeText = reportRangeText(summary, semester);
 	// 오늘(브라우저의 날짜, 이번 학기와 같은 규칙)이 학기 안이면 아직 끝나지 않은 학기다: 머리말에
-	// '진행 중 · 오늘까지'를, KPI 아래에 지난 학기 수치는 학기 전체라는 문장을 둔다. 페이지를 열 때 한 번 정한다.
+	// '진행 중 · 오늘까지'를, KPI 아래에 지난 학기를 어디까지 셌는지 적는 문장을 둔다. 페이지를 열 때 한 번 정한다.
 	// 오늘이 학기의 시작일 전이면 머리말에 '시작 전 · 시작일부터'를 둔다.
 	const today = currentSemesterRange().end;
 	$: ongoing = ongoingText(reportRange(summary, semester), today);
@@ -746,15 +773,19 @@
 		}
 	].map((card) => ({
 		...card,
-		cellLinks: previousCellLinks(card, previousListHref, previousLabel)
+		cellLinks: previousCellLinks(card, previousListHref, previousListName)
 	}));
+	// 지난 학기 칸 링크의 제목에 쓰는 이름: 같은 기간이면 '지난 학기 같은 기간(2026-03-01 ~ 2026-05-09)'.
+	$: previousListName = span
+		? `지난 학기 같은 기간(${periodRangeText(span)})`
+		: `지난 학기(${previousLabel})`;
 	// 상위 10 표의 지난 학기 칸: 순위('23위')인 칸만 통계의 지난 학기, 같은 카드의 표로 가는 링크(없음·첫 선곡은 글자).
-	const previousCellLinks = (card, listHref, prevLabel) =>
+	const previousCellLinks = (card, listHref, listName) =>
 		card.table && listHref
 			? {
 					[card.table.columns.length - 1]: {
 						hrefs: previousRankHrefs(card.table, cardHref(listHref, card.key)),
-						title: `통계에서 지난 학기(${prevLabel})의 ${card.title} 표 보기`
+						title: `통계에서 ${listName}의 ${card.title} 표 보기`
 					}
 				}
 			: {};
@@ -1195,10 +1226,16 @@
 				</button>
 			</p>
 		{/if}
-		<!-- 진행 중인 학기는 지난 학기 전체와 견주므로 줄어든 것처럼 보인다: 그렇다고 쓴다(인쇄에도 남는다) -->
+		<!-- 진행 중인 학기는 지난 학기도 같은 시점까지만 세므로(span) 그 날짜를 적는다(통계와 같은 말, 인쇄에도
+		     남는다). 날짜를 셀 수 없으면 지난 학기 전체와 견주므로 그렇다고 적는다 -->
 		{#if ongoing && previousLabel && !empty}
 			<p class="kpi-note">
-				진행 중인 학기입니다. 지난 학기({previousLabel}) 수치는 학기 전체입니다.
+				{#if span}
+					진행 중인 학기입니다. 지난 학기({previousLabel})는 같은 시점까지({periodRangeText(span)})
+					셌습니다.
+				{:else}
+					진행 중인 학기입니다. 지난 학기({previousLabel}) 수치는 학기 전체입니다.
+				{/if}
 			</p>
 		{/if}
 
