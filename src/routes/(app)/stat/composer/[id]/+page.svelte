@@ -44,6 +44,8 @@
 		chartTieNote,
 		mixTable,
 		ongoingText,
+		previousSpan,
+		previousPeriodParams,
 		upcomingText
 	} from '$lib/semesterReport.js';
 	import { catalogHref } from '$lib/composerCatalog.js';
@@ -147,10 +149,16 @@
 	}
 	// withMember 가 false 면 지기를 빼고 같은 기간 클럽 전체를 묻는다(KPI 칸의 클럽 몫, 통계와 같다).
 	// signal 은 그 요청이 속한 보기의 것이다(cardAbort·previousAbort): 보기가 바뀌면 끊긴다.
+	// extra 가 기간(start·end 또는 semester_id)을 주면 보기의 기간 대신 그것만 보낸다(앞 학기 요청, 통계와 같다).
+	// 그 기간은 보기의 기간 자리에 둔다: 그 기간의 보기와 같은 주소라 기억한 응답(answers)을 함께 쓴다.
+	const PERIOD_KEYS = ['start', 'end', 'semester_id'];
 	const getJson = async (endpoint, id, extra = {}, withMember = true, signal) => {
+		const own = PERIOD_KEYS.filter((key) => key in extra);
 		const params = new URLSearchParams({
 			composer_id: id,
-			...composerPeriodParams({ period, start: customStart, end: customEnd }, current),
+			...(own.length
+				? Object.fromEntries(own.map((key) => [key, extra[key]]))
+				: composerPeriodParams({ period, start: customStart, end: customEnd }, current)),
 			...(withMember ? composerMemberParams({ userId, includeMentees }) : {}),
 			...extra
 		});
@@ -575,6 +583,9 @@
 	let previousRank = null; // 앞 학기의 많이 튼 작곡가(순위 줄의 '지난 학기 3위')
 	let previousAsked = null; // 마지막으로 부른 앞 학기 id(없으면 null)
 	let previousTarget = null; // 마지막으로 부른 앞 학기
+	// 진행 중인 학기면 앞 학기의 첫날부터 같은 날수만큼(통계와 같다, previousSpan). 끝난 학기면 null(학기 전체).
+	/** @type {{ start: string, end: string } | null} */
+	let previousSpanRange = null;
 	let previousComposerId = null; // 그때의 작곡가(다시 시도도 같은 작곡가로 부른다)
 	let previousGeneration = 0; // 이전 보기의 늦은 응답은 버린다.
 	let previousAbort = new AbortController(); // 이전 보기의 요청은 끊는다(cardAbort 와 같다).
@@ -635,11 +646,11 @@
 			withMember = true
 		} = previousRequests[endpoint];
 		try {
-			// getJson 은 extra 를 마지막에 넣으므로 기간의 semester_id 만 바뀌고 지기는 그대로다.
+			// extra 의 기간(같은 기간이면 start·end, 아니면 semester_id)이 보기의 기간을 대신하고 지기는 그대로다.
 			const result = await getJson(
 				path,
 				previousComposerId,
-				{ ...extra, semester_id: String(previousTarget.id) },
+				{ ...extra, ...previousPeriodParams(previousSpanRange, previousTarget) },
 				withMember,
 				signal
 			);
@@ -658,7 +669,7 @@
 	async function loadPreviousRank(gen) {
 		try {
 			const params = new URLSearchParams({
-				semester_id: String(previousTarget.id),
+				...previousPeriodParams(previousSpanRange, previousTarget),
 				...composerMemberParams({ userId, includeMentees }),
 				limit: String(RANK_LIMIT)
 			});
@@ -680,6 +691,12 @@
 		const previous = previousOf(period, semesters);
 		previousAsked = previous?.id ?? null;
 		previousTarget = previous;
+		// current.end 는 처음 연 날이다(머리말의 ongoing 과 같다).
+		previousSpanRange = previousSpan(
+			period === CURRENT ? current : semesterRangeOf(period, semesters),
+			previous,
+			current.end
+		);
 		previousComposerId = id;
 		previousFailed = [];
 		previousSummary = null;
@@ -865,12 +882,15 @@
 		works: firstWorksByCount
 	});
 	// 순위 줄의 '지난 학기 5위'는 같은 지기·표시로 그 앞 학기(previousTarget)의 통계를 연다(#composers 는 마크업에서).
+	// 진행 중인 학기면 그 순위를 센 같은 기간(previousSpanRange)을 직접 지정으로 연다(통계의 지난 학기 칸과 같다).
 	// previousTarget 은 반응 블록 안(loadPreviousSummary)에서 바뀌어 이 줄을 다시 부르지 않으므로, 늦게 오는
 	// previousRank(그 학기의 순위, 순위 줄의 글)와 함께 다시 만든다.
 	$: previousStatLink =
 		previousRank && previousTarget
 			? statLinkOf(
-					{ ...filter, period: String(previousTarget.id), start: '', end: '' },
+					previousSpanRange
+						? { ...filter, period: CUSTOM, ...previousSpanRange }
+						: { ...filter, period: String(previousTarget.id), start: '', end: '' },
 					allTables,
 					firstComposersByCount,
 					firstWorksByCount
@@ -1276,11 +1296,18 @@
 				</button>
 			</p>
 		{/if}
-		<!-- 진행 중인 학기를 학기 전체인 앞 학기와 견주면 모든 칸이 줄어 보이므로 그렇다고 적는다(학기 결산과 같은 말).
+		<!-- 진행 중인 학기는 앞 학기도 같은 시점까지만 세므로(previousSpanRange) 그 날짜를 적는다(통계·학기 결산과
+		     같은 말). 날짜를 셀 수 없으면 앞 학기 전체와 견주므로 그렇다고 적는다.
 		     이번 학기는 늘 오늘까지라 진행 중이다(머리말의 '진행 중' 칸은 학기를 고를 때만 보인다). -->
 		{#if (ongoing || period === CURRENT) && previousTarget}
 			<p class="kpi-note">
-				진행 중인 학기입니다. 지난 학기({semesterLabel(previousTarget)}) 수치는 학기 전체입니다.
+				{#if previousSpanRange}
+					진행 중인 학기입니다. 지난 학기({semesterLabel(previousTarget)})는 같은 시점까지({periodRangeText(
+						previousSpanRange
+					)}) 셌습니다.
+				{:else}
+					진행 중인 학기입니다. 지난 학기({semesterLabel(previousTarget)}) 수치는 학기 전체입니다.
+				{/if}
 			</p>
 		{/if}
 		<!-- 많이 튼 작곡가 중 이 작곡가의 순위와 기간 선곡 중 몫(같은 기간·지기, 통계의 많이 튼 작곡가와 같은 셈) -->
@@ -1294,7 +1321,9 @@
 				>{#if previousLinked}{' ('}<a
 						class="page-link"
 						href={cardHref(previousStatLink, 'composers')}
-						title="통계에서 지난 학기({semesterLabel(previousTarget)})의 많이 튼 작곡가 표 보기"
+						title="통계에서 {previousSpanRange
+							? `지난 학기 같은 기간(${periodRangeText(previousSpanRange)})`
+							: `지난 학기(${semesterLabel(previousTarget)})`}의 많이 튼 작곡가 표 보기"
 						>{previousRankLead}</a
 					>){rankRest.slice(previousPart.length)}{:else}{rankRest}{/if}
 			</p>
