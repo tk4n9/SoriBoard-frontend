@@ -32,6 +32,12 @@
 	// 입력란의 값. '적용'을 누르고 범위가 맞을 때만 start·end 로 옮긴다.
 	let draftStart = start;
 	let draftEnd = end;
+	// 뒤로·앞으로 가기나 페이지 안 링크로 적용된 범위가 바뀌면 입력란도 그 범위를 보인다.
+	// start·end 가 바뀔 때만 돈다: 적용하기 전에 고친 값은 지기를 바꿔도 남는다.
+	$: {
+		draftStart = start;
+		draftEnd = end;
+	}
 
 	// 학기 목록을 부른다(처음, 그리고 '다시 시도'). 받았는지를 돌려준다.
 	async function loadList() {
