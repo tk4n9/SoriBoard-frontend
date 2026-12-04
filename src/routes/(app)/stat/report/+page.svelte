@@ -80,6 +80,7 @@
 		semesterUpcoming,
 		reportEmptyText,
 		emptyViewChangeText,
+		noPreviousPlaysText,
 		evennessChangeText,
 		eraPair,
 		genrePair,
@@ -369,7 +370,9 @@
 						key,
 						{
 							text: clubShareText(summary?.[key], clubSummary?.[key], unit),
-							previous: previousShareText(previousSummary?.[key], previousClubSummary?.[key])
+							previous: previousEmpty
+								? ''
+								: previousShareText(previousSummary?.[key], previousClubSummary?.[key])
 						}
 					])
 				)
@@ -602,6 +605,16 @@
 	$: empty = summary && summary.total_plays === 0;
 	// 고른 지기가 튼 곡이 없는 개인 결산: KPI 칸에 클럽 몫 줄과 '0 · 지난 학기 0'을 쓰지 않는다(전체는 그대로).
 	$: individualEmpty = !!empty && scope === 'individual' && !!userId;
+	// 지난 학기의 요약에 선곡이 없으면(이 학기에는 있고) 칸마다 '지난 학기 0'과 '(지난 학기 0.0%)'를 쓰지 않고
+	// KPI 칸 아래 한 줄로 알린다(통계와 같다). 불러오는 중·실패·지난 학기 없음(null)에는 지금 그대로다.
+	$: previousEmpty = previousSummary?.total_plays === 0 && summary?.total_plays > 0;
+	$: noPreviousPlays = previousEmpty
+		? noPreviousPlaysText({
+				label: previousLabel,
+				subject: scope !== 'individual' ? 'club' : userId ? 'member' : null,
+				partial: !!span
+			})
+		: '';
 	// 시작 전인 학기의 빈 결산에 두는 '2026-2학기 결산 보기': 가장 최근의 시작한 학기(목록의 학기가
 	// 모두 시작 전이면 단추가 없다). 단추는 사라지므로 포커스는 먼저 학기 select 로 옮긴다.
 	const startedOf = (list) => {
@@ -1190,7 +1203,7 @@
 				{@const change = emptyViewChangeText(
 					summary?.[key],
 					previousSummary?.[key],
-					individualEmpty
+					individualEmpty || previousEmpty
 				)}
 				<div class="kpi">
 					<div class="kpi-value">
@@ -1279,6 +1292,10 @@
 					진행 중인 학기입니다. 지난 학기({previousLabel}) 수치는 학기 전체입니다.
 				{/if}
 			</p>
+		{/if}
+		<!-- 지난 학기에 선곡이 없으면 칸마다 '지난 학기 0' 대신 한 줄로(진행 중 줄 뒤, 인쇄에도 남는다) -->
+		{#if noPreviousPlays}
+			<p class="kpi-note">{noPreviousPlays}</p>
 		{/if}
 
 		{#if empty}

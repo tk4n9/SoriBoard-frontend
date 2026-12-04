@@ -95,6 +95,7 @@
 		reportHref,
 		previousSemester,
 		emptyViewChangeText,
+		noPreviousPlaysText,
 		evennessChangeText,
 		mixTable,
 		rankChangeTable,
@@ -622,7 +623,9 @@
 						key,
 						{
 							text: clubShareText(summary?.[key], clubSummary?.[key], unit),
-							previous: previousShareText(previousSummary?.[key], previousClubSummary?.[key])
+							previous: previousEmpty
+								? ''
+								: previousShareText(previousSummary?.[key], previousClubSummary?.[key])
 						}
 					])
 				)
@@ -639,11 +642,25 @@
 	// 불렀으므로, 앞 학기가 마지막으로 부른 것과 다를 때만 부른다.
 	$: previousId = previousOf(period, semesters)?.id ?? null;
 	$: if (previousId !== previousAsked) loadPreviousSummary();
+	// 지난 학기의 요약에 선곡이 없으면(보기에는 있고) 칸마다 '지난 학기 0'과 '(지난 학기 0.0%)'를 쓰지 않고
+	// KPI 칸 아래 한 줄로 알린다. 불러오는 중·실패·앞 학기 없음(null)에는 지금 그대로다.
+	$: previousEmpty = previousSummary?.total_plays === 0 && summary?.total_plays > 0;
+	$: noPreviousPlays = previousEmpty
+		? noPreviousPlaysText({
+				label: previousTarget ? semesterLabel(previousTarget) : '',
+				subject: scope !== 'individual' ? 'club' : userId ? 'member' : null,
+				partial: !!previousSpan
+			})
+		: '';
 	// 칸마다 { diff: '+32', before: '지난 학기 280' }. 앞 학기가 없거나 아직 없으면 null.
 	$: changes = Object.fromEntries(
 		['total_plays', 'sessions', 'requested', 'composers', 'works', 'conductors', 'orchestras'].map(
 			(key) => {
-				const text = emptyViewChangeText(summary?.[key], previousSummary?.[key], individualEmpty);
+				const text = emptyViewChangeText(
+					summary?.[key],
+					previousSummary?.[key],
+					individualEmpty || previousEmpty
+				);
 				const [diff, before] = text.split(' · ');
 				return [key, text ? { diff, before } : null];
 			}
@@ -1660,6 +1677,10 @@
 					진행 중인 학기입니다. 지난 학기({semesterLabel(previousTarget)}) 수치는 학기 전체입니다.
 				{/if}
 			</p>
+		{/if}
+		<!-- 지난 학기에 선곡이 없으면 칸마다 '지난 학기 0' 대신 한 줄로(진행 중 줄 뒤, 함께 읽힌다) -->
+		{#if noPreviousPlays}
+			<p class="kpi-note">{noPreviousPlays}</p>
 		{/if}
 
 		<!-- 고른 기간에 선곡이 없으면 빈 카드들 대신 한 줄(작곡가 페이지·학기 결산과 같다). 열린 패널과 카드의

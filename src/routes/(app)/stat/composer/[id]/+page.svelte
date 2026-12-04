@@ -39,6 +39,7 @@
 	import {
 		previousSemester,
 		emptyViewChangeText,
+		noPreviousPlaysText,
 		rankChangeTable,
 		rankNotes,
 		chartTieNote,
@@ -762,10 +763,24 @@
 	$: if (previousId !== previousAsked) loadPreviousSummary();
 	// 지기를 골랐는데 이 작곡가의 곡을 튼 적이 없는 기간: KPI 칸에 클럽 몫 줄과 '0 · 지난 학기 0'을 쓰지 않는다.
 	$: individualEmpty = !!userId && summary?.total_plays === 0;
+	// 지난 학기에 이 작곡가의 선곡이 없으면(이 기간에는 있고) 칸마다 '지난 학기 0'과 '(지난 학기 0.0%)'를 쓰지
+	// 않고 KPI 칸 아래 한 줄로 알린다(통계와 같다). 불러오는 중·실패·앞 학기 없음(null)에는 지금 그대로다.
+	$: previousEmpty = previousSummary?.total_plays === 0 && summary?.total_plays > 0;
+	$: noPreviousPlays = previousEmpty
+		? noPreviousPlaysText({
+				label: previousTarget ? semesterLabel(previousTarget) : '',
+				subject: userId ? 'memberComposer' : 'composer',
+				partial: !!previousSpanRange
+			})
+		: '';
 	// 칸마다 { diff: '+3', before: '지난 학기 9' }. 앞 학기가 없거나 아직 없으면 null.
 	$: changes = Object.fromEntries(
 		['total_plays', 'sessions', 'requested', 'works'].map((key) => {
-			const text = emptyViewChangeText(summary?.[key], previousSummary?.[key], individualEmpty);
+			const text = emptyViewChangeText(
+				summary?.[key],
+				previousSummary?.[key],
+				individualEmpty || previousEmpty
+			);
 			const [diff, before] = text.split(' · ');
 			return [key, text ? { diff, before } : null];
 		})
@@ -784,7 +799,9 @@
 					key,
 					{
 						text: clubShareText(summary?.[key], clubSummary?.[key], unit),
-						previous: previousShareText(previousSummary?.[key], previousClubSummary?.[key])
+						previous: previousEmpty
+							? ''
+							: previousShareText(previousSummary?.[key], previousClubSummary?.[key])
 					}
 				])
 			)
@@ -1370,6 +1387,10 @@
 					진행 중인 학기입니다. 지난 학기({semesterLabel(previousTarget)}) 수치는 학기 전체입니다.
 				{/if}
 			</p>
+		{/if}
+		<!-- 지난 학기에 이 작곡가의 선곡이 없으면 칸마다 '지난 학기 0' 대신 한 줄로(진행 중 줄 뒤, 함께 읽힌다) -->
+		{#if noPreviousPlays}
+			<p class="kpi-note">{noPreviousPlays}</p>
 		{/if}
 		<!-- 많이 튼 작곡가 중 이 작곡가의 순위와 기간 선곡 중 몫(같은 기간·지기, 통계의 많이 튼 작곡가와 같은 셈) -->
 		<!-- 괄호 안의 '지난 학기 5위'는 그 앞 학기의 통계에서 많이 튼 작곡가 표를 연다(괄호는 링크 밖) -->
