@@ -265,9 +265,18 @@ test('mixTable without a previous 학기 drops the comparison', () => {
 	assert.deepEqual(table.rows, [['교향곡', '1,234', '100.0%']]);
 });
 
-test('mixTable with an empty previous 학기 shows dashes', () => {
-	const table = mixTable({ labels: ['고전'], values: [2] }, { labels: [], values: [] }, '시대');
-	assert.deepEqual(table.rows, [['고전', '2', '100.0%', '—', '—']]);
+test('mixTable with an empty previous 학기 drops the comparison, as without one', () => {
+	const now = { labels: ['고전'], values: [2] };
+	const table = mixTable(now, { labels: [], values: [] }, '시대');
+	assert.deepEqual(table, mixTable(now, null, '시대'));
+	assert.deepEqual(
+		table.columns.map((c) => c.name),
+		['시대', '횟수', '비율']
+	);
+	assert.deepEqual(table.rows, [['고전', '2', '100.0%']]);
+	// 이름은 있어도 모두 0곡이면(eraDistribution 처럼 total_plays 없이 값만) 선곡이 없는 학기다.
+	const zeros = mixTable(now, { labels: ['고전', '낭만'], values: [0, 0] }, '시대');
+	assert.deepEqual(zeros, mixTable(now, null, '시대'));
 });
 
 // 백엔드의 순위 봉투(_top_by): labels·values 와 같은 순서의 items { id, name, count }.
@@ -352,17 +361,31 @@ test('rankChangeTable matches rows by id, not by name', () => {
 	);
 });
 
-test('rankChangeTable with an empty previous 학기 shows dashes', () => {
+test('rankChangeTable with an empty previous 학기 is the plain rank table', () => {
 	const now = ranking([
 		[1, '브람스', 2],
 		[2, '바흐', 1]
 	]);
 	const table = rankChangeTable(now, ranking([], 0), '작곡가');
-	assert.equal(table.columns.length, 4);
-	assert.deepEqual(table.rows, [
-		['1', '브람스', '2', '—'],
-		['2', '바흐', '1', '—']
+	assert.deepEqual(table, rankTable(now, '작곡가'));
+	assert.equal(table.columns.length, 3);
+});
+
+test('rankChangeTable shows dashes for an empty list in a 학기 with plays', () => {
+	const now = ranking([
+		[1, '김지휘', 2],
+		[2, '박지휘', 1]
 	]);
+	// 지난 학기에 12곡을 틀었는데 지휘자가 있는 곡은 없었다: KPI 아래의 말이 없으니 '—'가 그것을 알린다.
+	const table = rankChangeTable(now, ranking([], 12), '지휘자', 100);
+	assert.equal(table.columns.length, 4);
+	assert.equal(table.columns[3].name, '지난 학기');
+	assert.deepEqual(table.rows, [
+		['1', '김지휘', '2', '—'],
+		['2', '박지휘', '1', '—']
+	]);
+	assert.deepEqual(rankNotes(table), ['', '']);
+	assert.deepEqual(previousRankHrefs(table, '/stat#conductors'), [null, null]);
 });
 
 test('rankChangeTable names the list’s length for a row missing from the previous 학기', () => {
@@ -386,11 +409,8 @@ test('rankChangeTable names the list’s length for a row missing from the previ
 		rankChangeTable(now, before10, '작곡가', 12).rows.map((row) => row[3]),
 		['없음', '1위']
 	);
-	// 지난 학기에 선곡이 없으면 길이와 상관없이 '—'.
-	assert.deepEqual(
-		rankChangeTable(now, ranking([], 0), '작곡가', 12).rows.map((row) => row[3]),
-		['—', '—']
-	);
+	// 지난 학기에 선곡이 없으면 길이와 상관없이 칸이 없다.
+	assert.deepEqual(rankChangeTable(now, ranking([], 0), '작곡가', 12), rankTable(now, '작곡가'));
 });
 
 test('rankChangeTable reads 첫 선곡 for a row first played this 학기, not N위 밖', () => {
@@ -442,15 +462,15 @@ test('rankNotes reads the 지난 학기 column as the bar tooltip’s line, 1위
 		'지난 학기 첫 선곡',
 		'지난 학기 없음'
 	]);
-	// 지난 학기에 선곡이 없으면('—') 덧붙일 줄이 없다.
-	assert.deepEqual(rankNotes(rankChangeTable(now, ranking([], 0), '작곡가', 12)), ['', '', '']);
+	// 지난 학기에 선곡이 없으면 칸이 없으니 null: 툴팁은 그대로다.
+	assert.equal(rankNotes(rankChangeTable(now, ranking([], 0), '작곡가', 12)), null);
 	// 지난 학기 칸이 없으면(비교 없음) null: 툴팁은 그대로다.
 	assert.equal(rankNotes(rankChangeTable(now, null, '작곡가')), null);
 	assert.equal(rankNotes(rankTable(now, '작곡가')), null);
 	assert.equal(rankNotes(null), null);
 });
 
-test('rankChangeTable keeps a previous rank over 첫 선곡, and dashes for an empty 학기', () => {
+test('rankChangeTable keeps a previous rank over 첫 선곡, and no column for an empty 학기', () => {
 	const now = ranking([
 		[1, '브람스', 12],
 		[4, '가상 작곡가', 7]
@@ -461,10 +481,10 @@ test('rankChangeTable keeps a previous rank over 첫 선곡, and dashes for an e
 		rankChangeTable(now, before, '작곡가', 10, new Set([1, 4])).rows.map((row) => row[3]),
 		['1위', '첫 선곡']
 	);
-	// 지난 학기에 선곡이 없으면 firstIds 와 상관없이 '—'.
+	// 지난 학기에 선곡이 없으면 firstIds 와 상관없이 칸이 없다.
 	assert.deepEqual(
-		rankChangeTable(now, ranking([], 0), '작곡가', 10, new Set([1, 4])).rows.map((row) => row[3]),
-		['—', '—']
+		rankChangeTable(now, ranking([], 0), '작곡가', 10, new Set([1, 4])),
+		rankTable(now, '작곡가')
 	);
 	// 지난 학기가 없으면 칸이 없다.
 	assert.deepEqual(
@@ -539,9 +559,9 @@ test('previousRankHrefs links only the 지난 학기 cells that are a rank', () 
 		['없음', '없음', '23위', '없음', '없음']
 	);
 	assert.deepEqual(previousRankHrefs(shortTable, href), [null, null, href, null, null]);
-	// 지난 학기에 선곡이 없으면 '—': 링크 없음.
+	// 지난 학기에 선곡이 없으면 칸이 없다: 링크 없음.
 	const empty = rankChangeTable(now, ranking([], 0), '작곡가');
-	assert.deepEqual(previousRankHrefs(empty, href), [null, null, null, null, null]);
+	assert.deepEqual(previousRankHrefs(empty, href), []);
 });
 
 test('previousRankHrefs is empty without a 지난 학기 column', () => {

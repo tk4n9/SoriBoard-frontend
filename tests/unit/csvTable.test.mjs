@@ -109,7 +109,7 @@ test('tableCsv puts the ranks of a 많이 튼 table first, ties as the table sho
 	);
 });
 
-test('tableCsv keeps shares, changes and dashes of a mix table as text', () => {
+test('tableCsv keeps shares, changes and dashes as text', () => {
 	const table = mixTable(
 		{ labels: ['바로크', '고전', '낭만'], values: [1234, 500, 266] },
 		{ labels: ['바로크', '고전'], values: [3, 1] },
@@ -122,11 +122,18 @@ test('tableCsv keeps shares, changes and dashes of a mix table as text', () => {
 		['고전', '500', '25.0%', '25.0%', '0.0%p'],
 		['낭만', '266', '13.3%', '0.0%', '+13.3%p']
 	]);
-	// 지난 학기에 선곡이 없으면 그 두 칸은 '—' 그대로.
+	// 지난 학기에 선곡이 없으면 그 두 칸이 없다(지난 학기가 없을 때처럼).
 	const none = tableCsv(
 		mixTable({ labels: ['바로크'], values: [1500] }, { labels: ['바로크'], values: [0] }, '시대')
 	);
-	assert.deepEqual(none.rows, [['바로크', '1500', '100.0%', '—', '—']]);
+	assert.deepEqual(none.headers, ['시대', '횟수', '비율']);
+	assert.deepEqual(none.rows, [['바로크', '1500', '100.0%']]);
+	// 지난 학기에 선곡은 있었는데 목록이 비었으면(지휘자 없는 곡만) 지난 학기 칸의 '—'는 그대로.
+	const current = { labels: ['가상 지휘자'], values: [4], items: [{ id: 1 }] };
+	const dashes = tableCsv(
+		rankChangeTable(current, { total_plays: 9, values: [], items: [] }, '지휘자', 100)
+	);
+	assert.deepEqual(dashes.rows, [['1', '가상 지휘자', '4', '—']]);
 });
 
 test('tableCsv leaves the dates of a firsts table untouched', () => {

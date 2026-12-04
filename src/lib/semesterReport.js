@@ -342,7 +342,8 @@ function shareByLabel({ labels, values }) {
 }
 
 // 시대·장르 분포 표: 이름, 횟수, 비율, 그리고 지난 학기가 있으면 지난 학기 비율과 변화.
-// 지난 학기에 선곡이 없으면 그 두 칸은 '—'. 한쪽에만 있는 이름은 다른 쪽에서 0곡이다.
+// 지난 학기에 선곡이 없으면(값의 합이 0) 지난 학기가 없을 때처럼 그 두 칸을 두지 않는다: KPI 아래의 말이
+// 이미 그렇다고 한다. 한쪽에만 있는 이름은 다른 쪽에서 0곡이다.
 /**
  * @param {{ labels: string[], values: number[] }} current
  * @param {{ labels: string[], values: number[] } | null} previous 지난 학기가 없으면 null
@@ -350,28 +351,25 @@ function shareByLabel({ labels, values }) {
  * @returns {import('./statTable.js').Table}
  */
 export function mixTable(current, previous, nameHeader) {
-	const labels = previous ? mergeLabels(current.labels, previous.labels) : current.labels;
+	const before = previous && shareByLabel(previous);
+	const labels = previous && before ? mergeLabels(current.labels, previous.labels) : current.labels;
 	const counts = new Map(current.labels.map((label, i) => [label, current.values[i]]));
 	const now = shareByLabel(current);
-	const before = previous && shareByLabel(previous);
 	const columns = [
 		{ name: nameHeader },
 		{ name: '횟수', numeric: true },
 		{ name: '비율', numeric: true }
 	];
-	if (previous) columns.push({ name: '지난 학기', numeric: true }, { name: '변화', numeric: true });
+	if (before) columns.push({ name: '지난 학기', numeric: true }, { name: '변화', numeric: true });
 	return {
 		columns,
 		rowHeader: 0,
 		rows: labels.map((label) => {
 			const share = now ? now.get(label) ?? 0 : 0;
 			const row = [label, formatCount(counts.get(label) ?? 0), formatShare(share)];
-			if (previous) {
-				const was = before ? before.get(label) ?? 0 : null;
-				row.push(
-					was == null ? '—' : formatShare(was),
-					was == null ? '—' : formatChange(share - was)
-				);
+			if (before) {
+				const was = before.get(label) ?? 0;
+				row.push(formatShare(was), formatChange(share - was));
 			}
 			return row;
 		})
@@ -383,8 +381,9 @@ export function mixTable(current, previous, nameHeader) {
 // 작곡가 페이지는 10). 목록에 없는 행은, 목록이 limit 보다 짧으면(잘리지 않았으면) 그 학기에
 // 틀지 않은 것이므로 '없음', limit 에서 잘렸으면 '10위 밖'처럼 '<limit>위 밖'.
 // firstIds(이 기간에 클럽에서 처음 튼 대상의 id)에 들면 둘 대신 '첫 선곡'.
-// 지난 학기에 선곡이 없으면 '—'. 이름이 아니라 id 로 맞춘다(이름이 같은 다른 대상).
-// 지난 학기가 없거나 받지 못하면(null) 칸을 두지 않는다.
+// 지난 학기에 선곡은 있었는데 이 목록이 비었으면(예: 지휘자가 있는 곡을 틀지 않음) '—'.
+// 이름이 아니라 id 로 맞춘다(이름이 같은 다른 대상). 지난 학기가 없거나 받지 못하면(null), 또는
+// 지난 학기에 선곡이 없으면(total_plays 0: KPI 아래의 말이 이미 그렇다고 한다) 칸을 두지 않는다.
 /**
  * @param {{ labels: string[], values: number[], items: { id: number }[] }} current
  * @param {{ total_plays: number, values: number[], items: { id: number }[] } | null} previous
@@ -395,8 +394,8 @@ export function mixTable(current, previous, nameHeader) {
  */
 export function rankChangeTable(current, previous, nameHeader, limit = 10, firstIds = null) {
 	const table = rankTable(current, nameHeader);
-	if (!previous) return table;
-	const empty = previous.total_plays === 0 || !previous.items.length;
+	if (!previous || previous.total_plays === 0) return table;
+	const empty = !previous.items.length;
 	const complete = previous.items.length < limit;
 	const ranks = competitionRanks(previous.values);
 	const before = new Map(previous.items.map((item, i) => [item.id, ranks[i]]));
@@ -491,7 +490,7 @@ export function chartTieNote(envelope, shown, cap, noun, unit) {
 }
 
 // 막대 툴팁의 셋째 줄(horizontalBarOption 의 notes): rankChangeTable 의 지난 학기 칸을 그대로
-// '지난 학기 3위'·'지난 학기 없음'처럼, '—'(지난 학기에 선곡 없음)이면 ''. 지난 학기 칸이 없으면 null(툴팁 그대로).
+// '지난 학기 3위'·'지난 학기 없음'처럼, '—'(지난 학기 목록이 비었음)이면 ''. 지난 학기 칸이 없으면 null(툴팁 그대로).
 // 표에서 읽으므로 툴팁과 표로 보기가 늘 같은 말을 한다.
 /**
  * @param {import('./statTable.js').Table | null | undefined} table
