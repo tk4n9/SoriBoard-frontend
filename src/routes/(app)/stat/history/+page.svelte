@@ -91,6 +91,14 @@
 	// 수와 짝지어지지 않는다. 없으면(전체 지기·불러오는 중·실패) null.
 	/** @type {number | null} */
 	let clubCount = null;
+	// 보이는 목록의 클럽 수 요청이 실패했다(통계·작곡가 페이지·학기 결산의 클럽 몫 줄과 같다). 개수 줄이 몫 대신
+	// 그렇다고 말하고 '다시 시도'를 둔다. 새 목록이 비우고, 끊긴 요청·옛 목록의 실패는 적지 않는다.
+	let clubFailed = false;
+	let clubRetrying = false;
+	// 보이는 목록을 부른 클럽 수 쿼리(전체 지기면 null). '다시 시도'는 이것을 다시 묻는다: 검색란에 쳤지만 아직
+	// 찾지 않은 글자는 들지 않는다.
+	/** @type {URLSearchParams | null} */
+	let shownClubQuery = null;
 	// 지기를 골랐고 견습 포함이 꺼진 빈 목록에서, 같은 조건으로 견습 포함을 켰을 때의 선곡 수. 보이는 목록의 것만
 	// 둔다. 없으면(목록에 행이 있다·전체 지기·견습 포함·불러오는 중·실패) null.
 	/** @type {number | null} */
@@ -153,22 +161,33 @@
 		// 쓰지 않는다. 목록보다 먼저 오면 목록과 함께, 늦게 오면 그 목록이 아직 보일 때만 쓴다.
 		// '더 보기'·'모두 보기'는 이 요청을 끊지 않는다(보이는 목록의 몫이다). 끊긴 요청은 아무것도 바꾸지
 		// 않는다: 흐리게 남은 옛 목록의 몫 줄을 지우지 않는다.
+		// 실패도 같다(clubFailed): 목록보다 먼저 오면 목록과 함께, 늦게 오면 그 목록이 아직 보일 때만 적는다.
+		// 새 목록은 옛 목록의 실패 줄과 그 '다시 시도'를 곧바로 지운다(다시 부르던 것은 위에서 끊긴다).
 		if (!more) {
 			clubAbort.abort();
 			clubAbort = new AbortController();
+			clubFailed = false;
+			clubRetrying = false;
 		}
 		const clubSignal = clubAbort.signal;
 		const clubQuery = more ? null : clubPlaysParams(wanted, current);
 		/** @type {number | null | undefined} undefined: 아직 답이 없다 */
 		let club = clubQuery ? undefined : null;
+		let clubError = false;
 		if (clubQuery) {
 			cachedJson(`/api/plays?${clubQuery}`, clubSignal)
 				.then((result) => (typeof result?.count === 'number' ? result.count : null))
-				.catch(() => null)
+				.catch(() => {
+					clubError = true;
+					return null;
+				})
 				.then((answer) => {
 					if (clubSignal.aborted) return;
 					club = answer;
-					if (shownList === id) clubCount = answer;
+					if (shownList === id) {
+						clubCount = answer;
+						clubFailed = clubError;
+					}
 				});
 		}
 		try {
@@ -186,6 +205,8 @@
 				shownQ = wanted.q;
 				shownList = id;
 				clubCount = club ?? null;
+				clubFailed = clubError;
+				shownClubQuery = clubQuery;
 				menteeCount = null;
 				wholeCount = null;
 				// 새 목록은 맨 위부터 보인다(상자가 남아 있으면 스크롤을 되돌린다).
@@ -209,6 +230,8 @@
 				offset = 0;
 				shownList = 0;
 				clubCount = null;
+				clubFailed = false;
+				shownClubQuery = null;
 				menteeCount = null;
 				wholeCount = null;
 			}
@@ -291,6 +314,40 @@
 		await tick();
 		if (document.activeElement === listCard)
 			listCard.querySelector('.placeholder.error button')?.focus();
+	}
+
+	// 클럽 몫의 '다시 시도': 보이는 목록의 클럽 수만 그 목록의 쿼리로 다시 묻는다(늘 서버에, 실패는 기억하지 않는다).
+	// 새 목록이 끊도록 지금의 clubAbort 신호를 쓰고, 답은 그 목록이 아직 보일 때만 적는다. 묻는 동안 단추는
+	// 비활성이다. 또 실패하면 단추에 있던 포커스를 단추로 되돌리고(목록의 '다시 시도'와 같다), 몫이 오면 단추가
+	// 사라지므로 목록 카드로 옮긴다.
+	/** @type {HTMLButtonElement | null} */
+	let clubRetryButton = null;
+	async function retryClub(e) {
+		const hadFocus = document.activeElement === e.currentTarget;
+		const id = shownList;
+		const query = shownClubQuery;
+		const signal = clubAbort.signal;
+		if (!query) return;
+		clubRetrying = true;
+		/** @type {number | null} */
+		let answer = null;
+		let failed = false;
+		try {
+			const result = await cachedJson(`/api/plays?${query}`, signal);
+			answer = typeof result?.count === 'number' ? result.count : null;
+		} catch (err) {
+			if (!signal.aborted) console.error('선곡 기록 로딩 실패 (클럽 수)', err);
+			failed = true;
+		}
+		if (signal.aborted || shownList !== id) return;
+		clubRetrying = false;
+		clubCount = answer;
+		clubFailed = failed;
+		if (!hadFocus) return;
+		await tick();
+		const active = document.activeElement;
+		if (active && active !== document.body && active !== clubRetryButton) return;
+		(failed ? clubRetryButton : listCard)?.focus();
 	}
 
 	// 필터가 바뀌면 URL을 바꾸고(히스토리를 쌓지 않고, 포커스·스크롤도 그대로) 처음부터 다시 부른다.
@@ -593,6 +650,9 @@
 		});
 	$: hasMore = count !== null && offset < count;
 	$: shareText = clubShareText(count, clubCount, '곡');
+	// 행이 있는 목록에서만 몫 대신 실패를 말한다: 빈 목록의 말은 클럽 수 없이 쓰고(통계의 빈 화면과 같다),
+	// 목록 자체가 실패하면 count 가 null 이라 목록의 '다시 시도'만 남는다.
+	$: clubShareFailed = clubFailed && count !== null && count > 0;
 	// 빈 목록의 말과 '견습 포함해 찾기'·'전체 기간에서 찾기'·'전체 지기에서 찾기'·'신청곡 포함해 찾기'.
 	// clubCount·menteeCount·wholeCount 는 보이는 목록의 것이라 늦게 와도 그 목록과 맞는다.
 	$: emptyList = emptyListText(
@@ -714,7 +774,17 @@
 		<p class="result-count" aria-live="polite">
 			{#if count !== null}
 				총 {count.toLocaleString()}곡{#if shownQ}&nbsp;· '{shownQ}' 검색{/if}{#if shareText}&nbsp;·
-					<span title="같은 조건에서 클럽 전체가 튼 선곡 중 이 지기의 몫">{shareText}</span>{/if}
+					<span title="같은 조건에서 클럽 전체가 튼 선곡 중 이 지기의 몫">{shareText}</span
+					>{:else if clubShareFailed}&nbsp;·
+					<span class="more-error">클럽 몫을 불러오지 못했습니다</span>
+					<!-- 인쇄에서도 문장은 남고(몫이 빠졌다는 것), 단추만 숨는다 -->
+					<button
+						class="tool-btn"
+						bind:this={clubRetryButton}
+						on:click={retryClub}
+						disabled={clubRetrying}
+						aria-label="클럽 몫 다시 시도">다시 시도</button
+					>{/if}
 			{/if}
 			<!-- 목록이 실패하면 화면 낭독기에만 알린다('더 보기'의 실패는 그 '다시 시도'가 말한다). -->
 			{#if error && rows.length === 0}<span class="sr-only"
@@ -1053,6 +1123,7 @@
 		.export,
 		.more .tool-btn,
 		.placeholder .tool-btn,
+		.result-count .tool-btn,
 		.toolbar :global(button) {
 			display: none;
 		}
