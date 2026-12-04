@@ -38,6 +38,7 @@
 		diversityTiles,
 		loadStatusText,
 		withPreviousFailure,
+		withFailedLines,
 		emptyPeriodState,
 		withEmptyPeriod
 	} from '$lib/statCards.js';
@@ -534,18 +535,38 @@
 		);
 	}
 	// 개인 범위에서 지기를 고르면 KPI 칸 아래에 같은 기간 클럽 전체에서의 몫을 쓴다('클럽 342곡 중 12.3%').
-	// 클럽의 요약은 지기를 뺀 같은 기간으로 요약과 함께 부르고, 실패하면 줄만 없다(statShare.js).
+	// 클럽의 요약은 지기를 뺀 같은 기간으로 요약과 함께 부르고, 실패하면 줄 대신 KPI 칸 아래에 그렇다고 쓴다.
 	let clubSummary = null;
+	let clubFailed = false;
 	async function loadClubSummary() {
 		const id = requests.begin(['clubSummary']);
 		clubSummary = null;
+		clubFailed = false;
 		if (scope !== 'individual' || !userId) return;
 		try {
 			const result = await getJson('summary', {}, false, requests.signal(id, ['clubSummary']));
 			if (requests.isLatest('clubSummary', id)) clubSummary = result;
 		} catch (e) {
-			if (requests.isLatest('clubSummary', id)) console.error('통계 로딩 실패 (클럽 요약)', e);
+			if (requests.isLatest('clubSummary', id)) {
+				console.error('통계 로딩 실패 (클럽 요약)', e);
+				clubFailed = true;
+			}
 		}
+	}
+	// 클럽 몫이 실패했다는 줄: 칸에 수치가 있을 때만(요약이 실패했으면 그 '다시 시도'가 클럽 요약도 다시
+	// 부르므로 줄은 하나만 둔다, 빈 보기는 몫을 쓰지 않으므로 없다). 화면 낭독기의 상태 끝에도 같은 말을 붙인다.
+	const CLUB_SHARE_FAILED = '클럽 전체 수치를 불러오지 못해 클럽 몫을 쓰지 못했습니다.';
+	$: clubShareFailed =
+		clubFailed &&
+		scope === 'individual' &&
+		!!userId &&
+		!!summary &&
+		!individualEmpty &&
+		!errors.summary;
+	// 클럽 몫의 '다시 시도': 클럽 요약만 다시 부른다. 줄은 누르자마자 사라지므로 포커스를 KPI 칸으로 옮긴다.
+	function retryClubShare() {
+		summaryRow?.focus();
+		return loadClubSummary();
 	}
 	// 개인에서 견습 포함이 꺼진 채 고른 지기가 튼 곡이 없으면, 같은 기간 그 지기의 견습 포함 요약을 부른다
 	// (빈 줄의 '· 견습으로 591곡'과 '견습 포함해 보기', statCards.js). 실패하면 그 말과 단추만 없다.
@@ -1105,12 +1126,15 @@
 	];
 	// 개인 범위인데 지기 미선택이면 카드를 부르지 않으므로(load) 알릴 것도 없다.
 	// 선곡이 없는 기간이면 다 불러온 뒤 카드 대신 보이는 말을 한다(학기 결산과 같다).
-	// 지난 학기 수치가 실패했다는 말은 KPI 칸 아래 줄과 같은 조건으로 붙인다.
-	$: loadStatus = withPreviousFailure(
-		scope === 'individual' && !userId
-			? ''
-			: withEmptyPeriod(loadStatusText(loading, errors, cardNames), empty && emptyState.text),
-		previousFailed.length && !errors.summary ? semesterLabel(previousTarget) : ''
+	// 지난 학기 수치·클럽 몫이 실패했다는 말은 KPI 칸 아래 줄과 같은 조건으로 붙인다.
+	$: loadStatus = withFailedLines(
+		withPreviousFailure(
+			scope === 'individual' && !userId
+				? ''
+				: withEmptyPeriod(loadStatusText(loading, errors, cardNames), empty && emptyState.text),
+			previousFailed.length && !errors.summary ? semesterLabel(previousTarget) : ''
+		),
+		{ tail: [clubShareFailed && [CLUB_SHARE_FAILED, '클럽 몫 다시 시도']] }
 	);
 	$: timelineData = timeline && timelineView(timeline, endDate);
 	// 주별이면 툴팁은 그 주의 날짜를 적는다('2026-06-01 ~ 06-07', statBucket.js 의 bucketTipName).
@@ -1602,6 +1626,14 @@
 					on:click={() => retryRow('summary', summaryRow)}
 					aria-label="요약 다시 시도"
 				>
+					다시 시도
+				</button>
+			</p>
+		{/if}
+		{#if clubShareFailed}
+			<p class="kpi-error">
+				{CLUB_SHARE_FAILED}
+				<button class="tool-btn" on:click={retryClubShare} aria-label="클럽 몫 다시 시도">
 					다시 시도
 				</button>
 			</p>
