@@ -288,9 +288,13 @@
 	$: wholeFailed = wholeError && !composerIsWholeRecord(filter);
 
 	// KPI 칸 아래 순위 줄의 많이 튼 작곡가(composer_id 없는 stats/composers, 같은 기간·지기, 상위 100).
-	// 카드가 아니다: 실패하면 줄만 두지 않는다(표기만 다른 이름과 같다. 다시 시도도, 읽어 주는 상태도 없다).
+	// 카드가 아니다: 실패하면 순위 줄 대신 KPI 칸 아래에 그렇다는 줄과 '다시 시도'를 둔다(rankFailed, 클럽 몫과
+	// 같은 모양). 요약의 '다시 시도'도 함께 다시 부른다.
 	let rank = null;
+	let rankFailed = false;
+	const RANK_FAILED = '많이 튼 작곡가 순위를 불러오지 못했습니다.';
 	async function loadRank(gen) {
+		rankFailed = false;
 		try {
 			const params = new URLSearchParams({
 				...composerPeriodParams({ period, start: customStart, end: customEnd }, current),
@@ -306,6 +310,7 @@
 		} catch (e) {
 			if (gen !== cardGeneration) return;
 			console.error('많이 튼 작곡가 순위 로딩 실패', e);
+			rankFailed = true;
 		}
 	}
 	// 지기를 고르면 KPI 칸 아래에 같은 기간 클럽 전체가 이 작곡가를 튼 것 중 그 지기의 몫을 쓴다
@@ -381,6 +386,7 @@
 		errors = {};
 		appliedFilters = null;
 		rank = null;
+		rankFailed = false;
 		clubSummary = null;
 		clubFailed = false;
 		menteeSummary = null;
@@ -415,11 +421,17 @@
 		errors[key] = '';
 		loadCard(key, composerId, cardGeneration);
 		if (key === 'summary' && clubFailed) loadClubSummary(composerId, cardGeneration);
+		if (key === 'summary' && rankFailed) loadRank(cardGeneration);
 	}
 	// 클럽 몫의 '다시 시도': 클럽의 요약만 같은 cardGeneration 으로 다시 부른다(단추는 사라지므로 포커스는 h1 으로).
 	function retryClub(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
 		loadClubSummary(composerId, cardGeneration);
+	}
+	// 순위의 '다시 시도': 순위만 같은 cardGeneration 으로 다시 부른다(retryClub 과 같다).
+	function retryRank(e) {
+		if (document.activeElement === e.currentTarget) heading?.focus();
+		loadRank(cardGeneration);
 	}
 	function retryWhole(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
@@ -594,6 +606,7 @@
 	let previousGenres = null; // 앞 학기의 장르별 분포
 	let previousFirstWorks = null; // 앞 학기에 처음 튼 곡
 	let previousRank = null; // 앞 학기의 많이 튼 작곡가(순위 줄의 '지난 학기 3위')
+	let previousRankFailed = false; // 그 요청이 실패했다(지난 학기 오류 줄에 함께 든다)
 	let previousAsked = null; // 마지막으로 부른 앞 학기 id(없으면 null)
 	let previousTarget = null; // 마지막으로 부른 앞 학기
 	// 진행 중인 학기면 앞 학기의 첫날부터 같은 날수만큼(통계와 같다, previousSpan). 끝난 학기면 null(학기 전체).
@@ -676,9 +689,9 @@
 		}
 	}
 	// 순위 줄의 지난 학기 자리: loadRank 처럼 composer_id 없이 묻는다(getJson 은 늘 composer_id 를 붙이므로
-	// previousRequests 에 둘 수 없다). 같은 지기, 기간만 앞 학기. 카드가 아니어서 실패하면 말만 붙이지 않는다
-	// (previousFailed 에 넣지 않으므로 지난 학기 오류 줄과 다시 시도는 그대로다). 파라미터는 loadRank 의 순서
-	// (기간, 지기, limit)로 둔다: 그 학기로 옮겨 가면 순위 줄이 같은 주소라 기억한 응답을 쓴다.
+	// previousRequests 에 둘 수 없다). 같은 지기, 기간만 앞 학기. 실패하면 previousRankFailed 로 지난 학기 오류
+	// 줄을 함께 쓰고, 그 '다시 시도'가 이것도 다시 부른다(순위 줄이 보일 때만, previousRankMissing). 파라미터는
+	// loadRank 의 순서(기간, 지기, limit)로 둔다: 그 학기로 옮겨 가면 순위 줄이 같은 주소라 기억한 응답을 쓴다.
 	async function loadPreviousRank(gen) {
 		try {
 			const params = new URLSearchParams({
@@ -693,7 +706,9 @@
 			);
 			if (gen === previousGeneration) previousRank = result;
 		} catch (e) {
-			if (gen === previousGeneration) console.error('지난 학기 많이 튼 작곡가 순위 로딩 실패', e);
+			if (gen !== previousGeneration) return;
+			console.error('지난 학기 많이 튼 작곡가 순위 로딩 실패', e);
+			previousRankFailed = true;
 		}
 	}
 	async function loadPreviousSummary() {
@@ -719,6 +734,7 @@
 		previousGenres = null;
 		previousFirstWorks = null;
 		previousRank = null;
+		previousRankFailed = false;
 		if (!previous || !id) return;
 		await Promise.allSettled([
 			...Object.keys(previousRequests)
@@ -732,8 +748,13 @@
 	function retryPrevious(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
 		const failed = previousFailed;
+		const rankAgain = previousRankFailed;
 		previousFailed = [];
-		return Promise.allSettled(failed.map(askPrevious));
+		previousRankFailed = false;
+		return Promise.allSettled([
+			...failed.map(askPrevious),
+			...(rankAgain ? [loadPreviousRank(previousGeneration)] : [])
+		]);
 	}
 	// 링크로 연 학기는 학기 목록이 온 뒤에야 앞 학기를 안다. 기간·지기·작곡가가 바뀔 때는 loadCards 가
 	// 이미 불렀으므로, 앞 학기가 마지막으로 부른 것과 다를 때만 부른다.
@@ -771,6 +792,12 @@
 	// 클럽의 요약이 실패하면 몫의 줄 대신 KPI 칸 아래에 그렇다고 쓴다. 요약이 실패했으면 그 '다시 시도'가 함께
 	// 부르므로 두지 않고, 빈 보기(몫의 줄이 없다)에도 두지 않는다.
 	$: clubShareFailed = clubFailed && showShares && !!summary;
+	// 순위가 실패하면 순위 줄 대신 그렇다고 쓴다. 빈 보기(순위 줄이 없다)와 요약이 실패했을 때(그 '다시 시도'가
+	// 함께 부른다)는 두지 않는다. 지난 학기의 순위는 순위 줄이 보일 때만 지난 학기 오류 줄에 든다(빠진 것이 그
+	// 줄의 괄호뿐이므로).
+	$: rankLineFailed = rankFailed && summary?.total_plays > 0;
+	$: previousRankMissing = previousRankFailed && !!rankNote;
+	$: previousShownFailed = previousFailed.length > 0 || previousRankMissing;
 
 	$: title = composer ? composer.name : composerError ? `작곡가 #${composerId}` : '작곡가';
 	// 머리말 기간: 백엔드가 돌려준 범위. 아직 없으면 보낼 범위로 짐작한다(학기는 학기 목록의 연도·학기로).
@@ -1037,12 +1064,13 @@
 				: summary?.total_plays === 0
 					? emptyState.text
 					: loadStatusText(loading, errors, cardNames),
-			previousFailed.length ? semesterLabel(previousTarget) : ''
+			previousShownFailed ? semesterLabel(previousTarget) : ''
 		),
 		{
 			lead: [composerError && [composerError, '작곡가 정보 다시 시도']],
 			tail: [
 				clubShareFailed && [CLUB_SHARE_FAILED, '클럽 몫 다시 시도'],
+				rankLineFailed && [RANK_FAILED, '순위 다시 시도'],
 				wholeFailed && ['전체 기록의 처음·마지막 날을 불러오지 못했습니다.', '전체 기록 다시 시도']
 			]
 		}
@@ -1304,8 +1332,16 @@
 				</button>
 			</p>
 		{/if}
+		{#if rankLineFailed}
+			<p class="kpi-error">
+				{RANK_FAILED}
+				<button class="tool-btn" on:click={retryRank} aria-label="순위 다시 시도">
+					다시 시도
+				</button>
+			</p>
+		{/if}
 		<!-- 요약의 '다시 시도'는 앞 학기를 다시 부르지 않으므로, 요약이 실패했어도 이 줄은 따로 둔다 -->
-		{#if previousFailed.length}
+		{#if previousShownFailed}
 			<p class="kpi-error">
 				지난 학기({semesterLabel(previousTarget)})와 견준 수치를 불러오지 못했습니다.
 				<button class="tool-btn" on:click={retryPrevious} aria-label="지난 학기 수치 다시 시도">
