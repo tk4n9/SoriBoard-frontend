@@ -14,6 +14,7 @@
 	} from '$lib/catalogSpelling.js';
 	import { ANSWERS_KEY, keptJson } from '$lib/answerCache.js';
 	import MarkedText from '$lib/components/stat/MarkedText.svelte';
+	import { keepFocusBelowHeader } from '$lib/stickyFocus.js';
 	import { downloadCsvTable } from '$lib/csvTable.js';
 	import { downloadName } from '$lib/statFileName.js';
 	import { todayStamp } from '$lib/csv.js';
@@ -234,7 +235,13 @@
 	{:else}
 		<!-- 긴 목록은 이 상자 안에서 스크롤해 머리줄이 남는다(작곡가 목록과 같다). 키보드로도 스크롤하게 포커스를 준다(DataTable 과 같다). -->
 		<!-- svelte-ignore a11y-no-noninteractive-tabindex -->
-		<div class="list-scroll" role="region" aria-label="표기 정리 표" tabindex="0">
+		<div
+			class="list-scroll"
+			role="region"
+			aria-label="표기 정리 표"
+			tabindex="0"
+			use:keepFocusBelowHeader
+		>
 			<table aria-label={`표기 정리: ${spec.label}`} class:stale={loading}>
 				<thead>
 					<tr>

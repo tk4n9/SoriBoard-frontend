@@ -15,6 +15,7 @@
 	import { ongoingText, upcomingText, reportHref } from '$lib/semesterReport.js';
 	import { statQueryHref } from '$lib/statQuery.js';
 	import { clubShareText } from '$lib/statShare.js';
+	import { keepFocusBelowHeader } from '$lib/stickyFocus.js';
 	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
 	import {
 		PAGE_SIZE,
@@ -826,6 +827,7 @@
 				aria-label="선곡 목록 표"
 				tabindex="0"
 				bind:this={listScroll}
+				use:keepFocusBelowHeader
 			>
 				<PlayTable
 					{rows}
