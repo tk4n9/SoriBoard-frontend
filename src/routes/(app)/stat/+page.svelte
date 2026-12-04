@@ -2111,7 +2111,8 @@
 				<h2>처음 튼 작곡가·곡</h2>
 			</div>
 			<div class="chart-grid">
-				<!-- 기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 것이 '처음'이므로 묻지 않는다 -->
+				<!-- 기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 것이 '처음'이므로 묻지 않는다.
+				     지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0명'을 쓰지 않는다 -->
 				<TableCard
 					title="처음 튼 작곡가"
 					headingLevel={3}
@@ -2120,7 +2121,7 @@
 						firstComposers,
 						'작곡가',
 						'명',
-						previousFirstComposers
+						previousEmpty ? null : previousFirstComposers
 					)}
 					table={shownFirstComposers?.items.length
 						? firstsTable(shownFirstComposers, '작곡가')
@@ -2138,13 +2139,23 @@
 					emptyText={!firstsAsked
 						? '기간의 시작을 정하면 그 뒤에 처음 튼 작곡가를 봅니다'
 						: firstComposers?.items.length === 0
-							? firstsEmptyText('처음 튼 작곡가', '명', previousFirstComposers)
+							? firstsEmptyText(
+									'처음 튼 작곡가',
+									'명',
+									previousEmpty ? null : previousFirstComposers
+								)
 							: ''}
 				/>
 				<TableCard
 					title="처음 튼 곡"
 					headingLevel={3}
-					subtitle={firstsSubtitle(viewLabel, firstWorks, '곡', '곡', previousFirstWorks)}
+					subtitle={firstsSubtitle(
+						viewLabel,
+						firstWorks,
+						'곡',
+						'곡',
+						previousEmpty ? null : previousFirstWorks
+					)}
 					table={shownFirstWorks?.items.length ? firstsTable(shownFirstWorks, '곡') : null}
 					links={firstWorkLinks}
 					cellLinks={{ 1: { hrefs: firstWorkDayLinks, title: firstDayTitle } }}
@@ -2159,7 +2170,7 @@
 					emptyText={!firstsAsked
 						? '기간의 시작을 정하면 그 뒤에 처음 튼 곡을 봅니다'
 						: firstWorks?.items.length === 0
-							? firstsEmptyText('처음 튼 곡', '곡', previousFirstWorks)
+							? firstsEmptyText('처음 튼 곡', '곡', previousEmpty ? null : previousFirstWorks)
 							: ''}
 				/>
 			</div>

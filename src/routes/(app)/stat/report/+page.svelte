@@ -996,12 +996,13 @@
 		writeFirsts(url.searchParams);
 		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
 	}
+	// 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 부제에 '지난 학기 0곡'을 쓰지 않는다.
 	$: firstsCards = [
 		firstsCard(
 			'firstComposers',
 			'처음 튼 작곡가',
 			firstComposers,
-			previousFirstComposers,
+			previousEmpty ? null : previousFirstComposers,
 			'작곡가',
 			'명',
 			semesterId,
@@ -1012,7 +1013,7 @@
 			'firstWorks',
 			'처음 튼 곡',
 			firstWorks,
-			previousFirstWorks,
+			previousEmpty ? null : previousFirstWorks,
 			'곡',
 			'곡',
 			semesterId,

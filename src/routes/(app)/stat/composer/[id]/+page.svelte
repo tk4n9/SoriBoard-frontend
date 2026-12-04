@@ -367,7 +367,14 @@
 			if (gen === cardGeneration) console.error('작곡가 통계 로딩 실패 (지기의 전체 기간 요약)', e);
 		}
 	}
-	$: rankNote = composerRankNote(rank, composerId, summary?.total_plays, previousRank);
+	// 지난 학기에 이 작곡가의 선곡이 없으면(previousEmpty) 바로 위 줄이 이미 말하므로 '(지난 학기에는 틀지 않음)'을
+	// 붙이지 않는다.
+	$: rankNote = composerRankNote(
+		rank,
+		composerId,
+		summary?.total_plays,
+		previousEmpty ? null : previousRank
+	);
 	// 줄의 첫머리(많이 튼 작곡가 3위)는 통계의 그 표로 가는 링크다. 표에 없는 '100위 밖'은 글 그대로 둔다.
 	$: rankLead = composerRankLead(rank, composerId);
 	$: previousRankLead = composerPreviousRankLead(previousRank, composerId);
@@ -1609,7 +1616,8 @@
 					csvHeaders={['장르', '횟수']}
 				/>
 				<!-- 처음 튼 곡: 클럽 전체에서 처음 튼 날이 이 기간에 드는 이 작곡가의 곡(stats/firsts, 통계와 같다).
-				     기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 곡이 '처음'이므로 카드가 없다 -->
+				     기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 곡이 '처음'이므로 카드가 없다.
+				     지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0곡'을 쓰지 않는다 -->
 				{#if firstsAsked}
 					<div class="wide">
 						<TableCard
@@ -1619,7 +1627,7 @@
 								firstWorks,
 								'곡',
 								'곡',
-								previousFirstWorks
+								previousEmpty ? null : previousFirstWorks
 							)}
 							table={shownFirstWorks?.items.length
 								? composerFirstsTable(shownFirstWorks, composer)
@@ -1635,7 +1643,7 @@
 							note={firstWorkSpelling}
 							noteLink={splitLink(firstWorkSpelling, 'music')}
 							emptyText={firstWorks?.items.length === 0
-								? firstsEmptyText('처음 튼 곡', '곡', previousFirstWorks)
+								? firstsEmptyText('처음 튼 곡', '곡', previousEmpty ? null : previousFirstWorks)
 								: ''}
 						/>
 					</div>
