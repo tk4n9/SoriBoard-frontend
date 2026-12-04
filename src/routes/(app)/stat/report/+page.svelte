@@ -1352,7 +1352,7 @@
 								</button>
 							</div>
 						{:else if !card.table}
-							<div class="placeholder">{card.empty ?? '데이터가 없습니다'}</div>
+							<div class="placeholder empty">{card.empty ?? '데이터가 없습니다'}</div>
 						{:else}
 							<ReportTable
 								table={card.table}
@@ -1408,7 +1408,7 @@
 							</div>
 						{:else}
 							{#if !tasteCard.table}
-								<div class="placeholder">{TASTE_EMPTY}</div>
+								<div class="placeholder empty">{TASTE_EMPTY}</div>
 							{:else}
 								<ReportTable
 									table={tasteCard.table}
@@ -1456,7 +1456,7 @@
 								</button>
 							</div>
 						{:else if !card.table}
-							<div class="placeholder">데이터가 없습니다</div>
+							<div class="placeholder empty">데이터가 없습니다</div>
 						{:else}
 							<div class="mix">
 								<!-- 같은 수치가 옆의 표에 있다 -->
@@ -1561,7 +1561,7 @@
 							</button>
 						</div>
 					{:else if !monthlyCard.table}
-						<div class="placeholder">데이터가 없습니다</div>
+						<div class="placeholder empty">데이터가 없습니다</div>
 					{:else}
 						<ReportTable
 							table={monthlyCard.table}
@@ -1612,7 +1612,7 @@
 								</button>
 							</div>
 						{:else if !card.table}
-							<div class="placeholder">없습니다</div>
+							<div class="placeholder empty">없습니다</div>
 						{:else}
 							<ReportTable
 								table={card.table}
@@ -1894,6 +1894,11 @@
 		color: var(--gray-gray-500, #9f9f9f);
 		font-family: var(--medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--medium-font-size, 16px);
+	}
+	/* 비어 있는 카드는 제목 아래 한 줄로: 120px 빈 상자가 화면과 인쇄에서 자리를 차지하지 않게 */
+	.placeholder.empty {
+		height: auto;
+		padding: 12px 0;
 	}
 	.mix {
 		display: flex;
