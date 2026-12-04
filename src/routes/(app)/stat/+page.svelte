@@ -2290,7 +2290,7 @@
 		text-align: center;
 		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--small-medium-font-size, 13px);
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	.kpi-note {
 		color: var(--gray-gray-600, #7c7c7c);

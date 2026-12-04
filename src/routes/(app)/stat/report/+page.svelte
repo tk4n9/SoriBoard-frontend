@@ -1716,7 +1716,7 @@
 	.empty-hint.error,
 	.placeholder.error,
 	.kpi-error {
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	/* 다른 통계 페이지(SpellingVariants.svelte)의 단추와 같은 모양 */
 	.tool-btn {

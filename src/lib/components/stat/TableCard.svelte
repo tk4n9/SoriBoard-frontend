@@ -189,7 +189,7 @@
 		flex: 1;
 	}
 	.placeholder.error {
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	/* ChartCard 의 .note 와 같다 */
 	.note {

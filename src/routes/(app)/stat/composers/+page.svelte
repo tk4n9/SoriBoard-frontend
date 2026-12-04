@@ -771,7 +771,7 @@
 		width: 6em;
 	}
 	input[aria-invalid='true'] {
-		border-color: var(--secondary-secondary-800, #95560d);
+		border-color: var(--danger-fg, #9f2436);
 	}
 	.search button,
 	.tool-btn {
@@ -822,7 +822,7 @@
 	}
 	.placeholder.error,
 	.field-error {
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	/* 선곡 기록 표(PlayTable)와 같은 글꼴·선·머리줄 */
 	/* 수정 칸이 열려도 열 너비가 그대로이도록 고정 */

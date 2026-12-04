@@ -269,7 +269,7 @@
 	}
 	.placeholder.error {
 		gap: 10px;
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	/* 말과 단추(오류의 다시 시도와 같은 간격). 좁은 패널에서는 줄을 바꾼다.
 	   빈 패널은 그 한 줄만큼만 높다(곡이 있는 패널보다 크지 않게). 불러오는 중·오류는 표가 올 자리라 160px 그대로. */
@@ -300,7 +300,7 @@
 		text-align: center;
 		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--small-medium-font-size, 13px);
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	.previous-error .tool-btn {
 		margin-left: 8px;

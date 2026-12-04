@@ -397,7 +397,7 @@
 		font-size: var(--medium-font-size, 16px);
 	}
 	.placeholder.error {
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	.stale {
 		opacity: 0.6;

@@ -1080,7 +1080,7 @@
 	}
 	.placeholder.error,
 	.more-error {
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	.more {
 		display: flex;

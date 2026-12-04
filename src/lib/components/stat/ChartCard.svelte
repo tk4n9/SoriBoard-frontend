@@ -267,7 +267,7 @@
 		flex: 1;
 	}
 	.placeholder.error {
-		color: var(--secondary-secondary-800, #95560d);
+		color: var(--danger-fg, #9f2436);
 	}
 	.note {
 		margin-top: 4px;
