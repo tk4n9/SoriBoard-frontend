@@ -910,8 +910,11 @@
 	$: genreTable =
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
+	// 지난 학기에 이 작곡가의 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 0뿐인 지난 학기 칸을 두지 않는다.
 	$: worksTable =
-		works && works.items.length > 0 && composerWorksTable(works, composer, previousWorks);
+		works &&
+		works.items.length > 0 &&
+		composerWorksTable(works, composer, previousEmpty ? null : previousWorks);
 	// 곡 타일의 숫자가 이 카드의 표를 연다(통계의 KPI 숫자와 같다): 카드로 스크롤해 표(없으면 카드)에 포커스를 둔다.
 	let worksCard;
 	async function openWorks() {
@@ -923,7 +926,8 @@
 	$: canExportWorks = Boolean(worksTable) && !loading.works && !errors.works;
 	function exportWorksCsv() {
 		if (!canExportWorks) return;
-		const csv = composerWorksCsv(works, composer, previousWorks);
+		// 표와 같이, previousEmpty 이면 지난 학기 칸 없이 저장한다.
+		const csv = composerWorksCsv(works, composer, previousEmpty ? null : previousWorks);
 		downloadCsvTable(
 			downloadName(['통계', '많이 튼 곡', fileTag, todayStamp()], 'csv'),
 			csv.headers,

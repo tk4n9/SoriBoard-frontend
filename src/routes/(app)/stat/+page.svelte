@@ -1933,15 +1933,18 @@
 			</div>
 			{#if drill}
 				{#key drill}
+					<!-- 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 0뿐인 지난 학기 칸·'지난 학기 0곡'을 쓰지 않는다 -->
 					<DrillPanel
 						target={drill}
 						works={drillWorks}
 						worksTotal={drillTotal}
-						previous={previousDrillWorks}
+						previous={previousEmpty ? null : previousDrillWorks}
 						loading={drillLoading}
 						error={drillError}
 						retry={loadDrill}
-						previousError={previousDrillFailed ? semesterLabel(previousOf(period, semesters)) : ''}
+						previousError={previousDrillFailed && !previousEmpty
+							? semesterLabel(previousOf(period, semesters))
+							: ''}
 						retryPrevious={loadPreviousDrill}
 						scopeLabel={viewLabel}
 						{fileTag}
