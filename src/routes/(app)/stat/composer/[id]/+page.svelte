@@ -309,14 +309,20 @@
 		}
 	}
 	// 지기를 고르면 KPI 칸 아래에 같은 기간 클럽 전체가 이 작곡가를 튼 것 중 그 지기의 몫을 쓴다
-	// ('클럽 52곡 중 75.0%', 통계와 같다). 지기를 뺀 같은 기간의 요약이다. 카드가 아니다: 실패하면 줄만 없다(loadRank 와 같다).
+	// ('클럽 52곡 중 75.0%', 통계와 같다). 지기를 뺀 같은 기간의 요약이다. 카드가 아니다: 실패하면 몫의 줄 대신
+	// KPI 칸 아래에 그렇다는 줄과 '다시 시도'를 둔다(clubFailed, 통계와 같은 말). 요약의 '다시 시도'도 함께 다시 부른다.
 	let clubSummary = null;
+	let clubFailed = false;
+	const CLUB_SHARE_FAILED = '클럽 전체 수치를 불러오지 못해 클럽 몫을 쓰지 못했습니다.';
 	async function loadClubSummary(id, gen) {
+		clubFailed = false;
 		try {
 			const result = await getJson('summary', id, {}, false, cardAbort.signal);
 			if (gen === cardGeneration) clubSummary = result;
 		} catch (e) {
-			if (gen === cardGeneration) console.error('작곡가 통계 로딩 실패 (클럽 요약)', e);
+			if (gen !== cardGeneration) return;
+			console.error('작곡가 통계 로딩 실패 (클럽 요약)', e);
+			clubFailed = true;
 		}
 	}
 	// 견습 포함을 끄고 고른 지기가 이 기간에 이 작곡가를 튼 적이 없으면(요약의 총 선곡 0), 같은 지기를 견습 포함으로
@@ -376,6 +382,7 @@
 		appliedFilters = null;
 		rank = null;
 		clubSummary = null;
+		clubFailed = false;
 		menteeSummary = null;
 		memberWholeSummary = null;
 		timelineBucket = nextTimelineBucket();
@@ -407,6 +414,12 @@
 		loading[key] = true;
 		errors[key] = '';
 		loadCard(key, composerId, cardGeneration);
+		if (key === 'summary' && clubFailed) loadClubSummary(composerId, cardGeneration);
+	}
+	// 클럽 몫의 '다시 시도': 클럽의 요약만 같은 cardGeneration 으로 다시 부른다(단추는 사라지므로 포커스는 h1 으로).
+	function retryClub(e) {
+		if (document.activeElement === e.currentTarget) heading?.focus();
+		loadClubSummary(composerId, cardGeneration);
 	}
 	function retryWhole(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
@@ -755,6 +768,9 @@
 				])
 			)
 		: {};
+	// 클럽의 요약이 실패하면 몫의 줄 대신 KPI 칸 아래에 그렇다고 쓴다. 요약이 실패했으면 그 '다시 시도'가 함께
+	// 부르므로 두지 않고, 빈 보기(몫의 줄이 없다)에도 두지 않는다.
+	$: clubShareFailed = clubFailed && showShares && !!summary;
 
 	$: title = composer ? composer.name : composerError ? `작곡가 #${composerId}` : '작곡가';
 	// 머리말 기간: 백엔드가 돌려준 범위. 아직 없으면 보낼 범위로 짐작한다(학기는 학기 목록의 연도·학기로).
@@ -1026,6 +1042,7 @@
 		{
 			lead: [composerError && [composerError, '작곡가 정보 다시 시도']],
 			tail: [
+				clubShareFailed && [CLUB_SHARE_FAILED, '클럽 몫 다시 시도'],
 				wholeFailed && ['전체 기록의 처음·마지막 날을 불러오지 못했습니다.', '전체 기록 다시 시도']
 			]
 		}
@@ -1275,6 +1292,14 @@
 					on:click={(e) => retry('summary', e, heading)}
 					aria-label="요약 다시 시도"
 				>
+					다시 시도
+				</button>
+			</p>
+		{/if}
+		{#if clubShareFailed}
+			<p class="kpi-error">
+				{CLUB_SHARE_FAILED}
+				<button class="tool-btn" on:click={retryClub} aria-label="클럽 몫 다시 시도">
 					다시 시도
 				</button>
 			</p>
