@@ -43,6 +43,10 @@
 		color: var(--primary-primary-800, #6a5134);
 		cursor: pointer;
 	}
+	/* .toggle의 overflow: hidden이 바깥쪽 포커스 링을 자르므로 버튼 안쪽에 그린다 */
+	.toggle button:focus-visible {
+		outline-offset: -3px;
+	}
 	.toggle button.active {
 		background: var(--action-bg);
 		color: var(--action-fg);
