@@ -883,13 +883,13 @@
 	};
 	// 학기 이름은 인자로 받는다: $: 는 함수 안에서 읽는 변수를 따라가지 않는다.
 	// source: 카드를 그리는 요청(불러오는 중·오류·다시 시도는 그 요청의 것). 시대·장르는 다양성 응답으로 그린다.
-	const mixCard = (key, source, title, pair, nameHeader, now, before) => ({
+	const mixCard = (key, source, title, pair, nameHeader, now, before, hidePrevious) => ({
 		key,
 		source,
 		title,
 		pair,
 		table: pair?.current.labels.length ? mixTable(pair.current, pair.previous, nameHeader) : null,
-		subtitle: mixSubtitle(pair, now, before),
+		subtitle: mixSubtitle(pair, now, before, hidePrevious),
 		// 통계의 시대별 분포 카드와 같은 경고: 이번 학기의 시대 미상이 20%를 넘으면 그 비율(표의 '미상' 칸과 같은 수)
 		note: key === 'eras' ? unknownEraNote(pair?.current) : '',
 		links: [],
@@ -901,9 +901,21 @@
 		links: card.table ? eraCatalogLinks(card.table.rows.map((row) => row[0])) : [],
 		linkTitle: '작곡가 정리에서 이 시대의 작곡가 보기 (모든 기간)'
 	});
+	// 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 부제에 '지난 학기 총 0곡'을 쓰지 않는다.
 	$: mixCards = [
-		withEraLinks(mixCard('eras', 'diversity', '시대별 분포', eras, '시대', label, previousLabel)),
-		mixCard('genres', 'diversity', '장르별 분포', genres, '장르', label, previousLabel)
+		withEraLinks(
+			mixCard('eras', 'diversity', '시대별 분포', eras, '시대', label, previousLabel, previousEmpty)
+		),
+		mixCard(
+			'genres',
+			'diversity',
+			'장르별 분포',
+			genres,
+			'장르',
+			label,
+			previousLabel,
+			previousEmpty
+		)
 	];
 
 	// 선곡 다양성: 통계의 시대·장르 다양성 칸과 같은 정수 %와 지난 학기와 견준 줄(%p).

@@ -713,6 +713,36 @@ test('mixSubtitle names both 학기, a missing one, or a failed one', () => {
 	);
 });
 
+test('mixSubtitle leaves last 학기 out when the page already said it had no plays', () => {
+	const current = { total_plays: 1903 };
+	const pair = { current, previous: { total_plays: 0 }, previousError: null };
+	assert.equal(mixSubtitle(pair, '2026-1학기', '2025-2학기', true), '2026-1학기 총 1,903곡');
+	// Without the flag, as before.
+	assert.equal(
+		mixSubtitle(pair, '2026-1학기', '2025-2학기'),
+		'2026-1학기 총 1,903곡 · 지난 학기(2025-2학기) 총 0곡'
+	);
+	assert.equal(
+		mixSubtitle(pair, '2026-1학기', '2025-2학기', false),
+		'2026-1학기 총 1,903곡 · 지난 학기(2025-2학기) 총 0곡'
+	);
+	// The flag changes nothing without a last 학기, when it failed, or while loading.
+	assert.equal(
+		mixSubtitle({ current, previous: null, previousError: null }, '2024-1학기', '', true),
+		'2024-1학기 총 1,903곡 · 지난 학기 없음'
+	);
+	assert.equal(
+		mixSubtitle(
+			{ current, previous: null, previousError: new Error('x') },
+			'2026-1학기',
+			'2025-2학기',
+			true
+		),
+		'2026-1학기 총 1,903곡 · 지난 학기(2025-2학기)를 불러오지 못했습니다'
+	);
+	assert.equal(mixSubtitle(null, '2026-1학기', '2025-2학기', true), '2026-1학기');
+});
+
 test('reportRangeText shows the echoed range, else the 학기 dates from the list', () => {
 	const spring = { id: 4, year: 2026, semester_num: 1 };
 	const autumn = { id: 1, year: 2025, semester_num: 2 };
