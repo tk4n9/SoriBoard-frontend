@@ -37,7 +37,7 @@
 		bucketHistoryLinks
 	} from '$lib/playHistory.js';
 	import { DRILL_CARDS, WORKS_LIMIT } from '$lib/statDrill.js';
-	import { loadStatusText, withPreviousFailure } from '$lib/statCards.js';
+	import { loadStatusText, withPreviousFailure, withFailedLines } from '$lib/statCards.js';
 	import { pageTitle } from '$lib/statTitle.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
@@ -162,29 +162,43 @@
 			signal
 		);
 	// 개인에서 지기를 고르면 총 선곡·타임·신청곡 칸 아래에 같은 학기 클럽 전체에서의 몫을 쓴다(통계와 같다,
-	// '클럽 342곡 중 12.3%'). 클럽의 요약은 지기 파라미터 없이 부르고, 실패하면 줄만 없다(오류 줄은 없다).
-	// 요약의 '다시 시도'가 그때 함께 다시 부른다(clubFailed).
+	// '클럽 342곡 중 12.3%'). 클럽의 요약은 지기 파라미터 없이 부르고, 실패하면 몫의 줄 대신 KPI 칸 아래에
+	// 그렇다는 줄과 '다시 시도'를 둔다(clubFailed, 통계와 같은 말). 요약도 실패했으면 그 '다시 시도'가 함께 다시 부른다.
 	// 지난 학기가 있으면 그 학기 클럽의 요약도 따로 불러 같은 줄 끝 괄호에 지난 학기의 몫을 쓴다
-	// ('(지난 학기 9.8%)', 통계와 같다). 둘은 따로 불러 하나가 실패해도 다른 하나는 쓴다.
+	// ('(지난 학기 9.8%)', 통계와 같다). 둘은 따로 불러 하나가 실패해도 다른 하나는 쓴다. 지난 학기 쪽이 실패하면
+	// KPI 칸 아래 지난 학기 줄(previousFailed 의 'clubSummary')에 들어 그 줄의 '다시 시도'가 다시 부른다.
 	let clubSummary = null;
 	let previousClubSummary = null;
 	let clubFailed = false;
+	let previousClubFailed = false;
+	const CLUB_SHARE_FAILED = '클럽 전체 수치를 불러오지 못해 클럽 몫을 쓰지 못했습니다.';
+	const askClub = (gen, period, apply, fail) =>
+		cachedJson('summary', new URLSearchParams(period), abort.signal)
+			.then((result) => {
+				if (gen === generation) apply(result);
+			})
+			.catch((e) => {
+				if (gen !== generation) return;
+				console.error('학기 결산 로딩 실패 (클럽 요약)', e);
+				fail();
+			});
 	function loadClubSummary(gen) {
 		clubFailed = false;
-		const { signal } = abort;
-		const askClub = (period, apply) =>
-			cachedJson('summary', new URLSearchParams(period), signal)
-				.then((result) => {
-					if (gen === generation) apply(result);
-				})
-				.catch((e) => {
-					if (gen !== generation) return;
-					console.error('학기 결산 로딩 실패 (클럽 요약)', e);
-					clubFailed = true;
-				});
-		askClub(thisPeriod(), (result) => (clubSummary = result));
-		if (previous)
-			askClub(previousPeriodParams(span, previous), (result) => (previousClubSummary = result));
+		askClub(
+			gen,
+			thisPeriod(),
+			(result) => (clubSummary = result),
+			() => (clubFailed = true)
+		);
+	}
+	function loadPreviousClubSummary(gen) {
+		previousClubFailed = false;
+		askClub(
+			gen,
+			previousPeriodParams(span, previous),
+			(result) => (previousClubSummary = result),
+			() => (previousClubFailed = true)
+		);
 	}
 	// 개인에서 견습 포함을 끄고 본 지기의 결산이 비면(요약의 총 선곡 0, 시작한 학기), 같은 지기를 견습 포함으로
 	// 한 번 더 센다: 견습으로만 들어간 학기면 빈 결산의 말에 '· 견습으로 177곡'과 '견습 포함해 보기'를 단다
@@ -413,6 +427,7 @@
 		clubSummary = null;
 		previousClubSummary = null;
 		clubFailed = false;
+		previousClubFailed = false;
 		menteeSummary = null;
 		clubComposers = null;
 		clubComposersError = '';
@@ -421,7 +436,10 @@
 		// 개인에서 지기를 고르지 않았으면 부르지 않는다(카드 대신 안내 문구).
 		if (scope === 'individual' && !userId) return;
 		for (const key of CARD_KEYS) loadCard(key, gen);
-		if (scope === 'individual') loadClubSummary(gen);
+		if (scope === 'individual') {
+			loadClubSummary(gen);
+			if (previous) loadPreviousClubSummary(gen);
+		}
 	}
 
 	// 범위·지기·견습 포함을 바꾸면 URL 을 고치고(통계처럼) 이 학기를 다시 부른다(generation 이 늘어
@@ -454,22 +472,34 @@
 		errors[key] = '';
 		loadCard(key, generation);
 		if (key === 'summary' && clubFailed) loadClubSummary(generation);
+		if (key === 'summary' && previousClubFailed) loadPreviousClubSummary(generation);
+	}
+	// 클럽 몫의 '다시 시도': 이 학기 클럽의 요약만 같은 generation 으로 다시 부른다(단추는 사라지므로 포커스는 KPI 줄로).
+	function retryClub(e) {
+		if (document.activeElement === e.currentTarget) kpiRow?.focus();
+		loadClubSummary(generation);
 	}
 
 	// 지난 학기 쪽만 실패한 카드(학기를 바꾸면 data 와 함께 비워진다). 다시 부르는 동안은 줄에서 뺀다.
-	// 취향의 지난 학기 클럽 작곡가(compared 밖)가 실패했으면 'clubComposers'도 든다.
+	// 취향의 지난 학기 클럽 작곡가(compared 밖)가 실패했으면 'clubComposers'도 든다. 지난 학기 클럽의 요약(몫의
+	// 괄호)이 실패했으면 'clubSummary'도 들되, 몫의 줄이 보일 때만이다: 요약이 실패했으면(그 '다시 시도'가 함께
+	// 부른다) 또는 빈 결산이면(몫의 줄이 없다) 넣지 않는다.
 	$: previousFailed = [
 		...Object.keys(compared).filter(
 			(key) => data[key]?.previousError && !data[key].retryingPrevious
 		),
-		...(previousClubComposersFailed ? ['clubComposers'] : [])
+		...(previousClubComposersFailed ? ['clubComposers'] : []),
+		...(previousClubFailed && summary && !individualEmpty ? ['clubSummary'] : [])
 	];
+	// 이 학기 클럽의 요약이 실패한 줄도 같은 조건으로 둔다(요약을 받았고 빈 결산이 아닐 때).
+	$: clubShareFailed = clubFailed && !!summary && !individualEmpty;
 	// 지난 학기 수치의 '다시 시도': 실패한 카드의 지난 학기만 다시 부르고, 이 학기의 표는 그대로 둔다.
 	// 그 사이 학기를 바꾸거나 카드의 '다시 시도'가 새 짝(current)을 받았으면 늦은 응답은 버린다.
 	// 부르는 동안 previousError 는 두어, 분포 카드의 부제가 '지난 학기 없음'으로 바뀌지 않게 한다.
 	function retryPrevious() {
 		kpiRow?.focus();
 		if (previousClubComposersFailed) loadPreviousClubComposers(generation);
+		if (previousFailed.includes('clubSummary')) loadPreviousClubSummary(generation);
 		for (const key of previousFailed.filter((key) => key in compared)) {
 			const gen = generation;
 			const before = previous;
@@ -1069,19 +1099,22 @@
 	// 화면 낭독기에 알릴 로드 상태(통계와 같다): 학기 목록이 실패하면 그 말을, 학기를 고르기 전과
 	// 카드를 불러오는 동안은 비우고, 다 끝나면 실패한 카드의 이름이나 다 불러왔음을, 선곡이 없는
 	// 학기면 빈 결산의 말을 한다. 지난 학기 수치가 실패했다는 말은 KPI 칸 아래 줄과 같은 조건으로 붙인다.
-	$: loadStatus = withPreviousFailure(
-		semestersError
-			? semestersError
-			: !semester || CARD_KEYS.some((k) => loading[k])
-				? ''
-				: empty
-					? emptyText
-					: loadStatusText(
-							{ ...loading, taste: tasteLoading },
-							{ ...errors, taste: tasteError },
-							cardNames
-						),
-		previousFailed.length ? previousLabel : ''
+	$: loadStatus = withFailedLines(
+		withPreviousFailure(
+			semestersError
+				? semestersError
+				: !semester || CARD_KEYS.some((k) => loading[k])
+					? ''
+					: empty
+						? emptyText
+						: loadStatusText(
+								{ ...loading, taste: tasteLoading },
+								{ ...errors, taste: tasteError },
+								cardNames
+							),
+			previousFailed.length ? previousLabel : ''
+		),
+		{ tail: [clubShareFailed && [CLUB_SHARE_FAILED, '클럽 몫 다시 시도']] }
 	);
 </script>
 
@@ -1213,6 +1246,15 @@
 					on:click={(e) => retry('summary', e, kpiRow)}
 					aria-label="요약 다시 시도"
 				>
+					다시 시도
+				</button>
+			</p>
+		{/if}
+		<!-- 인쇄에서도 문장은 남고(몫이 빠졌다는 것), 단추만 숨는다 -->
+		{#if clubShareFailed}
+			<p class="kpi-error">
+				{CLUB_SHARE_FAILED}
+				<button class="tool-btn" on:click={retryClub} aria-label="클럽 몫 다시 시도">
 					다시 시도
 				</button>
 			</p>
