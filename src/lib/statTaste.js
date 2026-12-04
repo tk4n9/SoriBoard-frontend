@@ -85,9 +85,10 @@ export function tasteComposers(
 // 취향의 작곡가마다 지난 학기의 배율: 같은 계산(지기의 비중 ÷ 클럽의 비중, 정수끼리 먼저)을 앞 학기의
 // 응답 둘(지기의 작곡가, 지기를 뺀 클럽의 작곡가, 둘 다 limit 까지)로 한다. 이번 학기의 3번 하한은 두지 않는다.
 // 칸은 '1.2배', 지기가 그 학기에 틀지 않았으면(목록이 limit 보다 짧아 잘리지 않았는데 없으면) '없음',
-// 견줄 수 없으면 '—': 잘린 목록(지기 또는 클럽)에 없거나, 지기가 그 학기에 튼 곡이 없을 때
-// (rankChangeTable 의 '—'처럼). ratio 는 CSV 의 수(없음·— 은 null).
-// 앞 학기의 응답 하나라도 없으면(앞 학기가 없거나, 불러오는 중이거나 실패) null: 카드는 지난 학기 없이 그대로다.
+// 견줄 수 없으면 '—': 잘린 목록(지기 또는 클럽)에 없거나, 클럽이 그 학기에 튼 곡이 없을 때.
+// ratio 는 CSV 의 수(없음·— 은 null).
+// 앞 학기의 응답 하나라도 없으면(앞 학기가 없거나, 불러오는 중이거나 실패), 또는 지기가 그 학기에 튼 곡이
+// 없으면(KPI 아래의 말이 이미 그렇다고 한다, rankChangeTable 처럼) null: 카드는 지난 학기 없이 그대로다.
 /** @typedef {{ cell: string, ratio: number | null }} TastePrevious */
 /**
  * @param {TasteView | null | undefined} view
@@ -97,7 +98,7 @@ export function tasteComposers(
  * @returns {TastePrevious[] | null}
  */
 export function tastePrevious(view, previousMine, previousClub, limit = WORKS_LIMIT) {
-	if (!view || !previousMine || !previousClub) return null;
+	if (!view || !previousMine || !previousClub || previousMine.total_plays === 0) return null;
 	const total = previousMine.total_plays;
 	const clubTotal = previousClub.total_plays;
 	const mine = new Map(previousMine.items.map((item) => [item.id, item.count]));

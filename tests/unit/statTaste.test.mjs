@@ -297,8 +297,20 @@ test('— when the ratio cannot be computed', () => {
 	assert.deepEqual(tastePrevious(thisTaste, envelope(50, [[1, '가상 가', 5]]), noClub), [
 		{ cell: '—', ratio: null }
 	]);
-	// 지기가 지난 학기에 튼 곡이 없다.
-	assert.deepEqual(tastePrevious(thisTaste, envelope(0, []), club), [{ cell: '—', ratio: null }]);
+	// 클럽(지기를 뺀)이 지난 학기에 튼 곡이 없다.
+	assert.deepEqual(tastePrevious(thisTaste, envelope(50, [[1, '가상 가', 5]]), envelope(0, [])), [
+		{ cell: '—', ratio: null }
+	]);
+});
+
+test('no last 학기 cells when the 지기 played nothing last 학기', () => {
+	// KPI 아래의 말이 이미 그렇다고 하므로, '—'만 있는 열을 두지 않는다.
+	const previous = tastePrevious(thisTaste, envelope(0, []), club);
+	assert.equal(previous, null);
+	assert.equal(tasteTable(thisTaste, previous).columns.length, 6);
+	assert.deepEqual(tasteTable(thisTaste, previous), tasteTable(thisTaste));
+	assert.deepEqual(tasteCsv(thisTaste, previous), tasteCsv(thisTaste));
+	assert.deepEqual(tasteBarNotes(thisTaste, previous), tasteBarNotes(thisTaste));
 });
 
 test('no last 학기 cells while either answer is missing', () => {
