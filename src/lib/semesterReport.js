@@ -286,6 +286,8 @@ export function kpiChangeText(now, before) {
 // 고른 지기가 그 기간에 튼 곡이 없는 개인 보기(empty)의 KPI 칸 아래 줄: 지난 학기도 0 이면 '0 · 지난 학기 0'은
 // 아무것도 견주지 않으므로 ''. 지난 학기에 틀었으면('-645 · 지난 학기 645') 알릴 만하니 그대로 쓴다.
 // empty 가 아니면(선곡이 있거나, 불러오는 중·실패) kpiChangeText 와 같다.
+// 지난 학기의 요약에 선곡이 하나도 없을 때(보기에는 있고)도 empty 로 넘긴다: 그 요약의 수는 모두 0 이라
+// '+217 · 지난 학기 0' 줄이 모두 빠지고, 대신 KPI 칸 아래에 한 줄(noPreviousPlaysText)이 그렇다고 말한다.
 /**
  * @param {number | null | undefined} now
  * @param {number | null | undefined} before
@@ -294,6 +296,28 @@ export function kpiChangeText(now, before) {
 export function emptyViewChangeText(now, before, empty) {
 	if (empty && !before) return '';
 	return kpiChangeText(now, before);
+}
+
+// 지난 학기에 선곡이 없었다는 KPI 칸 아래의 한 줄(칸마다 '지난 학기 0'을 쓰는 대신):
+// '지난 학기(2025-2학기)에는 이 지기의 선곡이 없습니다.' 진행 중인 학기라 지난 학기도 같은 시점까지만
+// 셌으면(partial) '지난 학기(2025-2학기) 같은 시점까지는 …'. subject 는 누구의 선곡인지다:
+// club(전체), member(고른 지기), composer(작곡가 페이지의 전체), memberComposer(작곡가 페이지의 지기).
+// label 이 없거나 subject 를 모르면 ''이고 줄을 쓰지 않는다.
+const NO_PREVIOUS_PLAYS = {
+	club: '선곡이 없습니다.',
+	member: '이 지기의 선곡이 없습니다.',
+	composer: '이 작곡가의 선곡이 없습니다.',
+	memberComposer: '이 지기가 이 작곡가의 곡을 틀지 않았습니다.'
+};
+/**
+ * @param {{ label: string, subject: 'club' | 'member' | 'composer' | 'memberComposer', partial?: boolean }} options
+ */
+export function noPreviousPlaysText({ label, subject, partial = false }) {
+	const rest = Object.prototype.hasOwnProperty.call(NO_PREVIOUS_PLAYS, subject)
+		? NO_PREVIOUS_PLAYS[subject]
+		: '';
+	if (!label || !rest) return '';
+	return `지난 학기(${label})${partial ? ' 같은 시점까지는' : '에는'} ${rest}`;
 }
 
 // 다양성 칸(고른정도 0–1) 아래의 지난 학기 비교: '+4%p · 지난 학기 58%'. 칸처럼 먼저 각각을

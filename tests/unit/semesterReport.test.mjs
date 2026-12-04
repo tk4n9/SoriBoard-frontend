@@ -8,6 +8,7 @@ import {
 	formatChange,
 	kpiChangeText,
 	emptyViewChangeText,
+	noPreviousPlaysText,
 	evennessChangeText,
 	mixTable,
 	mixSubtitle,
@@ -144,6 +145,64 @@ test('emptyViewChangeText drops 0 · 지난 학기 0 from a 지기 with no plays
 	}
 	assert.equal(emptyViewChangeText(0, 0, false), '0 · 지난 학기 0');
 	assert.equal(emptyViewChangeText(1553, 645, false), '+908 · 지난 학기 645');
+});
+
+test('emptyViewChangeText also drops the lines when last 학기 had no plays (#290)', () => {
+	// 지난 학기의 요약이 0곡이면 그 수는 모두 0 이고, 페이지는 empty 에 previousEmpty 를 넘긴다
+	for (const now of [217, 72, 6, 0]) assert.equal(emptyViewChangeText(now, 0, true), '');
+	// 지난 학기에 조금이라도 틀었으면 페이지는 넘기지 않고 줄은 그대로다
+	assert.equal(emptyViewChangeText(217, 2, false), '+215 · 지난 학기 2');
+	assert.equal(emptyViewChangeText(0, 0, false), '0 · 지난 학기 0');
+});
+
+test('noPreviousPlaysText says once that last 학기 had no plays, for each subject', () => {
+	const label = '2025-2학기';
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'member' }),
+		'지난 학기(2025-2학기)에는 이 지기의 선곡이 없습니다.'
+	);
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'memberComposer' }),
+		'지난 학기(2025-2학기)에는 이 지기가 이 작곡가의 곡을 틀지 않았습니다.'
+	);
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'composer' }),
+		'지난 학기(2025-2학기)에는 이 작곡가의 선곡이 없습니다.'
+	);
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'club' }),
+		'지난 학기(2025-2학기)에는 선곡이 없습니다.'
+	);
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'member', partial: false }),
+		noPreviousPlaysText({ label, subject: 'member' })
+	);
+});
+
+test('noPreviousPlaysText says 같은 시점까지 for a running 학기', () => {
+	const label = '2025-2학기';
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'member', partial: true }),
+		'지난 학기(2025-2학기) 같은 시점까지는 이 지기의 선곡이 없습니다.'
+	);
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'memberComposer', partial: true }),
+		'지난 학기(2025-2학기) 같은 시점까지는 이 지기가 이 작곡가의 곡을 틀지 않았습니다.'
+	);
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'composer', partial: true }),
+		'지난 학기(2025-2학기) 같은 시점까지는 이 작곡가의 선곡이 없습니다.'
+	);
+	assert.equal(
+		noPreviousPlaysText({ label, subject: 'club', partial: true }),
+		'지난 학기(2025-2학기) 같은 시점까지는 선곡이 없습니다.'
+	);
+});
+
+test('noPreviousPlaysText writes nothing without a label or with an unknown subject', () => {
+	assert.equal(noPreviousPlaysText({ label: '', subject: 'member' }), '');
+	assert.equal(noPreviousPlaysText({ label: '2025-2학기', subject: 'toString' }), '');
+	assert.equal(noPreviousPlaysText({ label: '2025-2학기', subject: undefined }), '');
 });
 
 test('evennessChangeText compares the shown percentages with the previous 학기', () => {
