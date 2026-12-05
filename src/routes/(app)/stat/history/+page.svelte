@@ -267,12 +267,14 @@
 			});
 	}
 
-	// '더 보기'는 불러오는 동안 비활성이 되고, 다 받으면 사라지거나 '다시 시도'로 바뀌어 포커스를 잃는다.
+	// '더 보기'는 불러오는 동안 포커스를 지키도록 disabled 대신 aria-disabled 로 끄고(그동안 누르면 아무것도
+	// 하지 않는다), 다 받으면 사라지거나 '다시 시도'로 바뀌어 포커스를 잃는다.
 	// 그래서 새로 온 첫 행의 타임 링크로(실패하면 '다시 시도'로) 포커스를 옮긴다. 그 사이 다른 곳을
 	// 골랐거나 필터를 바꿨으면 그대로 둔다.
 	let listCard;
 	let moreBar;
 	async function loadMore() {
+		if (loading || restLoading) return;
 		const first = rows.length;
 		if (!(await load(true))) return;
 		await focusLoaded(first);
@@ -288,11 +290,12 @@
 
 	// '모두 보기': 남은 선곡을 CSV 저장과 같은 크기(EXPORT_PAGE_SIZE)의 쪽으로 끝까지 불러온다. 인쇄와
 	// 브라우저 찾기가 목록 전체를 보게 한다. 필터를 바꾸면(load 가 false) 멈추고, 한 쪽이 실패하면 받은
-	// 행을 남긴 채 '더 보기'의 '다시 시도'를 둔다. 도는 동안 단추는 둘 다 비활성(쪽 사이에 loading 이
-	// 잠깐 false 가 되어도 그렇다).
+	// 행을 남긴 채 '더 보기'의 '다시 시도'를 둔다. 도는 동안 단추는 둘 다 aria-disabled 로 비활성(쪽 사이에
+	// loading 이 잠깐 false 가 되어도 그렇다).
 	let restLoading = false;
 	let restRun = 0;
 	async function loadRest() {
+		if (loading || restLoading) return;
 		const run = ++restRun;
 		const first = rows.length;
 		restLoading = true;
@@ -322,11 +325,12 @@
 
 	// 클럽 몫의 '다시 시도': 보이는 목록의 클럽 수만 그 목록의 쿼리로 다시 묻는다(늘 서버에, 실패는 기억하지 않는다).
 	// 새 목록이 끊도록 지금의 clubAbort 신호를 쓰고, 답은 그 목록이 아직 보일 때만 적는다. 묻는 동안 단추는
-	// 비활성이다. 또 실패하면 단추에 있던 포커스를 단추로 되돌리고(목록의 '다시 시도'와 같다), 몫이 오면 단추가
+	// 포커스를 지킨 채 aria-disabled 로 비활성이다(누르면 아무것도 하지 않는다). 또 실패하면 단추에 있던 포커스를 단추로 되돌리고(목록의 '다시 시도'와 같다), 몫이 오면 단추가
 	// 사라지므로 목록 카드로 옮긴다.
 	/** @type {HTMLButtonElement | null} */
 	let clubRetryButton = null;
 	async function retryClub(e) {
+		if (clubRetrying) return;
 		const hadFocus = document.activeElement === e.currentTarget;
 		const id = shownList;
 		const query = shownClubQuery;
@@ -557,8 +561,10 @@
 	let exportButton;
 
 	async function exportCsv() {
+		if (exporting) return;
 		const wanted = filter();
-		// 저장하는 동안 단추가 비활성이 되어 포커스를 잃으므로, 단추에 있었으면 끝난 뒤 돌려준다.
+		// 저장하는 동안 단추는 포커스를 지키도록 aria-disabled 로 끈다. 그 사이 필터를 바꾸면(replacing) 진짜
+		// disabled 가 되어 포커스를 잃으므로, 단추에 있었으면 끝난 뒤 돌려준다.
 		const hadFocus = document.activeElement === exportButton;
 		// 파일 이름에 누른 때의 기간·지기와 그 밖의 조건(id 필터, 신청곡, 검색어)을 넣는다(statFileName.js).
 		const filename = downloadName(
@@ -786,7 +792,7 @@
 						class="tool-btn"
 						bind:this={clubRetryButton}
 						on:click={retryClub}
-						disabled={clubRetrying}
+						aria-disabled={clubRetrying ? 'true' : undefined}
 						aria-label="클럽 몫 다시 시도">다시 시도</button
 					>{/if}
 			{/if}
@@ -801,7 +807,8 @@
 				class="tool-btn"
 				bind:this={exportButton}
 				on:click={exportCsv}
-				disabled={!count || exporting || replacing}
+				disabled={!count || replacing}
+				aria-disabled={exporting ? 'true' : undefined}
 				title="조건에 맞는 선곡을 모두 CSV로 저장"
 			>
 				{exporting
@@ -889,7 +896,11 @@
 					aria-describedby="more-error">다시 시도</button
 				>
 			{:else if hasMore}
-				<button class="tool-btn" on:click={loadMore} disabled={loading || restLoading}>
+				<button
+					class="tool-btn"
+					on:click={loadMore}
+					aria-disabled={loading || restLoading ? 'true' : undefined}
+				>
 					{loading && !restLoading ? '불러오는 중...' : '더 보기'}
 				</button>
 				<!-- 한 학기쯤(SHOW_ALL_LIMIT 곡 이하)의 목록만: 수천 곡을 한 페이지에 쌓지 않는다 -->
@@ -897,7 +908,7 @@
 					<button
 						class="tool-btn"
 						on:click={loadRest}
-						disabled={loading || restLoading}
+						aria-disabled={loading || restLoading ? 'true' : undefined}
 						title="남은 선곡을 모두 불러오기"
 					>
 						{restLoading
@@ -1025,7 +1036,10 @@
 		font-size: var(--small-medium-font-size, 13px);
 		color: var(--gray-gray-950, #1a1a1a);
 	}
-	.tool-btn:disabled {
+	/* 일하는 동안의 단추(더 보기·모두 보기·CSV 저장·클럽 몫 다시 시도)는 포커스를 지키려 disabled 대신
+	   aria-disabled 로 끈다: 같은 모습으로 보인다 */
+	.tool-btn:disabled,
+	.tool-btn[aria-disabled='true'] {
 		cursor: default;
 		opacity: 0.6;
 	}
