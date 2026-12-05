@@ -256,6 +256,9 @@
 		align-items: center;
 		justify-content: center;
 		height: 340px;
+		padding: 0 12px;
+		text-align: center;
+		word-break: keep-all; /* 한 낱말 안에서 줄을 바꾸지 않는다(#263의 표와 같다) */
 		color: var(--gray-gray-500, #9f9f9f);
 		font-family: var(--medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--medium-font-size, 16px);
