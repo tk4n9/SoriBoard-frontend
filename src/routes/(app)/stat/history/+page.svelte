@@ -490,11 +490,13 @@
 	});
 	// 선곡 기록을 떠나면(작곡가·통계·학기 결산 링크) 아직 기다리던 목록·클럽 수 요청을 끊어 다음 화면의 요청이
 	// 먼저 가게 한다. requestId 를 올려 두므로 끊긴 요청의 catch 는 아무것도 적지 않고, '모두 보기'도 멈춘다.
+	// CSV 저장도 멈춘다: 떠난 뒤에 파일이 내려받아지지 않는다.
 	onDestroy(() => {
 		++requestId;
 		++restRun;
 		listAbort.abort();
 		clubAbort.abort();
+		exportAbort.abort();
 	});
 
 	function onSearch() {
@@ -559,6 +561,8 @@
 	let userName = ''; // 고른 지기의 이름(MemberSelect)
 	let users = []; // MemberSelect 가 받은 지기 목록(표의 지기 이름 링크가 이름을 id 로 잇는다)
 	let exportButton;
+	// 페이지를 떠날 때(onDestroy)만 끊는다. 그 뒤에는 새 저장을 시작할 페이지가 없으므로 하나로 넉넉하다.
+	const exportAbort = new AbortController();
 
 	async function exportCsv() {
 		if (exporting) return;
@@ -581,11 +585,13 @@
 		exported = 0;
 		exportTotal = count ?? 0;
 		exportError = '';
+		const { signal } = exportAbort;
 		try {
 			const plays = await fetchAllPlays(
 				async (from) => {
 					const res = await fetch(
-						`/api/plays?${playsParams(wanted, current, from, EXPORT_PAGE_SIZE)}`
+						`/api/plays?${playsParams(wanted, current, from, EXPORT_PAGE_SIZE)}`,
+						{ signal }
 					);
 					if (!res.ok) throw new Error(`plays ${res.status}`);
 					return res.json();
@@ -595,8 +601,11 @@
 					exportTotal = total;
 				}
 			);
+			// 마지막 쪽을 받은 뒤 떠났어도 내려받지 않는다.
+			if (signal.aborted) return;
 			downloadCsvTable(filename, PLAY_CSV_HEADERS, plays.map(playCsvRow));
 		} catch (e) {
+			if (signal.aborted) return; // 페이지를 떠나 끊었다: 알릴 곳이 없다.
 			console.error('선곡 기록 CSV 저장 실패', e);
 			exportError = 'CSV를 만들지 못했습니다.';
 		} finally {
