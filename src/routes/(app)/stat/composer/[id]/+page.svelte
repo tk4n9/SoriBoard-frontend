@@ -85,7 +85,12 @@
 		firstsByCountHref,
 		cardHref
 	} from '$lib/statQuery.js';
-	import { loadStatusText, withPreviousFailure, withFailedLines } from '$lib/statCards.js';
+	import {
+		failedCardNames,
+		loadStatusText,
+		withPreviousFailure,
+		withFailedLines
+	} from '$lib/statCards.js';
 	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import {
@@ -444,14 +449,33 @@
 	}
 	function retryWhole(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
+		reloadWhole();
+	}
+	function reloadWhole() {
 		wholeFor = composerId;
 		wholeError = false;
 		loadWhole(composerId, generation);
 	}
 	function retryComposer(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
+		reloadComposer();
+	}
+	function reloadComposer() {
 		composerError = '';
 		loadComposer(composerId, generation);
+	}
+	// '모두 다시 시도'(통계와 같다): 실패한 카드를 모두 한 번에, 카드의 '다시 시도'처럼 다시 부른다(불러온 카드는
+	// 그대로). 실패한 작곡가 정보·지난 학기 수치·전체 기록·클럽 몫·순위도 제 단추처럼 함께 부른다. 요약이 실패했으면
+	// 클럽 몫·순위의 줄이 없고(clubShareFailed, rankLineFailed) 요약의 '다시 시도'가 그 둘을 함께 부르므로 두 번
+	// 부르지 않는다. 줄은 누르자마자 사라지므로 포커스를 h1 으로 옮긴다(retryComposer 와 같다).
+	function retryAll() {
+		heading?.focus();
+		if (composerError) reloadComposer();
+		if (previousShownFailed) reloadPrevious();
+		if (wholeFailed) reloadWhole();
+		if (clubShareFailed) loadClubSummary(composerId, cardGeneration);
+		if (rankLineFailed) loadRank(cardGeneration);
+		for (const key of CARD_KEYS.filter((key) => errors[key])) retry(key);
 	}
 	// 빈 기간에서 기간만 전체 기간으로 넓힌다. 기간 select 로 고른 것과 같다(단추가 사라지므로 포커스는 h1 으로)
 	function widenPeriod(e) {
@@ -758,6 +782,9 @@
 	// 오지 않은 첫 요청의 응답까지 버려진다. 단추는 사라지므로 포커스는 h1 으로 옮긴다(retryComposer 와 같다).
 	function retryPrevious(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
+		return reloadPrevious();
+	}
+	function reloadPrevious() {
 		const failed = previousFailed;
 		const rankAgain = previousRankFailed;
 		previousFailed = [];
@@ -1087,6 +1114,10 @@
 		['genres', '장르별 분포'],
 		['firstWorks', '처음 튼 곡']
 	];
+	// 실패한 카드의 이름(불러오는 동안은 비어 있다). 둘 이상이면 '모두 다시 시도' 줄을 보인다(하나면 카드의 단추로
+	// 족하다, 통계와 같다). 줄은 카드 위 '모든 차트 표로 보기'의 줄에 있어 선곡이 없는 기간에는 보이지 않는다.
+	$: failedNames = failedCardNames(loading, errors, cardNames);
+	$: retryAllShown = failedNames.length >= 2;
 	// 지난 학기 수치가 실패했다는 말은 KPI 칸 아래 줄과 같은 조건으로 붙인다. 작곡가 정보(KPI 칸 위)와
 	// 전체 기록(그 아래)이 실패했다는 말도 화면의 줄과 같은 조건으로, 페이지 순서대로 앞뒤에 붙인다.
 	$: loadStatus = withFailedLines(
@@ -1095,7 +1126,7 @@
 				? ''
 				: summary?.total_plays === 0
 					? emptyState.text
-					: loadStatusText(loading, errors, cardNames),
+					: loadStatusText(loading, errors, cardNames, { retryAll: retryAllShown }),
 			previousShownFailed ? semesterLabel(previousTarget) : ''
 		),
 		{
@@ -1470,6 +1501,13 @@
 		{:else}
 			<!-- 키보드·화면 낭독기로 모든 차트를 한 번에 표로 읽는다(카드마다 '표로 보기'를 누르지 않고, 통계와 같다) -->
 			<div class="view-row">
+				<!-- 백엔드가 잠시 멈추면 카드가 모두 실패한다: 카드마다 누르지 않고 한 번에 다시 부른다(통계와 같다) -->
+				{#if retryAllShown}
+					<p class="retry-all">
+						카드 {failedNames.length.toLocaleString()}개를 불러오지 못했습니다.
+						<button class="tool-btn" on:click={retryAll}>모두 다시 시도</button>
+					</p>
+				{/if}
 				<button
 					class="tool-btn"
 					class:active={allTables}
@@ -1862,7 +1900,16 @@
 	.view-row {
 		display: flex;
 		justify-content: flex-end;
+		align-items: center;
+		gap: 8px;
 		margin: -8px 0 8px;
+	}
+	/* '모두 다시 시도' 줄: 왼쪽에, KPI 칸 아래 실패 줄(.kpi-error)과 같은 색·글꼴로(통계와 같다) */
+	.retry-all {
+		margin: 0 auto 0 0;
+		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
+		font-size: var(--small-medium-font-size, 13px);
+		color: var(--danger-fg, #9f2436);
 	}
 	/* 통계의 안내와 같다 */
 	.drill-hint {

@@ -37,7 +37,12 @@
 		bucketHistoryLinks
 	} from '$lib/playHistory.js';
 	import { DRILL_CARDS, WORKS_LIMIT } from '$lib/statDrill.js';
-	import { loadStatusText, withPreviousFailure, withFailedLines } from '$lib/statCards.js';
+	import {
+		failedCardNames,
+		loadStatusText,
+		withPreviousFailure,
+		withFailedLines
+	} from '$lib/statCards.js';
 	import { pageTitle } from '$lib/statTitle.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
@@ -471,6 +476,9 @@
 	let kpiRow;
 	function retry(key, e, target) {
 		if (document.activeElement === e.currentTarget) target?.focus();
+		reloadCard(key);
+	}
+	function reloadCard(key) {
 		loading[key] = true;
 		errors[key] = '';
 		loadCard(key, generation);
@@ -521,6 +529,18 @@
 					data[key] = { current, previous: null, previousError: e };
 				});
 		}
+	}
+
+	// '모두 다시 시도'(통계와 같다): 실패한 카드를 모두 한 번에, 카드의 '다시 시도'처럼 다시 부른다(불러온 카드는
+	// 그대로). 실패한 지난 학기 수치·클럽 몫과 취향의 클럽 작곡가도 제 단추처럼 함께 부른다. 요약이 실패했으면 그
+	// 둘의 줄이 없고(previousFailed 의 'clubSummary', clubShareFailed) 요약의 '다시 시도'가 클럽 요약을 함께
+	// 부르므로 두 번 부르지 않는다. 줄은 누르자마자 사라지므로 포커스를 KPI 줄로 옮긴다(retryPrevious 와 같다).
+	function retryAll() {
+		kpiRow?.focus();
+		if (previousFailed.length) retryPrevious();
+		if (clubShareFailed) loadClubSummary(generation);
+		if (clubComposersError && !errors.composers) loadClubComposers(generation);
+		for (const key of CARD_KEYS.filter((key) => errors[key])) reloadCard(key);
 	}
 
 	function choose(next) {
@@ -1122,6 +1142,14 @@
 		['firstComposers', '처음 튼 작곡가'],
 		['firstWorks', '처음 튼 곡']
 	];
+	// 실패한 카드의 이름(불러오는 동안은 비어 있다, 로드 상태와 같은 카드). 둘 이상이면 '모두 다시 시도' 줄을
+	// 보인다(하나면 카드의 단추로 족하다, 통계와 같다). 선곡이 없는 학기면 카드가 없으므로 두지 않는다.
+	$: failedNames = failedCardNames(
+		{ ...loading, taste: tasteLoading },
+		{ ...errors, taste: tasteError },
+		cardNames
+	);
+	$: retryAllShown = !empty && failedNames.length >= 2;
 	// 화면 낭독기에 알릴 로드 상태(통계와 같다): 학기 목록이 실패하면 그 말을, 학기를 고르기 전과
 	// 카드를 불러오는 동안은 비우고, 다 끝나면 실패한 카드의 이름이나 다 불러왔음을, 선곡이 없는
 	// 학기면 빈 결산의 말을 한다. 지난 학기 수치가 실패했다는 말은 KPI 칸 아래 줄과 같은 조건으로 붙인다.
@@ -1136,7 +1164,8 @@
 						: loadStatusText(
 								{ ...loading, taste: tasteLoading },
 								{ ...errors, taste: tasteError },
-								cardNames
+								cardNames,
+								{ retryAll: retryAllShown }
 							),
 			previousFailed.length ? previousLabel : ''
 		),
@@ -1292,6 +1321,13 @@
 				<button class="tool-btn" on:click={retryPrevious} aria-label="지난 학기 수치 다시 시도">
 					다시 시도
 				</button>
+			</p>
+		{/if}
+		<!-- 백엔드가 잠시 멈추면 카드가 모두 실패한다: 카드마다 누르지 않고 한 번에 다시 부른다(통계와 같다, 인쇄에는 없다) -->
+		{#if retryAllShown}
+			<p class="retry-all">
+				카드 {failedNames.length.toLocaleString()}개를 불러오지 못했습니다.
+				<button class="tool-btn" on:click={retryAll}>모두 다시 시도</button>
 			</p>
 		{/if}
 		<!-- 진행 중인 학기는 지난 학기도 같은 시점까지만 세므로(span) 그 날짜를 적는다(통계와 같은 말, 인쇄에도
@@ -1745,7 +1781,8 @@
 	}
 	.empty-hint.error,
 	.placeholder.error,
-	.kpi-error {
+	.kpi-error,
+	.retry-all {
 		color: var(--danger-fg, #9f2436);
 	}
 	/* 다른 통계 페이지(SpellingVariants.svelte)의 단추와 같은 모양 */
@@ -1769,7 +1806,8 @@
 		cursor: default;
 	}
 	.empty-hint .tool-btn,
-	.kpi-error .tool-btn {
+	.kpi-error .tool-btn,
+	.retry-all .tool-btn {
 		margin-left: 8px;
 	}
 	.kpi-row {
@@ -1834,6 +1872,7 @@
 		margin-bottom: 0;
 	}
 	.kpi-error,
+	.retry-all,
 	.kpi-note {
 		margin: -8px 0 16px;
 		text-align: center;
@@ -1982,6 +2021,7 @@
 			padding: 0;
 		}
 		.controls,
+		.retry-all,
 		.tool-btn,
 		.note-link,
 		.more-note {
