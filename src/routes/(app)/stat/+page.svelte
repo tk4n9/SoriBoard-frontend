@@ -105,7 +105,8 @@
 		firstIdSet,
 		firstsTable,
 		ongoingText,
-		upcomingText
+		upcomingText,
+		semesterUpcoming
 	} from '$lib/semesterReport.js';
 	import {
 		hasPeriodStart,
@@ -292,12 +293,14 @@
 	// 견습 포함이 꺼져 있으면 그 지기가 견습으로 든 타임까지 센 선곡(menteeSummary)도 붙인다.
 	// 기간이 전체 기록이 아니면 기간 없이 같은 보기의 총 선곡(wholeSummary)도 붙인다.
 	$: wholeRecord = period === ALL || (period === CUSTOM && !customStart && !customEnd);
+	// 아직 시작하지 않은 학기(머리말의 '시작 전', upcoming)면 전체·개인 모두 그렇다고만 한다.
 	$: emptyState = emptyPeriodState(
 		{
 			wholePeriod: period === ALL,
 			wholeRecord,
 			individual: scope === 'individual',
-			includeMentees
+			includeMentees,
+			upcoming: !!upcoming
 		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays,
@@ -426,7 +429,8 @@
 	const previousOf = (p, list) => {
 		if (p === CURRENT) return semesterBefore(semesterOf(startDate), list);
 		const chosen = list.find((s) => String(s.id) === p);
-		return chosen ? previousSemester(chosen, list) : null;
+		// 아직 시작하지 않은 학기는 견줄 것이 없다(학기 결산과 같다): 지난 학기를 부르지도 보이지도 않는다.
+		return chosen && !semesterUpcoming(chosen, endDate) ? previousSemester(chosen, list) : null;
 	};
 	// 진행 중인 학기(이번 학기, 또는 오늘이 든 학기)와 견줄 앞 학기의 같은 기간(statBucket.js). 끝난 학기를
 	// 고르면 null 이고 앞 학기 전체와 견준다. endDate 는 처음 연 날이다(머리말의 '진행 중'과 같다).

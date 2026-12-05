@@ -697,6 +697,66 @@ test('emptyPeriodState: 전체 기간 or an empty 직접 지정 ignores the 전�
 	}
 });
 
+const UPCOMING = { ...SEMESTER, upcoming: true };
+
+test('emptyPeriodText: a 학기 not yet begun says so in 전체 and 개인', () => {
+	for (const individual of [false, true])
+		for (const includeMentees of [false, true])
+			assert.equal(
+				emptyPeriodText({ wholePeriod: false, individual, includeMentees, upcoming: true }),
+				'아직 시작하지 않은 학기입니다.'
+			);
+});
+
+test('emptyPeriodState: a 학기 not yet begun names 전체 기간 only, in 전체 and 개인', () => {
+	for (const individual of [false, true]) {
+		assert.deepEqual(emptyPeriodState({ ...UPCOMING, individual }, 2887, 591, 5755), {
+			text: '아직 시작하지 않은 학기입니다 · 전체 기간 5,755곡',
+			widenPeriod: true,
+			widenScope: false,
+			widenMentees: false
+		});
+		assert.deepEqual(
+			emptyPeriodState({ ...UPCOMING, individual, includeMentees: true }, 2887, 591, 5755),
+			{
+				text: '아직 시작하지 않은 학기입니다 · 전체 기간 5,755곡',
+				widenPeriod: true,
+				widenScope: false,
+				widenMentees: false
+			}
+		);
+	}
+});
+
+test('emptyPeriodState: a 학기 not yet begun with 전체 기간 empty offers nothing', () => {
+	for (const individual of [false, true])
+		assert.deepEqual(emptyPeriodState({ ...UPCOMING, individual }, 0, 0, 0), {
+			text: '아직 시작하지 않은 학기입니다.',
+			widenPeriod: false,
+			widenScope: false,
+			widenMentees: false
+		});
+});
+
+test('emptyPeriodState: a 학기 not yet begun without the 전체 기간 count keeps the button', () => {
+	for (const individual of [false, true])
+		for (const wholeCount of [null, undefined])
+			assert.deepEqual(emptyPeriodState({ ...UPCOMING, individual }, 2887, 591, wholeCount), {
+				text: '아직 시작하지 않은 학기입니다.',
+				widenPeriod: true,
+				widenScope: false,
+				widenMentees: false
+			});
+});
+
+test('emptyPeriodState: upcoming false is the same as omitting it', () => {
+	for (const individual of [false, true])
+		assert.deepEqual(
+			emptyPeriodState({ ...SEMESTER, individual, upcoming: false }, 2887, 591, 5486),
+			emptyPeriodState({ ...SEMESTER, individual }, 2887, 591, 5486)
+		);
+});
+
 test('withEmptyPeriod: while cards load the status stays empty', () => {
 	assert.equal(withEmptyPeriod('', '이 기간에는 선곡이 없습니다.'), '');
 });

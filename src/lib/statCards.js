@@ -115,11 +115,18 @@ export function withPreviousFailure(status, label) {
 // 고른 기간에 선곡이 없을 때 통계가 카드 대신 보이는 말(작곡가 페이지·학기 결산과 같은 말투). 전체 기간이면 '아직'.
 // 개인에서는 그 지기의 선곡만 센 요약이므로 이 지기가 튼 곡이 없다고 한다. 견습 포함은 그 지기가 견습으로 든
 // 타임도 세므로 '지기·견습으로'라고 한다(학기 결산의 reportEmptyText 와 같은 말).
+// 아직 시작하지 않은 학기(upcoming)면 전체·개인 모두 그렇다고만 한다(선곡 기록의 emptyListText 와 같은 말).
 /**
- * @param {{ wholePeriod: boolean, individual: boolean, includeMentees?: boolean }} view
+ * @param {{ wholePeriod: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean }} view
  * @returns {string}
  */
-export function emptyPeriodText({ wholePeriod, individual, includeMentees = false }) {
+export function emptyPeriodText({
+	wholePeriod,
+	individual,
+	includeMentees = false,
+	upcoming = false
+}) {
+	if (upcoming) return '아직 시작하지 않은 학기입니다.';
 	const when = wholePeriod ? '아직' : '이 기간에는';
 	if (!individual) return `${when} 선곡이 없습니다.`;
 	return `${when} 이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}튼 곡이 없습니다.`;
@@ -135,24 +142,30 @@ export function emptyPeriodText({ wholePeriod, individual, includeMentees = fals
 // 기간 없이 같은 보기(같은 범위·지기·견습 포함)의 총 선곡 수(wholeCount)가 0 이면 '전체 기간에서 보기'는
 // 보이지 않고, 0 보다 크면 '· 전체 기간 230곡'을 견습의 수 뒤, 클럽의 수 앞에 넣는다(단추의 차례).
 // 모르면(불러오는 중·실패) 위의 말과 단추 그대로이고, 기간이 이미 전체 기록이면 그 수는 쓰지 않는다.
+// 아직 시작하지 않은 학기(upcoming)면 아무도 틀 수 없었으므로 '아직 시작하지 않은 학기입니다'에
+// '· 전체 기간 N곡'만 위의 규칙대로 붙이고, '전체 통계 보기'·'견습 포함해 보기'는 보이지 않는다.
 /**
- * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean }} view
+ * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean }} view
  * @param {number | null | undefined} clubCount 같은 기간(지기 없이) 클럽의 총 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 이 지기의 견습 포함 총 선곡 수
  * @param {number | null | undefined} [wholeCount] 기간 없이 같은 보기의 총 선곡 수
  * @returns {{ text: string, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
  */
 export function emptyPeriodState(
-	{ wholePeriod, wholeRecord, individual, includeMentees },
+	{ wholePeriod, wholeRecord, individual, includeMentees, upcoming = false },
 	clubCount,
 	menteeCount,
 	wholeCount
 ) {
-	const plain = emptyPeriodText({ wholePeriod, individual, includeMentees });
+	const plain = emptyPeriodText({ wholePeriod, individual, includeMentees, upcoming });
 	const widenPeriod = !wholeRecord && wholeCount !== 0;
-	const widenScope = individual && clubCount !== 0;
+	const widenScope = !upcoming && individual && clubCount !== 0;
 	const widenMentees =
-		individual && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
+		!upcoming &&
+		individual &&
+		!includeMentees &&
+		typeof menteeCount === 'number' &&
+		menteeCount > 0;
 	const withMentees = widenMentees
 		? `${plain.replace(/\.$/, '')} · 견습으로 ${menteeCount.toLocaleString()}곡.`
 		: plain;
