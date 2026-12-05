@@ -64,7 +64,7 @@
 			aria-pressed={sorted}
 			on:click={() => (sorted = !sorted)}
 			title={`${sortLabel}으로 보기`}
-			aria-label={`${title} ${sortLabel}으로 보기`}
+			aria-label={`${title} ${sortLabel}`}
 		>
 			{sortLabel}
 		</button>

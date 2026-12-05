@@ -1595,7 +1595,7 @@
 								aria-pressed={card.sorted}
 								on:click={() => toggleFirstsByCount(card.key)}
 								title="많이 튼 순으로 보기"
-								aria-label={`${card.title} 많이 튼 순으로 보기`}
+								aria-label={`${card.title} 많이 튼 순`}
 							>
 								많이 튼 순
 							</button>
