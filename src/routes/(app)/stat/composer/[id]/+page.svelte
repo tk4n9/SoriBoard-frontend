@@ -39,6 +39,7 @@
 	import {
 		previousSemester,
 		emptyViewChangeText,
+		comparesWithPrevious,
 		noPreviousPlaysText,
 		rankChangeTable,
 		rankNotes,
@@ -1428,8 +1429,9 @@
 		{/if}
 		<!-- 진행 중인 학기는 앞 학기도 같은 시점까지만 세므로(previousSpanRange) 그 날짜를 적는다(통계·학기 결산과
 		     같은 말). 날짜를 셀 수 없으면 앞 학기 전체와 견주므로 그렇다고 적는다.
-		     이번 학기는 늘 오늘까지라 진행 중이다(머리말의 '진행 중' 칸은 학기를 고를 때만 보인다). -->
-		{#if (ongoing || period === CURRENT) && previousTarget}
+		     이번 학기는 늘 오늘까지라 진행 중이다(머리말의 '진행 중' 칸은 학기를 고를 때만 보인다).
+		     KPI 칸이 지난 학기와 견줄 때만 쓴다: 지기가 이 보기에도 지난 학기에도 튼 곡이 없으면 빠진다(comparesWithPrevious). -->
+		{#if (ongoing || period === CURRENT) && previousTarget && comparesWithPrevious(individualEmpty, previousSummary?.total_plays)}
 			<p class="kpi-note">
 				{#if previousSpanRange}
 					진행 중인 학기입니다. 지난 학기({semesterLabel(previousTarget)})는 같은 시점까지({periodRangeText(

@@ -8,6 +8,7 @@ import {
 	formatChange,
 	kpiChangeText,
 	emptyViewChangeText,
+	comparesWithPrevious,
 	noPreviousPlaysText,
 	evennessChangeText,
 	mixTable,
@@ -153,6 +154,19 @@ test('emptyViewChangeText also drops the lines when last 학기 had no plays (#2
 	// 지난 학기에 조금이라도 틀었으면 페이지는 넘기지 않고 줄은 그대로다
 	assert.equal(emptyViewChangeText(217, 2, false), '+215 · 지난 학기 2');
 	assert.equal(emptyViewChangeText(0, 0, false), '0 · 지난 학기 0');
+});
+
+test('comparesWithPrevious is false only when a 지기 has no plays now and none last 학기 (#307)', () => {
+	// 칸마다 지난 학기 줄이 빠지므로 '진행 중인 학기 … 셌습니다' 줄도 쓰지 않는다
+	assert.equal(comparesWithPrevious(true, 0), false);
+	// 지난 학기에 틀었으면 '-217 · 지난 학기 217'과 견준다
+	assert.equal(comparesWithPrevious(true, 217), true);
+	// 지난 학기 요약을 아직 모르면(불러오는 중·실패) 지금 그대로 견준다고 본다
+	assert.equal(comparesWithPrevious(true, null), true);
+	assert.equal(comparesWithPrevious(true, undefined), true);
+	// 빈 개인 보기가 아니면(선곡이 있거나 전체 보기) 늘 견준다
+	assert.equal(comparesWithPrevious(false, 0), true);
+	assert.equal(comparesWithPrevious(false, 1895), true);
 });
 
 test('noPreviousPlaysText says once that last 학기 had no plays, for each subject', () => {

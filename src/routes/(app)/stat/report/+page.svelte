@@ -85,6 +85,7 @@
 		semesterUpcoming,
 		reportEmptyText,
 		emptyViewChangeText,
+		comparesWithPrevious,
 		noPreviousPlaysText,
 		evennessChangeText,
 		eraPair,
@@ -1332,8 +1333,9 @@
 			</p>
 		{/if}
 		<!-- 진행 중인 학기는 지난 학기도 같은 시점까지만 세므로(span) 그 날짜를 적는다(통계와 같은 말, 인쇄에도
-		     남는다). 날짜를 셀 수 없으면 지난 학기 전체와 견주므로 그렇다고 적는다 -->
-		{#if ongoing && previousLabel && !empty}
+		     남는다). 날짜를 셀 수 없으면 지난 학기 전체와 견주므로 그렇다고 적는다. KPI 칸이 지난 학기와 견줄 때만
+		     쓴다: 지기가 이 학기에도 지난 학기에도 튼 곡이 없으면 빠진다(comparesWithPrevious, 빈 전체 결산에는 남는다) -->
+		{#if ongoing && previousLabel && comparesWithPrevious(individualEmpty, previousSummary?.total_plays)}
 			<p class="kpi-note">
 				{#if span}
 					진행 중인 학기입니다. 지난 학기({previousLabel})는 같은 시점까지({periodRangeText(span)})

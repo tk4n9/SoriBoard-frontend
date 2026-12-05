@@ -301,6 +301,16 @@ export function emptyViewChangeText(now, before, empty) {
 	return kpiChangeText(now, before);
 }
 
+// KPI 칸이 지난 학기와 견주는지: 지기가 이 보기에도 지난 학기에도 튼 곡이 없으면(emptyViewChangeText 가 줄을 모두 뺀다) 아니다.
+// 지난 학기 요약을 아직 모르면(null) 견준다고 본다. 페이지는 '진행 중인 학기입니다 … 셌습니다' 줄을 이때만 쓴다.
+/**
+ * @param {boolean} individualEmpty
+ * @param {number | null | undefined} previousTotal
+ */
+export function comparesWithPrevious(individualEmpty, previousTotal) {
+	return !(individualEmpty && previousTotal === 0);
+}
+
 // 지난 학기에 선곡이 없었다는 KPI 칸 아래의 한 줄(칸마다 '지난 학기 0'을 쓰는 대신):
 // '지난 학기(2025-2학기)에는 이 지기의 선곡이 없습니다.' 진행 중인 학기라 지난 학기도 같은 시점까지만
 // 셌으면(partial) '지난 학기(2025-2학기) 같은 시점까지는 …'. subject 는 누구의 선곡인지다:
