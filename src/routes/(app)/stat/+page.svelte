@@ -544,11 +544,14 @@
 	// 클럽의 요약은 지기를 뺀 같은 기간으로 요약과 함께 부르고, 실패하면 줄 대신 KPI 칸 아래에 그렇다고 쓴다.
 	let clubSummary = null;
 	let clubFailed = false;
+	// 아직 시작하지 않은 학기(머리말의 '시작 전')면 빈 줄은 클럽·견습 수를 쓰지 않으므로 묻지 않는다.
+	// 부르는 그때의 기간·학기 목록으로 잰다: 목록이 아직 없으면 모르므로 지금처럼 묻는다.
+	const upcomingNow = () => !!upcomingText(semesterRangeOf(period, semesters), endDate);
 	async function loadClubSummary() {
 		const id = requests.begin(['clubSummary']);
 		clubSummary = null;
 		clubFailed = false;
-		if (scope !== 'individual' || !userId) return;
+		if (scope !== 'individual' || !userId || upcomingNow()) return;
 		try {
 			const result = await getJson('summary', {}, false, requests.signal(id, ['clubSummary']));
 			if (requests.isLatest('clubSummary', id)) clubSummary = result;
@@ -580,7 +583,7 @@
 	async function loadMenteeSummary() {
 		const id = requests.begin(['menteeSummary']);
 		menteeSummary = null;
-		if (scope !== 'individual' || !userId || includeMentees) return;
+		if (scope !== 'individual' || !userId || includeMentees || upcomingNow()) return;
 		try {
 			const result = await getJson(
 				'summary',

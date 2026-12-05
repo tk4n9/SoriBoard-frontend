@@ -171,7 +171,10 @@
 			clubRetrying = false;
 		}
 		const clubSignal = clubAbort.signal;
-		const clubQuery = more ? null : clubPlaysParams(wanted, current);
+		// 아직 시작하지 않은 학기면 빈 목록의 말이 클럽 수를 쓰지 않으므로 묻지 않는다(지기를 고르지 않은 때와
+		// 같다). 이때의 기간·학기 목록으로 잰다: 목록이 아직 없으면 모르므로 지금처럼 묻는다.
+		const upcomingNow = !!upcomingText(semesterRangeOf(period, semesters), current.end);
+		const clubQuery = more || upcomingNow ? null : clubPlaysParams(wanted, current);
 		/** @type {number | null | undefined} undefined: 아직 답이 없다 */
 		let club = clubQuery ? undefined : null;
 		let clubError = false;

@@ -445,7 +445,8 @@
 		if (scope === 'individual' && !userId) return;
 		for (const key of CARD_KEYS) loadCard(key, gen);
 		if (scope === 'individual') {
-			loadClubSummary(gen);
+			// 시작 전인 학기의 빈 말은 클럽 수를 쓰지 않으므로 묻지 않는다(지난 학기와 같은 시험).
+			if (!semesterUpcoming(semester, today)) loadClubSummary(gen);
 			if (previous) loadPreviousClubSummary(gen);
 		}
 	}

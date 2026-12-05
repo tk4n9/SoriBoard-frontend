@@ -252,7 +252,7 @@
 				data[key] = result;
 				appliedFilters = result.filters;
 				if (key === 'summary' && result.total_plays === 0 && userId) {
-					if (!includeMentees) loadMenteeSummary(id, gen);
+					if (!includeMentees && !upcomingNow()) loadMenteeSummary(id, gen);
 					if (!composerIsWholeRecord({ period, start: customStart, end: customEnd }))
 						loadMemberWhole(id, gen);
 				}
@@ -341,6 +341,9 @@
 	// 한 번 더 센다: 견습으로 들어간 타임에서 튼 곡이 있으면 빈 보기의 말에 '· 견습으로 100곡'과 '견습 포함해 보기'를
 	// 단다(composerEmptyText, 학기 결산과 같다). 카드가 아니다: 실패하면 수만 없다(클럽 요약과 같다).
 	let menteeSummary = null;
+	// 아직 시작하지 않은 학기(머리말의 '시작 전')인가: 부르는 그때의 기간·학기 목록으로 잰다. 목록이 아직
+	// 없으면 모르므로 false 이고, 순위·클럽·견습 수를 지금처럼 묻는다.
+	const upcomingNow = () => !!upcomingText(semesterRangeOf(period, semesters), current.end);
 	async function loadMenteeSummary(id, gen) {
 		try {
 			const result = await getJson(
@@ -412,8 +415,11 @@
 		const firsts = asksFirsts(period, customStart);
 		if (!firsts) loading.firstWorks = false;
 		for (const key of CARD_KEYS) if (key !== 'firstWorks' || firsts) loadCard(key, id, gen);
-		loadRank(gen);
-		if (userId) loadClubSummary(id, gen);
+		// 아직 시작하지 않은 학기면 순위 줄·클럽 몫을 쓰지 않으므로(빈 말도 클럽 수를 읽지 않는다) 묻지 않는다.
+		if (!upcomingNow()) {
+			loadRank(gen);
+			if (userId) loadClubSummary(id, gen);
+		}
 		// filter 는 아직 이전 값일 수 있으므로 기간·지기 변수를 바로 쓴다(nextTimelineBucket 과 같다).
 		if (
 			!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId }) &&
