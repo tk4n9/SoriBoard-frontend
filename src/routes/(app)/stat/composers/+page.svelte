@@ -604,10 +604,16 @@
 													bind:this={saveButton}
 													on:click={() => save(composer)}
 													disabled={saving || Boolean(yearError)}
+													aria-label={saving ? `${composer.name} 저장 중` : `${composer.name} 저장`}
 												>
 													{saving ? '저장 중…' : '저장'}
 												</button>
-												<button class="tool-btn" on:click={stopEdit} disabled={saving}>취소</button>
+												<button
+													class="tool-btn"
+													on:click={stopEdit}
+													disabled={saving}
+													aria-label={`${composer.name} 수정 취소`}>취소</button
+												>
 											</div>
 											{#if saveError}
 												<div class="field-error" role="alert" use:reveal>{saveError}</div>
