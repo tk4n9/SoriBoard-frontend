@@ -603,7 +603,8 @@
 													class="tool-btn"
 													bind:this={saveButton}
 													on:click={() => save(composer)}
-													disabled={saving || Boolean(yearError)}
+													disabled={Boolean(yearError)}
+													aria-disabled={saving ? 'true' : undefined}
 													aria-label={saving ? `${composer.name} 저장 중` : `${composer.name} 저장`}
 												>
 													{saving ? '저장 중…' : '저장'}
@@ -811,7 +812,9 @@
 		background: var(--action-bg);
 		color: var(--action-fg);
 	}
-	.tool-btn:disabled {
+	/* 저장 중인 저장 단추는 포커스를 지키려 disabled 대신 aria-disabled 로 끈다: 같은 모습으로 보인다 */
+	.tool-btn:disabled,
+	.tool-btn[aria-disabled='true'] {
 		cursor: default;
 		opacity: 0.6;
 	}
