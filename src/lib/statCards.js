@@ -87,18 +87,33 @@ export function eraDistribution(diversity) {
 /** @param {any} diversity */
 export const diversityTiles = (diversity) => diversity.summary;
 
-// 화면 낭독기에 알릴 로드 상태: 카드를 불러오는 동안은 비우고, 다 끝나면 실패한 카드의 이름(페이지 순서, 한 번씩)이나 다 불러왔음을 말한다.
+// 실패한 카드의 이름(페이지 순서, 한 번씩): 카드를 불러오는 동안은 비운다. 이름 하나를 두 카드가 나눠 쓰면 한 번만 센다.
 /**
  * @param {Record<string, boolean>} loading
  * @param {Record<string, string>} errors
  * @param {[string, string][]} cards [카드, 이름] (페이지 순서)
+ * @returns {string[]}
+ */
+export function failedCardNames(loading, errors, cards) {
+	if (cards.some(([key]) => loading[key])) return [];
+	return [...new Set(cards.filter(([key]) => errors[key]).map(([, name]) => name))];
+}
+
+// 화면 낭독기에 알릴 로드 상태: 카드를 불러오는 동안은 비우고, 다 끝나면 실패한 카드의 이름(페이지 순서, 한 번씩)이나 다 불러왔음을 말한다.
+// retryAll 이면 '모두 다시 시도' 단추가 보이므로 끝 문장에 그 단추도 적는다(통계).
+/**
+ * @param {Record<string, boolean>} loading
+ * @param {Record<string, string>} errors
+ * @param {[string, string][]} cards [카드, 이름] (페이지 순서)
+ * @param {{ retryAll?: boolean }} [options]
  * @returns {string}
  */
-export function loadStatusText(loading, errors, cards) {
+export function loadStatusText(loading, errors, cards, { retryAll = false } = {}) {
 	if (cards.some(([key]) => loading[key])) return '';
-	const names = [...new Set(cards.filter(([key]) => errors[key]).map(([, name]) => name))];
+	const names = failedCardNames(loading, errors, cards);
 	if (!names.length) return '모든 카드를 불러왔습니다.';
-	return `카드 ${names.length.toLocaleString()}개를 불러오지 못했습니다: ${names.join(', ')}. 각 카드의 다시 시도로 다시 부를 수 있습니다.`;
+	const again = retryAll ? '각 카드의 다시 시도나 모두 다시 시도로' : '각 카드의 다시 시도로';
+	return `카드 ${names.length.toLocaleString()}개를 불러오지 못했습니다: ${names.join(', ')}. ${again} 다시 부를 수 있습니다.`;
 }
 
 // 로드 상태 뒤에 지난 학기 수치가 실패했다는 말(KPI 칸 아래 줄과 같은 말)을 붙인다: 상태가 비었거나(불러오는 중) 지난 학기 이름이 없으면 그대로 둔다.

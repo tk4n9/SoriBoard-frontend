@@ -8,6 +8,7 @@ import {
 	DERIVED_CARDS,
 	retryKeys,
 	previousRetryRequests,
+	failedCardNames,
 	loadStatusText,
 	withPreviousFailure,
 	withFailedLines,
@@ -348,6 +349,42 @@ test('loadStatusText: an error on an unlisted card is ignored', () => {
 		loadStatusText(settled, { drill: '불러오지 못했습니다' }, CARDS),
 		'모든 카드를 불러왔습니다.'
 	);
+});
+
+test('failedCardNames: empty while any card is loading', () => {
+	assert.deepEqual(
+		failedCardNames({ ...settled, works: true }, { eras: 'x', summary: 'x' }, CARDS),
+		[]
+	);
+});
+
+test('failedCardNames: distinct names in page order, a shared name once', () => {
+	const errors = { works: 'x', diversity: 'x', diversityTiles: 'x', summary: 'x', eras: 'x' };
+	assert.deepEqual(failedCardNames(settled, errors, CARDS), [
+		'요약',
+		'시대별 분포',
+		'많이 튼 곡',
+		'선곡 다양성'
+	]);
+});
+
+test('failedCardNames: empty when nothing failed', () => {
+	assert.deepEqual(failedCardNames(settled, {}, CARDS), []);
+	assert.deepEqual(failedCardNames(settled, { eras: '', drill: 'x' }, CARDS), []);
+});
+
+test('loadStatusText: with retryAll the last sentence names 모두 다시 시도 as well', () => {
+	const errors = { summary: 'x', works: 'x' };
+	assert.equal(
+		loadStatusText(settled, errors, CARDS, { retryAll: true }),
+		'카드 2개를 불러오지 못했습니다: 요약, 많이 튼 곡. 각 카드의 다시 시도나 모두 다시 시도로 다시 부를 수 있습니다.'
+	);
+	assert.equal(
+		loadStatusText(settled, errors, CARDS, { retryAll: false }),
+		`카드 2개를 불러오지 못했습니다: 요약, 많이 튼 곡. ${AGAIN}`
+	);
+	assert.equal(loadStatusText(settled, {}, CARDS, { retryAll: true }), '모든 카드를 불러왔습니다.');
+	assert.equal(loadStatusText({ ...settled, works: true }, errors, CARDS, { retryAll: true }), '');
 });
 
 test('loadStatusText: a card missing from loading counts as settled', () => {

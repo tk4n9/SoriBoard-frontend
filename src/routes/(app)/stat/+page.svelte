@@ -36,6 +36,7 @@
 		eraDistribution,
 		genreDistribution,
 		diversityTiles,
+		failedCardNames,
 		loadStatusText,
 		withPreviousFailure,
 		withFailedLines,
@@ -642,6 +643,19 @@
 		previousFailed = [];
 		return Promise.allSettled(failed.map(askPrevious));
 	}
+	// '모두 다시 시도': 실패한 카드를 모두 한 번에, 카드의 '다시 시도'처럼 다시 부른다(불러온 카드는 그대로).
+	// 요약이 실패했으면 load 가 지난 학기와 클럽 요약을 모두 다시 부르므로 따로 부르지 않는다(retry 와 같다).
+	// 아니면 실패한 지난 학기 요청(실패하지 않은 카드의 것도)과 클럽 몫을 함께 다시 부른다. drill-down 패널은
+	// 연 패널의 것이라 넣지 않는다. 줄은 누르자마자 사라지므로 포커스를 KPI 칸으로 옮긴다.
+	function retryAll() {
+		summaryRow?.focus();
+		const keys = CARD_KEYS.filter((key) => errors[key]);
+		if (!keys.includes('summary')) {
+			if (previousFailed.length) retryPrevious();
+			if (clubShareFailed) retryClubShare();
+		}
+		return load(keys);
+	}
 	// 링크로 연 학기는 학기 목록이 온 뒤에야 앞 학기를 안다. 기간·범위가 바뀔 때는 load 가 이미
 	// 불렀으므로, 앞 학기가 마지막으로 부른 것과 다를 때만 부른다.
 	$: previousId = previousOf(period, semesters)?.id ?? null;
@@ -1145,6 +1159,11 @@
 		['firstComposers', '처음 튼 작곡가'],
 		['firstWorks', '처음 튼 곡']
 	];
+	// 실패한 카드의 이름(불러오는 동안은 비어 있다). 둘 이상이면 '모두 다시 시도' 줄을 보인다(하나면 카드의 단추로 족하다).
+	// 지기 미선택이면 비어 있다(아래 loadStatus 와 같다).
+	$: failedNames =
+		scope === 'individual' && !userId ? [] : failedCardNames(loading, errors, cardNames);
+	$: retryAllShown = failedNames.length >= 2;
 	// 개인 범위인데 지기 미선택이면 카드를 부르지 않으므로(load) 알릴 것도 없다.
 	// 선곡이 없는 기간이면 다 불러온 뒤 카드 대신 보이는 말을 한다(학기 결산과 같다).
 	// 지난 학기 수치·클럽 몫이 실패했다는 말은 KPI 칸 아래 줄과 같은 조건으로 붙인다.
@@ -1152,7 +1171,10 @@
 		withPreviousFailure(
 			scope === 'individual' && !userId
 				? ''
-				: withEmptyPeriod(loadStatusText(loading, errors, cardNames), empty && emptyState.text),
+				: withEmptyPeriod(
+						loadStatusText(loading, errors, cardNames, { retryAll: retryAllShown }),
+						empty && emptyState.text
+					),
 			previousFailed.length && !errors.summary ? semesterLabel(previousTarget) : ''
 		),
 		{ tail: [clubShareFailed && [CLUB_SHARE_FAILED, '클럽 몫 다시 시도']] }
@@ -1713,6 +1735,13 @@
 		{:else}
 			<!-- 키보드·화면 낭독기로 모든 차트를 한 번에 표로 읽는다(카드마다 '표로 보기'를 누르지 않고) -->
 			<div class="view-row">
+				<!-- 백엔드가 잠시 멈추면 카드가 모두 실패한다: 카드마다 누르지 않고 한 번에 다시 부른다 -->
+				{#if retryAllShown}
+					<p class="retry-all">
+						카드 {failedNames.length.toLocaleString()}개를 불러오지 못했습니다.
+						<button class="tool-btn" on:click={retryAll}>모두 다시 시도</button>
+					</p>
+				{/if}
 				<button
 					class="tool-btn"
 					class:active={allTables}
@@ -2357,7 +2386,16 @@
 	.view-row {
 		display: flex;
 		justify-content: flex-end;
+		align-items: center;
+		gap: 8px;
 		margin: -8px 0 8px;
+	}
+	/* '모두 다시 시도' 줄: 왼쪽에, KPI 칸 아래 실패 줄(.kpi-error)과 같은 색·글꼴로 */
+	.retry-all {
+		margin: 0 auto 0 0;
+		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
+		font-size: var(--small-medium-font-size, 13px);
+		color: var(--danger-fg, #9f2436);
 	}
 	.drill-hint {
 		margin: 8px 0 0;
