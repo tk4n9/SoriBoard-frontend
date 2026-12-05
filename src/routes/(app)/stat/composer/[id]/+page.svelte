@@ -47,6 +47,7 @@
 		ongoingText,
 		previousSpan,
 		previousPeriodParams,
+		semesterUpcoming,
 		upcomingText
 	} from '$lib/semesterReport.js';
 	import { catalogHref } from '$lib/composerCatalog.js';
@@ -639,7 +640,9 @@
 	const previousOf = (p, list) => {
 		if (p === CURRENT) return semesterBefore(semesterOf(current.start), list);
 		const chosen = list.find((s) => String(s.id) === p);
-		return chosen ? previousSemester(chosen, list) : null;
+		// 아직 시작하지 않은 학기는 견줄 것이 없다: 앞 학기(진행 중인 학기 전체)를 부르지 않는다(가장 오래된
+		// 학기와 같다). current.end 는 처음 연 날이다(머리말의 upcoming 과 같다).
+		return chosen && !semesterUpcoming(chosen, current.end) ? previousSemester(chosen, list) : null;
 	};
 	const previousRequests = {
 		summary: { apply: (result) => (previousSummary = result) },
@@ -1063,9 +1066,10 @@
 	// 지기를 골랐으면 같은 기간 클럽 전체의 수를 붙이고 '전체 지기에서 보기'를 둔다(클럽도 0 이면 두지 않는다).
 	// 견습으로 들어간 타임에서 튼 곡이 있으면(menteeSummary) 그 수와 '견습 포함해 보기'를 먼저 둔다.
 	// 전체 기간이 아니면 '전체 기간에서 보기'가 열 수(전체는 이 작곡가의 전체 기록 wholeSummary, 개인은 같은 지기의
-	// memberWholeSummary)를 그 사이에 넣고, 0 이면 그 단추를 두지 않는다.
+	// memberWholeSummary)를 그 사이에 넣고, 0 이면 그 단추를 두지 않는다. 아직 시작하지 않은 학기면 '아직 시작하지
+	// 않은 학기입니다'라고 하고 지기·견습 단추를 두지 않는다(선곡 기록과 같다).
 	$: emptyState = composerEmptyText(
-		{ period, start: customStart, end: customEnd, userId, includeMentees },
+		{ period, start: customStart, end: customEnd, userId, includeMentees, upcoming: !!upcoming },
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays,
 		userId ? memberWholeSummary?.total_plays : wholeSummary?.total_plays

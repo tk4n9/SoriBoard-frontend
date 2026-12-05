@@ -136,15 +136,17 @@ export function composerIsWholeRecord({ period, start = '', end = '', userId = n
 // 열 수(wholeCount: 같은 지기·견습 포함, 기간 없이)를 알면 '· 전체 기간 52곡'을 견습 수 뒤, 클럽 수 앞에 넣는다.
 // 그 수가 0 이면 단추를 보이지 않고, 전체 지기면 '아직 이 작곡가의 곡을 튼 적이 없습니다.'라고 한다(개인은 오늘의 말).
 // 수를 모르면(불러오는 중·실패) 오늘의 말과 단추 그대로다. 말은 클럽이나 전체 기간의 수로 끝나면 마침표가 없다.
+// 아직 시작하지 않은 학기(upcoming, 전체 기간이 아닐 때)는 아직 아무것도 틀지 않았으므로 '아직 시작하지 않은
+// 학기입니다'에 전체 기간의 수만 붙이고(위와 같은 규칙), 지기·견습 단추는 두지 않는다(선곡 기록의 emptyListText 와 같다).
 /**
- * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean }} filter
+ * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean, upcoming?: boolean }} filter
  * @param {number | null | undefined} clubCount 같은 기간(지기·견습 없이) 클럽이 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 같은 지기가 견습 포함으로 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [wholeCount] 같은 지기·견습 포함으로 기간 없이 이 작곡가를 튼 선곡 수
  * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenPeriod: boolean }}
  */
 export function composerEmptyText(
-	{ period, start = '', end = '', userId = null, includeMentees = false },
+	{ period, start = '', end = '', userId = null, includeMentees = false, upcoming = false },
 	clubCount,
 	menteeCount,
 	wholeCount
@@ -152,6 +154,15 @@ export function composerEmptyText(
 	const wholePeriod = period === ALL || (period === CUSTOM && !start && !end);
 	const widenPeriod = !wholePeriod && wholeCount !== 0;
 	const showsWhole = widenPeriod && typeof wholeCount === 'number';
+	if (upcoming && !wholePeriod)
+		return {
+			text: showsWhole
+				? `아직 시작하지 않은 학기입니다 · 전체 기간 ${wholeCount.toLocaleString()}곡`
+				: '아직 시작하지 않은 학기입니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod
+		};
 	const never = period === ALL || (!wholePeriod && !userId && wholeCount === 0);
 	const widenMentees =
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;

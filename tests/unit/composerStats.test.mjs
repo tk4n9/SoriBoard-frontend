@@ -1426,6 +1426,73 @@ test('composerEmptyText: 전체 기간이나 날짜가 빈 직접 지정이면 �
 		});
 	}
 });
+test('composerEmptyText: 시작 전 학기면 아직 시작하지 않은 학기이고 전체 기간 수만, 지기·견습 단추는 없다', () => {
+	// 전체 지기
+	assert.deepEqual(
+		composerEmptyText({ period: '5', userId: null, upcoming: true }, null, undefined, 1734),
+		{
+			text: `아직 시작하지 않은 학기입니다 · 전체 기간 ${(1734).toLocaleString()}곡`,
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true
+		}
+	);
+	// 고른 지기: 클럽·견습 수를 알아도 넣지 않고 단추도 없다.
+	assert.deepEqual(composerEmptyText({ period: '5', userId: '7', upcoming: true }, 52, 3, 1202), {
+		text: `아직 시작하지 않은 학기입니다 · 전체 기간 ${(1202).toLocaleString()}곡`,
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: true
+	});
+	assert.deepEqual(
+		composerEmptyText({ period: '5', userId: 7, includeMentees: true, upcoming: true }, 52, 3, 20),
+		{
+			text: '아직 시작하지 않은 학기입니다 · 전체 기간 20곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true
+		}
+	);
+});
+
+test('composerEmptyText: 시작 전 학기에 전체 기간 수가 0이면 단추 없이, 모르면 단추만, 둘 다 마침표로 끝난다', () => {
+	for (const userId of [null, '7']) {
+		// 전체 기간도 0 곡: '아직 이 작곡가의 곡을 …'보다 시작 전이 먼저다.
+		assert.deepEqual(composerEmptyText({ period: '5', userId, upcoming: true }, 0, 0, 0), {
+			text: '아직 시작하지 않은 학기입니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: false
+		});
+		for (const unknown of [null, undefined]) {
+			assert.deepEqual(
+				composerEmptyText({ period: '5', userId, upcoming: true }, unknown, unknown, unknown),
+				{
+					text: '아직 시작하지 않은 학기입니다.',
+					widenMember: false,
+					widenMentees: false,
+					widenPeriod: true
+				}
+			);
+		}
+	}
+});
+
+test('composerEmptyText: 전체 기간 보기는 upcoming 이어도 오늘의 말이다', () => {
+	assert.deepEqual(
+		composerEmptyText({ period: 'all', userId: null, upcoming: true }, null, null, 52),
+		{
+			text: '아직 이 작곡가의 곡을 튼 적이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: false
+		}
+	);
+	assert.equal(
+		composerEmptyText({ period: '5', userId: null, upcoming: false }, null, null, 52).text,
+		'이 기간에는 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 52곡'
+	);
+});
 
 const NO_BY_COUNT = { composers: false, works: false };
 
