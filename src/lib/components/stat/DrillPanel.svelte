@@ -44,7 +44,10 @@
 
 	const dispatch = createEventDispatcher();
 	let panel;
-	let tableSort = null; // 표의 정렬(DataTable): 다시 불러와 표가 잠시 사라져도 남는다.
+	// 표의 정렬(DataTable): 다시 불러와 표가 잠시 사라져도 남는다. 페이지가 bind:tableSort 로 받아
+	// URL에 둘 수 있다(통계의 sort 의 drill).
+	/** @type {{ name: string, direction: import('$lib/tableSort.js').SortDirection } | null} */
+	export let tableSort = null;
 	let actionsWidth = 0; // 오른쪽 위 단추 줄의 너비(보이는 단추에 따라 바뀐다)
 
 	// 열리면(대상마다 새로 만든다) 패널로 포커스를 옮긴다.
