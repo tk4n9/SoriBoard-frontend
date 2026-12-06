@@ -25,7 +25,11 @@
 		writeFirstsByCount,
 		firstsByCountHref,
 		readLinkedCard,
-		cardHref
+		cardHref,
+		readTableSorts,
+		writeTableSorts,
+		readToggledCards,
+		writeToggledCards
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
@@ -160,6 +164,15 @@
 	let includeMentees = initial.includeMentees;
 	// 모든 차트 표로 보기(view=table): 누르면 모든 차트 카드가 표를 보인다. 카드의 '표로 보기'는 그 카드만 바꾼다.
 	let allTables = readTableView($page.url.searchParams);
+	// 표의 정렬(차트 카드의 표로 보기와 drill-down 패널, DataTable)도 URL의 sort 에 둔다(statQuery.js, 작곡가 페이지와 같다):
+	// 행의 링크로 나갔다가 뒤로 와도, 다시 불러오거나 링크로 열어도 같은 정렬이다. 카드 이름은 composers·soloists·
+	// conductors·orchestras·eras·genres·timeline·works·taste·counts(선곡 수)·diversity(다양성 추이), 패널은 drill.
+	// 패널의 정렬은 그 대상의 것이다: 다른 막대·행을 열거나 닫으면 풀고, URL의 패널을 다시 열 때(뒤로·링크)만 남긴다.
+	// tableSortsKey 는 URL에 있는 값이다: 바뀔 때만 쓴다(처음 열 때는 쓰지 않는다).
+	let tableSorts = readTableSorts($page.url.searchParams);
+	let tableSortsKey = sortsKey(tableSorts);
+	// 카드의 '표로 보기'로 페이지의 보기와 달리 둔 카드(URL의 toggled). 모든 차트 표로 보기를 누르면 비운다.
+	let toggledCards = readToggledCards($page.url.searchParams);
 	let period = readStatPeriod($page.url.searchParams); // 'current' | 'all' | 'custom' | 학기 id
 	// 직접 지정 범위(YYYY-MM-DD, 빈 값 = 그쪽이 열림).
 	let { start: customStart, end: customEnd } =
@@ -176,11 +189,40 @@
 		writeDrillQuery(url.searchParams, drill ?? linkedDrill);
 		writeTableView(url.searchParams, allTables);
 		writeFirstsByCount(url.searchParams, firstsByCount);
+		writeTableSorts(url.searchParams, tableSorts);
+		writeToggledCards(url.searchParams, toggledCards);
 		return goto(statQueryHref(url, { scope, userId, includeMentees }), {
 			replaceState: true,
 			keepFocus: true,
 			noScroll: true
 		});
+	}
+	// 카드의 '표로 보기'(ChartCard 의 tabletoggle, 새 값): 페이지의 보기와 달라졌으면 toggled 에 넣고, 같아졌으면 뺀다.
+	/**
+	 * @param {string} key
+	 * @param {boolean} shown
+	 */
+	function toggleCard(key, shown) {
+		const others = toggledCards.filter((k) => k !== key);
+		toggledCards = shown !== allTables ? [...others, key] : others;
+		syncUrl();
+	}
+	/** @param {Record<string, { name: string, direction: 'ascending' | 'descending' } | null>} sorts */
+	function sortsKey(sorts) {
+		const params = new URLSearchParams();
+		writeTableSorts(params, sorts);
+		return params.get('sort') ?? '';
+	}
+	// 표의 정렬이 바뀌면(머리줄 단추, 또는 새 표에 그 열이 없어 DataTable 이 풀면) URL에 쓴다.
+	$: if (sortsKey(tableSorts) !== tableSortsKey) {
+		tableSortsKey = sortsKey(tableSorts);
+		syncUrl();
+	}
+	// drill-down 패널의 정렬을 푼다(다른 대상을 열거나 닫을 때). 키도 맞춰 두어 위 $: 가 한 번 더 쓰지 않는다.
+	function clearDrillSort() {
+		if (!tableSorts.drill) return;
+		tableSorts = { ...tableSorts, drill: null };
+		tableSortsKey = sortsKey(tableSorts);
 	}
 
 	// 기본 기간 = 가장 최근 학기의 시작일부터 오늘까지(선곡 기록과 같은 규칙, statPeriod.js).
@@ -848,12 +890,14 @@
 		else if (e.detail === 'period') onPeriodChange({ detail: ALL });
 		else if (e.detail === 'scope') onScopeChange({ detail: 'all' });
 	}
-	function openDrill(card, index) {
+	// keepSort: URL의 패널을 다시 열 때(openLinkedDrill) 그 정렬(sort 의 drill)을 남긴다. 다른 때는 새 대상이라 푼다.
+	function openDrill(card, index, keepSort = false) {
 		const target = drillTarget(card, data[card], index);
 		if (!target) return;
 		const active = document.activeElement;
 		drillOpener = active instanceof HTMLElement && active.closest('.card') ? active : null;
 		linkedDrill = null; // 링크의 패널이 아직 열리지 않았으면, 지금 고른 것이 이긴다.
+		if (!keepSort) clearDrillSort();
 		drill = target;
 		const synced = syncUrl();
 		loadDrill();
@@ -866,8 +910,11 @@
 		if (linkedDrill?.card !== card) return;
 		const index = drillItemIndex(data[card], linkedDrill.id);
 		linkedDrill = null;
-		if (index >= 0) openDrill(card, index);
-		else syncUrl();
+		if (index >= 0) openDrill(card, index, true);
+		else {
+			clearDrillSort();
+			syncUrl();
+		}
 	}
 	// 열린 패널의 대상은 그 카드의 막대(앞 LIMITS 안이면)와 표로 보기의 행에 표시한다. 기간·범위가 바뀌면
 	// 새 응답에서 같은 id 를 다시 찾고, 없으면 표시하지 않는다(statDrill.js 의 drillMark).
@@ -891,6 +938,7 @@
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
 		previousDrillWorks = null;
 		previousDrillFailed = false;
+		clearDrillSort();
 		syncUrl();
 		await tick();
 		if (drillOpener?.isConnected) drillOpener.focus();
@@ -918,6 +966,9 @@
 		diversityBucket = readDiversityBucket(params);
 		firstsByCount = readFirstsByCount(params);
 		firstsByCountKey = `${firstsByCount.composers}${firstsByCount.works}`;
+		tableSorts = readTableSorts(params);
+		tableSortsKey = sortsKey(tableSorts);
+		toggledCards = readToggledCards(params);
 		linkedCard = readLinkedCard($page.url.hash);
 		appliedFilters = null;
 		requests.begin(['drill', 'previousDrill', 'drillTotal', ...DRILL_EMPTY_KEYS]);
@@ -1764,6 +1815,7 @@
 					aria-pressed={allTables}
 					on:click={() => {
 						allTables = !allTables;
+						toggledCards = [];
 						syncUrl();
 					}}
 					title="모든 차트의 수치를 표로 보기"
@@ -1776,7 +1828,9 @@
 			<div class="chart-grid">
 				<ChartCard
 					bind:this={cards.composers}
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('composers')}
+					on:tabletoggle={(e) => toggleCard('composers', e.detail)}
+					bind:tableSort={tableSorts.composers}
 					title="많이 튼 작곡가"
 					note={withSplit(
 						rankCapNote(composers, WORKS_LIMIT, summary?.composers, ['작곡가', '명']),
@@ -1802,7 +1856,9 @@
 				/>
 				<ChartCard
 					bind:this={cards.soloists}
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('soloists')}
+					on:tabletoggle={(e) => toggleCard('soloists', e.detail)}
+					bind:tableSort={tableSorts.soloists}
 					title="많이 튼 독주자"
 					emptyText={PERFORMER_EMPTY.soloists}
 					note={withSplit(rankCapNote(soloists, WORKS_LIMIT), soloistSplit)}
@@ -1826,7 +1882,9 @@
 				/>
 				<ChartCard
 					bind:this={cards.conductors}
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('conductors')}
+					on:tabletoggle={(e) => toggleCard('conductors', e.detail)}
+					bind:tableSort={tableSorts.conductors}
 					title="많이 튼 지휘자"
 					emptyText={PERFORMER_EMPTY.conductors}
 					note={withSplit(
@@ -1858,7 +1916,9 @@
 				/>
 				<ChartCard
 					bind:this={cards.orchestras}
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('orchestras')}
+					on:tabletoggle={(e) => toggleCard('orchestras', e.detail)}
+					bind:tableSort={tableSorts.orchestras}
 					title="많이 튼 오케스트라"
 					emptyText={PERFORMER_EMPTY.orchestras}
 					note={withSplit(
@@ -1890,7 +1950,9 @@
 				/>
 				<ChartCard
 					bind:this={cards.eras}
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('eras')}
+					on:tabletoggle={(e) => toggleCard('eras', e.detail)}
+					bind:tableSort={tableSorts.eras}
 					title="시대별 분포"
 					option={eraOpt}
 					data={eras}
@@ -1908,7 +1970,9 @@
 				/>
 				<ChartCard
 					bind:this={cards.genres}
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('genres')}
+					on:tabletoggle={(e) => toggleCard('genres', e.detail)}
+					bind:tableSort={tableSorts.genres}
 					title="장르별 분포"
 					option={genreOpt}
 					data={genres}
@@ -1921,7 +1985,9 @@
 					csvHeaders={['장르', '횟수']}
 				/>
 				<ChartCard
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('timeline')}
+					on:tabletoggle={(e) => toggleCard('timeline', e.detail)}
+					bind:tableSort={tableSorts.timeline}
 					title={timelineTitle}
 					note={timelineGapNote}
 					option={timelineOpt}
@@ -1936,7 +2002,9 @@
 				/>
 				<ChartCard
 					bind:this={cards.works}
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('works')}
+					on:tabletoggle={(e) => toggleCard('works', e.detail)}
+					bind:tableSort={tableSorts.works}
 					title="많이 튼 곡"
 					note={withSplit(
 						rankCapNote(works, WORKS_LIMIT, summary?.works, ['곡', '곡']),
@@ -1959,7 +2027,9 @@
 				/>
 				{#if scope === 'individual'}
 					<ChartCard
-						showTable={allTables}
+						showTable={allTables !== toggledCards.includes('taste')}
+						on:tabletoggle={(e) => toggleCard('taste', e.detail)}
+						bind:tableSort={tableSorts.taste}
 						title="취향"
 						emptyText={TASTE_EMPTY}
 						note={tasteNote(taste)}
@@ -1985,6 +2055,7 @@
 					<!-- 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 0뿐인 지난 학기 칸·'지난 학기 0곡'을 쓰지 않는다 -->
 					<DrillPanel
 						bind:this={drillPanel}
+						bind:tableSort={tableSorts.drill}
 						target={drill}
 						works={drillWorks}
 						worksTotal={drillTotal}
@@ -2127,7 +2198,9 @@
 
 			<div class="chart-grid">
 				<ChartCard
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('counts')}
+					on:tabletoggle={(e) => toggleCard('counts', e.detail)}
+					bind:tableSort={tableSorts.counts}
 					title={`${bucketLabel} 선곡 수`}
 					headingLevel={3}
 					note={diversityGapNote}
@@ -2142,7 +2215,9 @@
 					csvHeaders={['기간', '선곡수']}
 				/>
 				<ChartCard
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('diversity')}
+					on:tabletoggle={(e) => toggleCard('diversity', e.detail)}
+					bind:tableSort={tableSorts.diversity}
 					title={`${bucketLabel} 다양성 추이`}
 					headingLevel={3}
 					note={diversityGapNote}
