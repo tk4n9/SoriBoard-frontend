@@ -84,7 +84,11 @@
 		readFirstsByCount,
 		writeFirstsByCount,
 		firstsByCountHref,
-		cardHref
+		cardHref,
+		readTableSorts,
+		writeTableSorts,
+		readToggledCards,
+		writeToggledCards
 	} from '$lib/statQuery.js';
 	import {
 		failedCardNames,
@@ -136,6 +140,14 @@
 	let { userId, includeMentees } = readComposerMember($page.url.searchParams);
 	// 모든 차트 표로 보기(view=table, 통계와 같다): 누르면 모든 차트 카드가 표를 보인다. 카드의 '표로 보기'는 그 카드만 바꾼다.
 	let allTables = readTableView($page.url.searchParams);
+	// 표의 정렬(많이 튼 곡과 차트 카드의 표로 보기, DataTable)도 URL의 sort 에 둔다(statQuery.js): 곡을 열고
+	// 뒤로 와도, 다시 불러오거나 링크로 열어도 같은 정렬이다. 카드 이름은 works·timeline·soloists·conductors·
+	// orchestras·genres. 기간·지기를 바꿔도 남고, 새 표에 그 이름의 열이 없으면 DataTable 이 풀어 URL에서도 빠진다.
+	// tableSortsKey 는 URL에 있는 값이다: 바뀔 때만 쓴다(처음 열 때는 쓰지 않는다).
+	let tableSorts = readTableSorts($page.url.searchParams);
+	let tableSortsKey = sortsKey(tableSorts);
+	// 카드의 '표로 보기'로 페이지의 보기와 달리 둔 카드(URL의 toggled). 모든 차트 표로 보기를 누르면 비운다.
+	let toggledCards = readToggledCards($page.url.searchParams);
 	$: filter = { period, start: customStart, end: customEnd, userId, includeMentees };
 	// 이번 학기 = 가장 최근 학기의 시작일부터 오늘까지(통계와 같다).
 	const current = currentSemesterRange();
@@ -591,24 +603,56 @@
 		const firsts = readFirstsByCount($page.url.searchParams);
 		firstWorksByCount = firstWorksByCountKey = firsts.works;
 		firstComposersByCount = firsts.composers;
+		tableSorts = readTableSorts($page.url.searchParams);
+		tableSortsKey = sortsKey(tableSorts);
+		toggledCards = readToggledCards($page.url.searchParams);
 		loadAll();
 	});
 
 	// 표로 보기도 URL에 둔다. 다시 불러오지 않는다(같은 작곡가의 goto 는 afterNavigate 가 건너뛴다).
+	// 모든 카드를 다시 맞추므로(카드의 단추는 페이지 값이 바뀔 때까지만) 카드마다 바꾼 것(toggled)은 비운다.
 	function toggleAllTables() {
 		allTables = !allTables;
-		const url = new URL($page.url);
-		writeTableView(url.searchParams, allTables);
-		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+		toggledCards = [];
+		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });
+	}
+	// 카드의 '표로 보기'(ChartCard 의 tabletoggle, 새 값): 페이지의 보기와 달라졌으면 toggled 에 넣고, 같아졌으면 뺀다.
+	/**
+	 * @param {string} key
+	 * @param {boolean} shown
+	 */
+	function toggleCard(key, shown) {
+		const others = toggledCards.filter((k) => k !== key);
+		toggledCards = shown !== allTables ? [...others, key] : others;
+		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });
+	}
+	/** @param {Record<string, { name: string, direction: 'ascending' | 'descending' } | null>} sorts */
+	function sortsKey(sorts) {
+		const params = new URLSearchParams();
+		writeTableSorts(params, sorts);
+		return params.get('sort') ?? '';
+	}
+	// 표의 정렬이 바뀌면(머리줄 단추, 또는 새 표에 그 열이 없어 DataTable 이 풀면) URL에 쓴다.
+	$: if (sortsKey(tableSorts) !== tableSortsKey) {
+		tableSortsKey = sortsKey(tableSorts);
+		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
-	// 기간·지기를 지금 보기대로 적은 URL. 둘 다 적는다: 링크의 학기와 지기가 모두 목록에 없으면 두 select 가
-	// 같은 작업 안에서 change 를 보내는데(학기·지기 목록을 기억에서 바로 받을 때), 그때 $page.url 은 앞의 goto 를
-	// 아직 반영하지 않았으므로 한쪽만 적으면 뒤의 goto 가 앞의 고침을 되돌린다.
+	// 지금 보기를 모두 적은 URL(기간·지기, 표로 보기, 처음 튼 많이 튼 순, 표의 정렬, 카드의 표로 보기).
+	// 모두 적는다: 링크의 학기와 지기가 모두 목록에 없으면 두 select 가 같은 작업 안에서 change 를 보내는데
+	// (학기·지기 목록을 기억에서 바로 받을 때), 그때 $page.url 은 앞의 goto 를 아직 반영하지 않았으므로 한쪽만
+	// 적으면 뒤의 goto 가 앞의 고침을 되돌린다. 기간을 바꿔 새 표가 정렬을 풀 때도 같다.
 	function viewUrl() {
 		const url = new URL($page.url);
 		writeComposerPeriod(url.searchParams, { period, start: customStart, end: customEnd });
 		writeComposerMember(url.searchParams, { userId, includeMentees });
+		writeTableView(url.searchParams, allTables);
+		writeFirstsByCount(url.searchParams, {
+			composers: firstComposersByCount,
+			works: firstWorksByCount
+		});
+		writeTableSorts(url.searchParams, tableSorts);
+		writeToggledCards(url.searchParams, toggledCards);
 		return url;
 	}
 	// 기간이 바뀌면 URL을 바꾼다. 히스토리를 쌓지 않고, 포커스·스크롤도 그대로 둔다.
@@ -984,8 +1028,6 @@
 	$: worksLinks = works ? works.items.map((item) => composerWorkHref(item.id, filter)) : [];
 	// 처음·마지막 날 → 그 하루, 그 곡의 선곡 기록(지기 없이: 날짜가 클럽 전체 기준이다).
 	$: worksDateLinks = works ? workDateLinks(works.items) : {};
-	// 많이 튼 곡 표의 정렬(DataTable): 기간·지기를 바꿔 표가 잠시 사라져도 남는다.
-	let worksSort = null;
 	// 처음 튼 곡의 '많이 튼 순'(TableCard, 통계와 같다). 기간·지기를 바꿔도 남는다. 표와 링크는 같은 보이는 목록에서 만든다.
 	// 통계처럼 URL의 by_count=works 에 둔다. 누를 때만 URL에 쓴다:
 	// firstWorksByCountKey 는 URL에 있는 값이고, afterNavigate 가 둘을 함께 URL에서 읽는다.
@@ -1032,12 +1074,7 @@
 		syncFirstWorksByCount();
 	}
 	function syncFirstWorksByCount() {
-		const url = new URL($page.url);
-		writeFirstsByCount(url.searchParams, {
-			composers: firstComposersByCount,
-			works: firstWorksByCount
-		});
-		goto(url, { replaceState: true, keepFocus: true, noScroll: true });
+		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });
 	}
 	$: shownFirstWorks = firstWorksByCount ? byCount(firstWorks) : firstWorks;
 	// 처음 튼 곡의 표 아래 줄(통계와 같다): 작품 번호가 같은 곡이 먼저 튼 적이 있을 수 있는 곡, 보이는 순서대로
@@ -1545,7 +1582,9 @@
 			</div>
 			<div class="chart-grid">
 				<ChartCard
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('timeline')}
+					on:tabletoggle={(e) => toggleCard('timeline', e.detail)}
+					bind:tableSort={tableSorts.timeline}
 					title={timelineTitle}
 					note={timelineGapNote}
 					option={timelineOpt}
@@ -1598,7 +1637,7 @@
 							subtitle={worksSubtitle}
 							links={worksLinks}
 							cellLinks={worksDateLinks}
-							bind:sort={worksSort}
+							bind:sort={tableSorts.works}
 							fit
 						/>
 						{#if worksSplit}
@@ -1611,7 +1650,9 @@
 					{/if}
 				</section>
 				<ChartCard
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('soloists')}
+					on:tabletoggle={(e) => toggleCard('soloists', e.detail)}
+					bind:tableSort={tableSorts.soloists}
 					title="많이 튼 독주자"
 					emptyText={PERFORMER_EMPTY.soloists}
 					note={withSplit(rankCapNote(soloists, WORKS_LIMIT), soloistSplit)}
@@ -1630,7 +1671,9 @@
 					csvHeaders={['연주자', '횟수']}
 				/>
 				<ChartCard
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('conductors')}
+					on:tabletoggle={(e) => toggleCard('conductors', e.detail)}
+					bind:tableSort={tableSorts.conductors}
 					title="많이 튼 지휘자"
 					emptyText={PERFORMER_EMPTY.conductors}
 					note={withSplit(
@@ -1652,7 +1695,9 @@
 					csvHeaders={['지휘자', '횟수']}
 				/>
 				<ChartCard
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('orchestras')}
+					on:tabletoggle={(e) => toggleCard('orchestras', e.detail)}
+					bind:tableSort={tableSorts.orchestras}
 					title="많이 튼 오케스트라"
 					emptyText={PERFORMER_EMPTY.orchestras}
 					note={withSplit(
@@ -1675,7 +1720,9 @@
 				/>
 				<!-- 장르는 링크가 없다(통계와 같다) -->
 				<ChartCard
-					showTable={allTables}
+					showTable={allTables !== toggledCards.includes('genres')}
+					on:tabletoggle={(e) => toggleCard('genres', e.detail)}
+					bind:tableSort={tableSorts.genres}
 					title="장르별 분포"
 					option={genreOpt}
 					data={genres}
