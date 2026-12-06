@@ -65,7 +65,7 @@ export function unknownSummary(composers, searched) {
  */
 export function unknownSummaryParts(composers, searched) {
 	const unknown = composers.filter((c) => c.era === UNKNOWN_ERA);
-	const head = `시대 미상 ${unknown.length.toLocaleString()}명`;
+	const head = `시대 미상 ${unknown.length.toLocaleString('ko-KR')}명`;
 	if (unknown.length === 0) return { head, rest: '', count: 0 };
 	const plays = (/** @type {CatalogComposer[]} */ list) =>
 		list.reduce((sum, c) => sum + (c.num_time_music || 0), 0);
@@ -74,7 +74,7 @@ export function unknownSummaryParts(composers, searched) {
 	const share = !searched && total > 0 ? `, ${formatShare((unknownPlays / total) * 100)}` : '';
 	return {
 		head,
-		rest: ` (선곡 ${unknownPlays.toLocaleString()}곡${share})`,
+		rest: ` (선곡 ${unknownPlays.toLocaleString('ko-KR')}곡${share})`,
 		count: unknown.length
 	};
 }
@@ -171,8 +171,8 @@ export function eraSummary(composers, era, searched) {
 	const total = plays(composers);
 	const share = !searched && total > 0 ? `, ${formatShare((eraPlays / total) * 100)}` : '';
 	return (
-		`${eraLabel(era)} 작곡가 ${matching.length.toLocaleString()}명 ` +
-		`(${composers.length.toLocaleString()}명 중) · 선곡 ${eraPlays.toLocaleString()}곡${share}`
+		`${eraLabel(era)} 작곡가 ${matching.length.toLocaleString('ko-KR')}명 ` +
+		`(${composers.length.toLocaleString('ko-KR')}명 중) · 선곡 ${eraPlays.toLocaleString('ko-KR')}곡${share}`
 	);
 }
 
@@ -187,7 +187,10 @@ export function eraSummary(composers, era, searched) {
 export function catalogEmptyText({ q, era }, total) {
 	const text = `${q ? `'${q}'에 맞는 ` : ''}${era ? `${eraLabel(era)} ` : ''}작곡가가 없습니다`;
 	const widenEra = !!era && total > 0;
-	return { text: widenEra ? `${text} · 모든 시대 ${total.toLocaleString()}명` : text, widenEra };
+	return {
+		text: widenEra ? `${text} · 모든 시대 ${total.toLocaleString('ko-KR')}명` : text,
+		widenEra
+	};
 }
 
 // era_override 가 시대를 정하는가(ERAS 밖의 자유 입력은 백엔드가 무시한다).

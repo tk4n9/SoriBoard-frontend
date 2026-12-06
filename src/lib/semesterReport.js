@@ -168,11 +168,11 @@ export function reportEmptyText(
 	const widenMentees = !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
 	const text =
 		`이 학기에 이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}튼 곡이 없습니다` +
-		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString()}곡` : '');
+		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '');
 	const widenMember = clubCount !== 0;
 	if (widenMember && typeof clubCount === 'number')
 		return {
-			text: `${text} · 클럽 전체 ${clubCount.toLocaleString()}곡`,
+			text: `${text} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
 			widenMember,
 			widenMentees
 		};
@@ -224,7 +224,8 @@ export function eraPair(pair) {
 }
 
 /** @param {{ total_plays: number } | null | undefined} envelope */
-const totalText = (envelope) => (envelope ? `총 ${envelope.total_plays.toLocaleString()}곡` : '');
+const totalText = (envelope) =>
+	envelope ? `총 ${envelope.total_plays.toLocaleString('ko-KR')}곡` : '';
 
 // 시대·장르 카드의 부제: 이 학기와 지난 학기의 선곡 수. 지난 학기를 못 받았으면 그렇다고 쓴다.
 // 불러오는 중이거나 실패해 pair 가 없으면 학기 이름만 쓴다(상위 10 카드처럼 줄을 비우지 않는다).
@@ -461,7 +462,7 @@ export function tieNote(envelope, shown, cap, noun, unit) {
 	if (!hidden) return '';
 	const rank = competitionRanks(values)[shown - 1];
 	const more = end === values.length && values.length >= cap ? ' 이상' : '';
-	return `${formatCount(value)}회로 공동 ${rank}위인 ${noun} ${hidden.toLocaleString()}${unit}${more} 더 있습니다`;
+	return `${formatCount(value)}회로 공동 ${rank}위인 ${noun} ${hidden.toLocaleString('ko-KR')}${unit}${more} 더 있습니다`;
 }
 
 // 상위 10 표보다 목록이 길 때 표 아래 링크('통계에서 모두 보기 (작곡가 30명)')의 괄호 안 말: 목록의 행 수.
@@ -478,8 +479,8 @@ export function tieNote(envelope, shown, cap, noun, unit) {
 export function moreRowsText(envelope, shown, cap, noun, unit) {
 	const n = envelope?.values?.length ?? 0;
 	if (n <= shown) return '';
-	if (n >= cap) return `${noun} ${cap.toLocaleString()}${unit} 이상`;
-	return `${noun} ${n.toLocaleString()}${unit}`;
+	if (n >= cap) return `${noun} ${cap.toLocaleString('ko-KR')}${unit} 이상`;
+	return `${noun} ${n.toLocaleString('ko-KR')}${unit}`;
 }
 
 // 순위 차트(통계, 작곡가 페이지)가 마지막 막대에서 동점을 자르면 차트 아래에 적는 말(ChartCard 의 chartNote).

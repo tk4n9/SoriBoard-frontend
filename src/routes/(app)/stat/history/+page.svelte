@@ -428,7 +428,7 @@
 				rows: rows.map((row) => ({
 					...row,
 					same: lead !== VARIANTS_SAME_NAME_LEAD && sameName(row.name, ownName),
-					plays: (row.count ?? 0).toLocaleString(),
+					plays: (row.count ?? 0).toLocaleString('ko-KR'),
 					href: variantHistoryHref(variantView, target, row.id)
 				})),
 				// 표기 정리를 그 이름(묶음에 적힌 그대로)으로 찾아 연다: 그 묶음이 맨 앞에, 이름에 표시가 된다
@@ -452,7 +452,7 @@
 						label: spec.label,
 						rows: rows.slice(0, SEARCH_LINE_MAX).map((row) => ({
 							...row,
-							plays: (row.count ?? 0).toLocaleString(),
+							plays: (row.count ?? 0).toLocaleString('ko-KR'),
 							href: historyHref({ ...variantView, q: row.name })
 						})),
 						more: Math.max(rows.length - SEARCH_LINE_MAX, 0),
@@ -783,7 +783,7 @@
 					class="variant"
 					href={row.href}>{row.name}</a
 				>’ 선곡 {row.plays}회{/each}{#if line.more}&nbsp;외
-				{line.more.toLocaleString()}개{/if}
+				{line.more.toLocaleString('ko-KR')}개{/if}
 			(전체 기간). 이 검색에는 들지 않을 수 있습니다. ·
 			<a href={line.catalog}>표기 정리</a>
 		</p>
@@ -792,7 +792,7 @@
 	<div class="result-bar">
 		<p class="result-count" aria-live="polite">
 			{#if count !== null}
-				총 {count.toLocaleString()}곡{#if shownQ}&nbsp;· '{shownQ}' 검색{/if}{#if shareText}&nbsp;·
+				총 {count.toLocaleString('ko-KR')}곡{#if shownQ}&nbsp;· '{shownQ}' 검색{/if}{#if shareText}&nbsp;·
 					<span title="같은 조건에서 클럽 전체가 튼 선곡 중 이 지기의 몫">{shareText}</span
 					>{:else if clubShareFailed}&nbsp;·
 					<span class="more-error">클럽 몫을 불러오지 못했습니다</span>
@@ -821,7 +821,7 @@
 				title="조건에 맞는 선곡을 모두 CSV로 저장"
 			>
 				{exporting
-					? `CSV 준비 중… ${exported.toLocaleString()} / ${exportTotal.toLocaleString()}`
+					? `CSV 준비 중… ${exported.toLocaleString('ko-KR')} / ${exportTotal.toLocaleString('ko-KR')}`
 					: 'CSV 저장'}
 			</button>
 		</div>
@@ -921,12 +921,14 @@
 						title="남은 선곡을 모두 불러오기"
 					>
 						{restLoading
-							? `불러오는 중… ${rows.length.toLocaleString()} / ${count.toLocaleString()}`
+							? `불러오는 중… ${rows.length.toLocaleString('ko-KR')} / ${count.toLocaleString('ko-KR')}`
 							: '모두 보기'}
 					</button>
 				{/if}
 				{#if !restLoading}
-					<span class="more-count">{rows.length.toLocaleString()} / {count.toLocaleString()}</span>
+					<span class="more-count"
+						>{rows.length.toLocaleString('ko-KR')} / {count.toLocaleString('ko-KR')}</span
+					>
 				{/if}
 			{/if}
 		</div>

@@ -375,7 +375,7 @@
 	// 걸러져 '맞는 작곡가가 없습니다'가 된다.
 	$: missedRows = missed.slice(0, SEARCH_LINE_MAX).map((row) => ({
 		...row,
-		plays: (row.count ?? 0).toLocaleString(),
+		plays: (row.count ?? 0).toLocaleString('ko-KR'),
 		href: catalogViewHref(row.name, null)
 	}));
 	$: missedMore = Math.max(missed.length - SEARCH_LINE_MAX, 0);
@@ -455,7 +455,9 @@
 					<option value="">모든 시대</option>
 					{#each eraChoices as choice (choice.era)}
 						<option value={choice.era}
-							>{eraLabel(choice.era)}{loaded ? ` (${choice.count.toLocaleString()}명)` : ''}</option
+							>{eraLabel(choice.era)}{loaded
+								? ` (${choice.count.toLocaleString('ko-KR')}명)`
+								: ''}</option
 						>
 					{/each}
 				</select>
@@ -477,7 +479,7 @@
 				{#if loaded && !error && era}
 					{eraText}{#if shownQ}&nbsp;· '{shownQ}' 검색{/if}{#if sort}&nbsp;· 출생 연도 순{/if}
 				{:else if loaded && !error}
-					작곡가 {composers.length.toLocaleString()}명 · {#if unknownParts.count}<a
+					작곡가 {composers.length.toLocaleString('ko-KR')}명 · {#if unknownParts.count}<a
 							href={viewHref(null, UNKNOWN_ERA)}
 							title="시대 미상 작곡가만 보기"
 							on:click={openUnknown}>{unknownParts.head}</a
@@ -498,7 +500,7 @@
 						class="variant"
 						href={row.href}>{row.name}</a
 					>’ 선곡 {row.plays}회{/each}{#if missedMore}&nbsp;외
-					{missedMore.toLocaleString()}개{/if}
+					{missedMore.toLocaleString('ko-KR')}개{/if}
 				(전체 기간). 이 검색에는 들지 않습니다. ·
 				<a href={catalogStateHref(shownQ, DEFAULT_KIND, era, sort)} on:click={openSpelling}
 					>표기 정리</a
@@ -590,11 +592,11 @@
 													class="count"
 													href={targetHistoryHref('composer_id', composer.id)}
 													title="선곡 기록에서 보기"
-													aria-label={`${composer.name} 선곡 ${composer.num_time_music.toLocaleString()} 곡 선곡 기록에서 보기`}
-													>{composer.num_time_music.toLocaleString()}</a
+													aria-label={`${composer.name} 선곡 ${composer.num_time_music.toLocaleString('ko-KR')} 곡 선곡 기록에서 보기`}
+													>{composer.num_time_music.toLocaleString('ko-KR')}</a
 												>
 											{:else}
-												{composer.num_time_music.toLocaleString()}
+												{composer.num_time_music.toLocaleString('ko-KR')}
 											{/if}
 										</td>
 										<td class="actions">
@@ -633,11 +635,11 @@
 													class="count"
 													href={targetHistoryHref('composer_id', composer.id)}
 													title="선곡 기록에서 보기"
-													aria-label={`${composer.name} 선곡 ${composer.num_time_music.toLocaleString()} 곡 선곡 기록에서 보기`}
-													>{composer.num_time_music.toLocaleString()}</a
+													aria-label={`${composer.name} 선곡 ${composer.num_time_music.toLocaleString('ko-KR')} 곡 선곡 기록에서 보기`}
+													>{composer.num_time_music.toLocaleString('ko-KR')}</a
 												>
 											{:else}
-												{composer.num_time_music.toLocaleString()}
+												{composer.num_time_music.toLocaleString('ko-KR')}
 											{/if}
 										</td>
 										<td class="actions">

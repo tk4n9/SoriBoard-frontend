@@ -622,7 +622,8 @@
 	const today = currentSemesterRange().end;
 	$: ongoing = ongoingText(reportRange(summary, semester), today);
 	$: upcoming = upcomingText(reportRange(summary, semester), today);
-	const total = (envelope) => (envelope ? `총 ${envelope.total_plays.toLocaleString()}곡` : '');
+	const total = (envelope) =>
+		envelope ? `총 ${envelope.total_plays.toLocaleString('ko-KR')}곡` : '';
 	const count = (v) => (v == null ? '—' : formatCount(v));
 	$: empty = summary && summary.total_plays === 0;
 	// 고른 지기가 튼 곡이 없는 개인 결산: KPI 칸에 클럽 몫 줄과 '0 · 지난 학기 0'을 쓰지 않는다(전체는 그대로).
@@ -1000,8 +1001,10 @@
 			},
 			subtitle:
 				`클럽에서 이 학기에 처음 튼 ${nameHeader}` +
-				(firsts ? ` · ${firsts.items.length.toLocaleString()}${unit}` : '') +
-				(firsts && before ? ` · 지난 학기 ${before.items.length.toLocaleString()}${unit}` : '') +
+				(firsts ? ` · ${firsts.items.length.toLocaleString('ko-KR')}${unit}` : '') +
+				(firsts && before
+					? ` · 지난 학기 ${before.items.length.toLocaleString('ko-KR')}${unit}`
+					: '') +
 				(sorted ? ' · 많이 튼 순' : '')
 		};
 	};
@@ -1328,7 +1331,7 @@
 		<!-- 백엔드가 잠시 멈추면 카드가 모두 실패한다: 카드마다 누르지 않고 한 번에 다시 부른다(통계와 같다, 인쇄에는 없다) -->
 		{#if retryAllShown}
 			<p class="retry-all">
-				카드 {failedNames.length.toLocaleString()}개를 불러오지 못했습니다.
+				카드 {failedNames.length.toLocaleString('ko-KR')}개를 불러오지 못했습니다.
 				<button class="tool-btn" on:click={retryAll}>모두 다시 시도</button>
 			</p>
 		{/if}

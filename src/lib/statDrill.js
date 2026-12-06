@@ -105,9 +105,9 @@ export function drillSubtitle(target, scopeLabel, works, previous = null, total 
 	const count = works.items.length;
 	const before = previous?.total_plays;
 	return (
-		`${target.noun} · ${scopeLabel} · 총 ${works.total_plays.toLocaleString()}곡` +
+		`${target.noun} · ${scopeLabel} · 총 ${works.total_plays.toLocaleString('ko-KR')}곡` +
 		(typeof before === 'number' && Number.isFinite(before)
-			? ` · 지난 학기 ${before.toLocaleString()}곡`
+			? ` · 지난 학기 ${before.toLocaleString('ko-KR')}곡`
 			: '') +
 		rankCapSubtitle(works, WORKS_LIMIT, total, '곡') +
 		(count > 0 ? ' · 처음·마지막은 전체 기록 기준' : '')
@@ -142,9 +142,9 @@ export function drillStatusText(
 	const known = typeof total === 'number' && Number.isFinite(total);
 	return (
 		(cut
-			? `${title} 상위 ${count.toLocaleString()}개를 불러왔습니다` +
+			? `${title} 상위 ${count.toLocaleString('ko-KR')}개를 불러왔습니다` +
 				(known ? ` (${formatCount(total)}곡 중).` : '.')
-			: `${title} ${count.toLocaleString()}개를 불러왔습니다.`) +
+			: `${title} ${count.toLocaleString('ko-KR')}개를 불러왔습니다.`) +
 		(previousError ? ` 지난 학기(${previousError}) 횟수를 불러오지 못했습니다.` : '')
 	);
 }

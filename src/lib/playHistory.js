@@ -347,7 +347,7 @@ export function appendPage(rows, page) {
  */
 export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
 	if (typeof count !== 'number' || !(loaded < count)) return '';
-	const head = `이 인쇄본에는 불러온 ${loaded.toLocaleString()}곡만 있습니다(총 ${count.toLocaleString()}곡 중).`;
+	const head = `이 인쇄본에는 불러온 ${loaded.toLocaleString('ko-KR')}곡만 있습니다(총 ${count.toLocaleString('ko-KR')}곡 중).`;
 	return count <= showAllLimit
 		? `${head} 화면에서 모두 보기를 누른 뒤 인쇄하면 모두 실립니다.`
 		: `${head} 모든 선곡은 CSV 저장으로 받을 수 있습니다.`;
@@ -384,7 +384,7 @@ export function emptyListText(
 	const widenPeriod = !wholePeriod && wholeCount !== 0;
 	const whole =
 		widenPeriod && typeof wholeCount === 'number' && wholeCount > 0
-			? ` · 전체 기간 ${wholeCount.toLocaleString()}곡`
+			? ` · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡`
 			: '';
 	if (upcoming && !wholePeriod)
 		return {
@@ -401,11 +401,11 @@ export function emptyListText(
 	const widenMentees =
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
 	const mine = `${where}이 지기의 ${noun}이 없습니다`;
-	const mentees = widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString()}곡` : '';
+	const mentees = widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '';
 	const flags = { widenMember, widenRequested, widenMentees, widenPeriod };
 	if (widenMember && typeof clubCount === 'number')
 		return {
-			text: `${mine}${mentees}${whole} · 클럽 전체 ${clubCount.toLocaleString()}곡`,
+			text: `${mine}${mentees}${whole} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
 			...flags
 		};
 	if (widenMentees) return { text: `${mine}${mentees}${whole}`, ...flags };

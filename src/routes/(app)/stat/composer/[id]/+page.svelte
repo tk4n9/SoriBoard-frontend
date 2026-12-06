@@ -899,7 +899,7 @@
 	];
 	$: subtitleFor = (envelope) =>
 		envelope
-			? [periodName, memberText, `총 ${envelope.total_plays.toLocaleString()}곡`]
+			? [periodName, memberText, `총 ${envelope.total_plays.toLocaleString('ko-KR')}곡`]
 					.filter(Boolean)
 					.join(' · ')
 			: '';
@@ -1083,7 +1083,7 @@
 			rankCapSubtitle(works, WORKS_LIMIT, summary?.works, '곡') +
 			(period === ALL && !userId ? '' : ' · 처음·마지막은 전체 기록 기준')
 		: '';
-	$: count = (v) => (v == null ? '—' : v.toLocaleString());
+	$: count = (v) => (v == null ? '—' : v.toLocaleString('ko-KR'));
 	// 처음·마지막 튼 날 칸 아래의 '전체 기록 YYYY-MM-DD'(전체 기간·전체 지기면 null).
 	$: wholeDates = composerWholeDates(filter, wholeSummary);
 	// 머리글의 선곡 기록 링크와 총 선곡 숫자는 같은 목록(이 작곡가, 같은 기간·지기)을 연다.
@@ -1512,7 +1512,7 @@
 				<!-- 백엔드가 잠시 멈추면 카드가 모두 실패한다: 카드마다 누르지 않고 한 번에 다시 부른다(통계와 같다) -->
 				{#if retryAllShown}
 					<p class="retry-all">
-						카드 {failedNames.length.toLocaleString()}개를 불러오지 못했습니다.
+						카드 {failedNames.length.toLocaleString('ko-KR')}개를 불러오지 못했습니다.
 						<button class="tool-btn" on:click={retryAll}>모두 다시 시도</button>
 					</p>
 				{/if}

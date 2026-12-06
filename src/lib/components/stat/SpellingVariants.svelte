@@ -295,11 +295,11 @@
 											class="count"
 											href={links.count}
 											title="선곡 기록에서 보기"
-											aria-label={`${row.name} 선곡 ${row.count.toLocaleString()} 곡 선곡 기록에서 보기`}
-											>{row.count.toLocaleString()}</a
+											aria-label={`${row.name} 선곡 ${row.count.toLocaleString('ko-KR')} 곡 선곡 기록에서 보기`}
+											>{row.count.toLocaleString('ko-KR')}</a
 										>
 									{:else}
-										{row.count.toLocaleString()}
+										{row.count.toLocaleString('ko-KR')}
 									{/if}
 								</td>
 								<td class="id">#{row.id}</td>

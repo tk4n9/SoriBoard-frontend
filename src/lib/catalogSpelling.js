@@ -130,7 +130,7 @@ export function rowLinks(kind, row) {
 export function groupHeading(group) {
 	return {
 		title: group.rows[0]?.name ?? group.key,
-		meta: `표기 ${group.rows.length.toLocaleString()}개 · 선곡 ${group.count.toLocaleString()}회`
+		meta: `표기 ${group.rows.length.toLocaleString('ko-KR')}개 · 선곡 ${group.count.toLocaleString('ko-KR')}회`
 	};
 }
 
@@ -138,7 +138,7 @@ export function groupHeading(group) {
 /** @param {SpellingGroup[]} groups */
 export function spellingSummary(groups) {
 	const rows = groups.reduce((sum, group) => sum + group.rows.length, 0);
-	return `${groups.length.toLocaleString()}묶음 · 표기 ${rows.toLocaleString()}개`;
+	return `${groups.length.toLocaleString('ko-KR')}묶음 · 표기 ${rows.toLocaleString('ko-KR')}개`;
 }
 
 // CSV 저장: 보이는 묶음을 그 순서로, 표기마다 한 줄. 묶음은 보이는 순서의 번호(1, 2, …; 곡은 두 묶음의 제목이
@@ -237,7 +237,9 @@ export function otherSpellingHits(answers, kind, term) {
 export function searchEmptyText(kind, term, hits) {
 	if (!hits?.length) return `'${term}'에 맞는 묶음이 없습니다`;
 	const label = kindSpec(kind)?.label ?? '';
-	const counts = hits.map((hit) => `${hit.label} ${hit.count.toLocaleString()}묶음`).join(' · ');
+	const counts = hits
+		.map((hit) => `${hit.label} ${hit.count.toLocaleString('ko-KR')}묶음`)
+		.join(' · ');
 	return `'${term}'에 맞는 ${label ? `${label} ` : ''}묶음이 없습니다 · ${counts}`;
 }
 
@@ -469,8 +471,8 @@ export function splitSpellingNote(groups, max = 3, lead) {
 			group.rows
 				.map((row, i) =>
 					i > 0 && row.name === group.rows[i - 1].name
-						? `같은 이름 ${row.count.toLocaleString()}회`
-						: `‘${row.name}’ ${row.count.toLocaleString()}회`
+						? `같은 이름 ${row.count.toLocaleString('ko-KR')}회`
+						: `‘${row.name}’ ${row.count.toLocaleString('ko-KR')}회`
 				)
 				.join(' + ')
 		)
@@ -480,7 +482,7 @@ export function splitSpellingNote(groups, max = 3, lead) {
 		visible.every((group) => group.rows.every((row) => row.name === group.rows[0].name));
 	const head = lead ?? (sameNames ? SAME_NAME_LEAD : '표기만 다른 이름은');
 	const rest = groups.length - Math.min(groups.length, max);
-	return `${head} 따로 셉니다: ${shown}${rest > 0 ? ` 외 ${rest.toLocaleString()}묶음` : ''}`;
+	return `${head} 따로 셉니다: ${shown}${rest > 0 ? ` 외 ${rest.toLocaleString('ko-KR')}묶음` : ''}`;
 }
 
 // 통계의 drill-down 패널(그 대상의 stats/works): 많이 튼 곡 카드와 같은 줄을, 패널의 표가 보이는 곡 이름으로
@@ -571,7 +573,7 @@ export function firstSpellingNote(rows, max = 3, lead = FIRST_SPELLING_LEAD, uni
 	const shown = visible
 		.map(
 			(row) =>
-				`‘${row.name}’(${same(row) ? '같은 이름' : `‘${row.variant.name}’`} ${row.variant.count.toLocaleString()}회)`
+				`‘${row.name}’(${same(row) ? '같은 이름' : `‘${row.variant.name}’`} ${row.variant.count.toLocaleString('ko-KR')}회)`
 		)
 		.join(', ');
 	const head =
@@ -579,5 +581,5 @@ export function firstSpellingNote(rows, max = 3, lead = FIRST_SPELLING_LEAD, uni
 			? FIRST_SAME_NAME_LEAD
 			: lead;
 	const rest = rows.length - Math.min(rows.length, max);
-	return `${head} ${shown}${rest > 0 ? ` 외 ${rest.toLocaleString()}${unit}` : ''}`;
+	return `${head} ${shown}${rest > 0 ? ` 외 ${rest.toLocaleString('ko-KR')}${unit}` : ''}`;
 }

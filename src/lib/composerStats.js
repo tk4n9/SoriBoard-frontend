@@ -157,7 +157,7 @@ export function composerEmptyText(
 	if (upcoming && !wholePeriod)
 		return {
 			text: showsWhole
-				? `아직 시작하지 않은 학기입니다 · 전체 기간 ${wholeCount.toLocaleString()}곡`
+				? `아직 시작하지 않은 학기입니다 · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡`
 				: '아직 시작하지 않은 학기입니다.',
 			widenMember: false,
 			widenMentees: false,
@@ -170,9 +170,9 @@ export function composerEmptyText(
 	const showsClub = widenMember && typeof clubCount === 'number';
 	const text =
 		`${never ? '아직' : '이 기간에는'} ${userId ? '이 지기가 ' : ''}이 작곡가의 곡을 튼 적이 없습니다` +
-		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString()}곡` : '') +
-		(showsWhole ? ` · 전체 기간 ${wholeCount.toLocaleString()}곡` : '') +
-		(showsClub ? ` · 클럽 전체 ${clubCount.toLocaleString()}곡` : '') +
+		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '') +
+		(showsWhole ? ` · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡` : '') +
+		(showsClub ? ` · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsWhole || showsClub ? '' : '.');
 	return { text, widenMember, widenMentees, widenPeriod };
 }

@@ -113,7 +113,7 @@ export function loadStatusText(loading, errors, cards, { retryAll = false } = {}
 	const names = failedCardNames(loading, errors, cards);
 	if (!names.length) return '모든 카드를 불러왔습니다.';
 	const again = retryAll ? '각 카드의 다시 시도나 모두 다시 시도로' : '각 카드의 다시 시도로';
-	return `카드 ${names.length.toLocaleString()}개를 불러오지 못했습니다: ${names.join(', ')}. ${again} 다시 부를 수 있습니다.`;
+	return `카드 ${names.length.toLocaleString('ko-KR')}개를 불러오지 못했습니다: ${names.join(', ')}. ${again} 다시 부를 수 있습니다.`;
 }
 
 // 로드 상태 뒤에 지난 학기 수치가 실패했다는 말(KPI 칸 아래 줄과 같은 말)을 붙인다: 상태가 비었거나(불러오는 중) 지난 학기 이름이 없으면 그대로 둔다.
@@ -182,15 +182,15 @@ export function emptyPeriodState(
 		typeof menteeCount === 'number' &&
 		menteeCount > 0;
 	const withMentees = widenMentees
-		? `${plain.replace(/\.$/, '')} · 견습으로 ${menteeCount.toLocaleString()}곡.`
+		? `${plain.replace(/\.$/, '')} · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡.`
 		: plain;
 	const text =
 		widenPeriod && typeof wholeCount === 'number' && wholeCount > 0
-			? `${withMentees.replace(/\.$/, '')} · 전체 기간 ${wholeCount.toLocaleString()}곡`
+			? `${withMentees.replace(/\.$/, '')} · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡`
 			: withMentees;
 	if (widenScope && typeof clubCount === 'number')
 		return {
-			text: `${text.replace(/\.$/, '')} · 클럽 전체 ${clubCount.toLocaleString()}곡`,
+			text: `${text.replace(/\.$/, '')} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
 			widenPeriod,
 			widenScope,
 			widenMentees

@@ -11,7 +11,7 @@ import { formatShare } from './statTable.js';
  */
 export function clubShareText(mine, club, unit) {
 	if (mine == null || club == null || club === 0) return '';
-	return `클럽 ${club.toLocaleString()}${unit} 중 ${formatShare((mine / club) * 100)}`;
+	return `클럽 ${club.toLocaleString('ko-KR')}${unit} 중 ${formatShare((mine / club) * 100)}`;
 }
 
 // 같은 줄 끝 괄호 안의 지난 학기 몫: '지난 학기 9.8%'. 학기마다 클럽이 튼 양이 달라 수끼리보다 몫끼리

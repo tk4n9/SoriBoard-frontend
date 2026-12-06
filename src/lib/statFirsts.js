@@ -24,8 +24,10 @@ export function hasPeriodStart({ period, start = '' }) {
  */
 export function firstsSubtitle(viewLabel, firsts, noun, unit, previous = null) {
 	const before =
-		firsts && previous ? ` · 지난 학기 ${previous.items.length.toLocaleString()}${unit}` : '';
-	const count = firsts ? ` ${firsts.items.length.toLocaleString()}${unit}${before}` : '';
+		firsts && previous
+			? ` · 지난 학기 ${previous.items.length.toLocaleString('ko-KR')}${unit}`
+			: '';
+	const count = firsts ? ` ${firsts.items.length.toLocaleString('ko-KR')}${unit}${before}` : '';
 	const text = `클럽에서 처음 튼 ${noun}${count}`;
 	return viewLabel.trim() ? `${viewLabel.trim()} · ${text}` : text;
 }
@@ -39,7 +41,9 @@ export function firstsSubtitle(viewLabel, firsts, noun, unit, previous = null) {
  * @param {{ items: unknown[] } | null | undefined} [previous]
  */
 export function firstsEmptyText(title, unit, previous = null) {
-	const before = previous ? ` · 지난 학기 ${previous.items.length.toLocaleString()}${unit}` : '';
+	const before = previous
+		? ` · 지난 학기 ${previous.items.length.toLocaleString('ko-KR')}${unit}`
+		: '';
 	return `${title} — 이 기간에는 없습니다${before}`;
 }
 

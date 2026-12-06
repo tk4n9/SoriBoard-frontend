@@ -109,7 +109,7 @@
 		{/if}
 		{#if historyLink && works && works.total_plays > 0}
 			<a class="history-link" href={historyLink}>
-				{works.total_plays.toLocaleString()}곡 모두 보기
+				{works.total_plays.toLocaleString('ko-KR')}곡 모두 보기
 			</a>
 		{/if}
 		{#if !loading && !error && table}

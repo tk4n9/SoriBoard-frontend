@@ -1073,7 +1073,7 @@
 		scope === 'individual' ? memberText : '전체'
 	);
 	$: subtitleFor = (envelope) =>
-		envelope ? `${viewLabel} · 총 ${envelope.total_plays.toLocaleString()}곡` : '';
+		envelope ? `${viewLabel} · 총 ${envelope.total_plays.toLocaleString('ko-KR')}곡` : '';
 
 	// 순위 차트는 상위 LIMITS 개만 그린다(표로 보기·CSV는 응답 전체).
 	$: composerOpt =
@@ -1467,11 +1467,12 @@
 							class="kpi-link"
 							href={historyLink}
 							title="선곡 기록에서 보기"
-							aria-label="총 선곡 {summary.total_plays.toLocaleString()} 곡 선곡 기록에서 보기"
-							>{summary.total_plays.toLocaleString()}</a
+							aria-label="총 선곡 {summary.total_plays.toLocaleString(
+								'ko-KR'
+							)} 곡 선곡 기록에서 보기">{summary.total_plays.toLocaleString('ko-KR')}</a
 						>
 					{:else}
-						{summary ? summary.total_plays.toLocaleString() : '—'}
+						{summary ? summary.total_plays.toLocaleString('ko-KR') : '—'}
 					{/if}
 				</div>
 				<div class="kpi-label">총 선곡</div>
@@ -1495,7 +1496,7 @@
 			<!-- sessions·requested 가 없는 예전 백엔드에서는 '—' -->
 			<div class="kpi">
 				<div class="kpi-value">
-					{summary && summary.sessions != null ? summary.sessions.toLocaleString() : '—'}
+					{summary && summary.sessions != null ? summary.sessions.toLocaleString('ko-KR') : '—'}
 				</div>
 				<div class="kpi-label">타임</div>
 				{#if clubShares.sessions?.text}
@@ -1520,11 +1521,11 @@
 							class="kpi-link"
 							href={requestedLink}
 							title="선곡 기록에서 보기"
-							aria-label="신청곡 {summary.requested.toLocaleString()} 곡 선곡 기록에서 보기"
-							>{summary.requested.toLocaleString()}</a
+							aria-label="신청곡 {summary.requested.toLocaleString('ko-KR')} 곡 선곡 기록에서 보기"
+							>{summary.requested.toLocaleString('ko-KR')}</a
 						>
 					{:else}
-						{summary && summary.requested != null ? summary.requested.toLocaleString() : '—'}
+						{summary && summary.requested != null ? summary.requested.toLocaleString('ko-KR') : '—'}
 					{/if}
 				</div>
 				<div class="kpi-label">신청곡</div>
@@ -1551,11 +1552,12 @@
 							class="kpi-link kpi-open"
 							on:click={() => cards.composers?.openTable()}
 							title="많이 튼 작곡가 표로 보기"
-							aria-label="작곡가 {summary.composers.toLocaleString()} 명 — 많이 튼 작곡가 표로 보기"
-							>{summary.composers.toLocaleString()}</button
+							aria-label="작곡가 {summary.composers.toLocaleString(
+								'ko-KR'
+							)} 명 — 많이 튼 작곡가 표로 보기">{summary.composers.toLocaleString('ko-KR')}</button
 						>
 					{:else}
-						{summary ? summary.composers.toLocaleString() : '—'}
+						{summary ? summary.composers.toLocaleString('ko-KR') : '—'}
 					{/if}
 				</div>
 				<div class="kpi-label">작곡가</div>
@@ -1574,11 +1576,11 @@
 							class="kpi-link kpi-open"
 							on:click={() => cards.works?.openTable()}
 							title="많이 튼 곡 표로 보기"
-							aria-label="곡 {summary.works.toLocaleString()} 곡 — 많이 튼 곡 표로 보기"
-							>{summary.works.toLocaleString()}</button
+							aria-label="곡 {summary.works.toLocaleString('ko-KR')} 곡 — 많이 튼 곡 표로 보기"
+							>{summary.works.toLocaleString('ko-KR')}</button
 						>
 					{:else}
-						{summary ? summary.works.toLocaleString() : '—'}
+						{summary ? summary.works.toLocaleString('ko-KR') : '—'}
 					{/if}
 				</div>
 				<div class="kpi-label">곡</div>
@@ -1597,11 +1599,12 @@
 							class="kpi-link kpi-open"
 							on:click={() => cards.conductors?.openTable()}
 							title="많이 튼 지휘자 표로 보기"
-							aria-label="지휘자 {summary.conductors.toLocaleString()} 명 — 많이 튼 지휘자 표로 보기"
-							>{summary.conductors.toLocaleString()}</button
+							aria-label="지휘자 {summary.conductors.toLocaleString(
+								'ko-KR'
+							)} 명 — 많이 튼 지휘자 표로 보기">{summary.conductors.toLocaleString('ko-KR')}</button
 						>
 					{:else}
-						{summary ? summary.conductors.toLocaleString() : '—'}
+						{summary ? summary.conductors.toLocaleString('ko-KR') : '—'}
 					{/if}
 				</div>
 				<div class="kpi-label">지휘자</div>
@@ -1620,11 +1623,13 @@
 							class="kpi-link kpi-open"
 							on:click={() => cards.orchestras?.openTable()}
 							title="많이 튼 오케스트라 표로 보기"
-							aria-label="오케스트라 {summary.orchestras.toLocaleString()} 곳 — 많이 튼 오케스트라 표로 보기"
-							>{summary.orchestras.toLocaleString()}</button
+							aria-label="오케스트라 {summary.orchestras.toLocaleString(
+								'ko-KR'
+							)} 곳 — 많이 튼 오케스트라 표로 보기"
+							>{summary.orchestras.toLocaleString('ko-KR')}</button
 						>
 					{:else}
-						{summary ? summary.orchestras.toLocaleString() : '—'}
+						{summary ? summary.orchestras.toLocaleString('ko-KR') : '—'}
 					{/if}
 				</div>
 				<div class="kpi-label">오케스트라</div>
@@ -1743,7 +1748,7 @@
 				<!-- 백엔드가 잠시 멈추면 카드가 모두 실패한다: 카드마다 누르지 않고 한 번에 다시 부른다 -->
 				{#if retryAllShown}
 					<p class="retry-all">
-						카드 {failedNames.length.toLocaleString()}개를 불러오지 못했습니다.
+						카드 {failedNames.length.toLocaleString('ko-KR')}개를 불러오지 못했습니다.
 						<button class="tool-btn" on:click={retryAll}>모두 다시 시도</button>
 					</p>
 				{/if}
