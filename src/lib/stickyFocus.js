@@ -22,6 +22,8 @@ export function keepFocusBelowHeader(node) {
 	const onFocusIn = (event) => {
 		const target = event.target;
 		if (!(target instanceof Element) || target === node) return;
+		// 머리줄 안(정렬 단추)은 붙어 있어 가리지 않는다. 재면 머리줄 높이만큼 괜히 내린다.
+		if (target.closest('thead')) return;
 		if (!target.matches(':focus-visible')) return;
 		if (!node.querySelector('thead th')) return;
 		// 브라우저가 포커스 이벤트 뒤에 그것을 상자 안으로 스크롤하므로, 다음 프레임에 잰다.

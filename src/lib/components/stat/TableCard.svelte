@@ -93,7 +93,15 @@
 				{/if}
 			</div>
 		{:else}
-			<DataTable {table} {title} subtitle={shownSubtitle} {links} {cellLinks} fit />
+			<DataTable
+				{table}
+				{title}
+				subtitle={shownSubtitle}
+				{links}
+				{cellLinks}
+				fit
+				sortable={false}
+			/>
 		{/if}
 	</div>
 

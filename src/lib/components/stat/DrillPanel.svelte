@@ -44,6 +44,7 @@
 
 	const dispatch = createEventDispatcher();
 	let panel;
+	let tableSort = null; // 표의 정렬(DataTable): 다시 불러와 표가 잠시 사라져도 남는다.
 	let actionsWidth = 0; // 오른쪽 위 단추 줄의 너비(보이는 단추에 따라 바뀐다)
 
 	// 열리면(대상마다 새로 만든다) 패널로 포커스를 옮긴다.
@@ -141,7 +142,7 @@
 	</div>
 	{#if !loading && !error && table}
 		<!-- 표는 행만큼만 높다(DataTable 의 fit). 곡이 적은 이름의 패널이 빈 틀이 되지 않는다. -->
-		<DataTable {table} {title} {subtitle} {links} cellLinks={dateLinks} fit />
+		<DataTable {table} {title} {subtitle} {links} cellLinks={dateLinks} bind:sort={tableSort} fit />
 		{#if note}
 			<p class="note">
 				{note}{#if noteLink}&nbsp;· <a href={noteLink.href}>{noteLink.text}</a>{/if}

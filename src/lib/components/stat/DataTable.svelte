@@ -6,6 +6,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import { tableRegionLabel } from '$lib/statTable.js';
 	import { keepFocusBelowHeader } from '$lib/stickyFocus.js';
+	import { firstDirection, nextSort, sortedOrder, sortLabel } from '$lib/tableSort.js';
 
 	// 차트 카드의 '표로 보기': 차트와 같은 제목·부제와 수치를 표로 보인다(statTable.js 의 표).
 	/** @type {import('$lib/statTable.js').Table} */
@@ -27,12 +28,65 @@
 	export let selectedRow = -1;
 	// 짧은 표는 행만큼만 높아지고, 340px 를 넘으면 지금처럼 스크롤한다(처음 튼 작곡가·곡의 TableCard).
 	export let fit = false;
+	// 머리줄의 열 이름이 단추가 되어 누르면 그 열로 정렬한다(tableSort.js). 처음 튼 작곡가·곡처럼 카드에
+	// 제 정렬 단추가 있는 표는 false.
+	export let sortable = true;
 
 	const dispatch = createEventDispatcher();
 
 	const titleId = `stat-table-${++nextId}`;
 	// 부제(기간·지기·총 몇 곡)는 표의 설명으로 읽힌다(차트의 이름이 부제까지 읽는 것처럼).
 	const subtitleId = titleId + '-sub';
+
+	// 정렬은 열의 이름으로 둔다: 표가 바뀌어도(기간·지기) 같은 이름의 열이 있으면 그대로, 없으면 푼다.
+	// 불러오는 동안 표가 사라졌다 다시 생기므로, 감싼 카드가 bind:sort 로 들고 있는다. URL 에는 싣지 않는다.
+	// 행은 원래 위치(r)로 그린다: 링크·drill-down·고른 행이 그 행을 따라간다.
+	/** @type {{ name: string, direction: import('$lib/tableSort.js').SortDirection } | null} */
+	export let sort = null;
+	let sortStatus = '';
+	/** @param {import('$lib/statTable.js').Table} t */
+	function keepSort(t) {
+		if (sort && !t.columns.some((column) => column.name === sort?.name)) {
+			sort = null;
+			sortStatus = '';
+		}
+	}
+	$: keepSort(table);
+	$: sortIndex = sort ? table.columns.findIndex((column) => column.name === sort?.name) : -1;
+	$: order =
+		sortable && sort && sortIndex >= 0
+			? sortedOrder(table, sortIndex, sort.direction)
+			: table.rows.map((_, r) => r);
+
+	// 이 열의 단추를 누르면 될 정렬(tableSort.js 의 nextSort). 반응문이 표·정렬이 바뀔 때 다시 부르도록 인자로 받는다.
+	/**
+	 * @param {import('$lib/statTable.js').Table} t
+	 * @param {typeof sort} current
+	 * @param {number} currentIndex
+	 * @param {number} index
+	 */
+	const nextOf = (t, current, currentIndex, index) =>
+		nextSort(
+			current && currentIndex >= 0 ? { index: currentIndex, direction: current.direction } : null,
+			index,
+			firstDirection(t, index)
+		);
+	// 단추의 툴팁: 누르면 어떻게 되는지('마지막 최근 순으로 정렬', '원래 순서로 되돌리기').
+	$: sortTitles = sortable
+		? table.columns.map((_, i) => {
+				const next = nextOf(table, sort, sortIndex, i);
+				return next ? `${sortLabel(table, i, next.direction)}으로 정렬` : '원래 순서로 되돌리기';
+			})
+		: [];
+
+	/** @param {number} index */
+	function onSort(index) {
+		const next = nextOf(table, sort, sortIndex, index);
+		sort = next && { name: table.columns[index].name, direction: next.direction };
+		sortStatus = next
+			? `${sortLabel(table, index, next.direction)}으로 정렬했습니다`
+			: '원래 순서로 되돌렸습니다';
+	}
 </script>
 
 <div class="table-view" class:fit>
@@ -52,13 +106,28 @@
 		<table aria-labelledby={titleId} aria-describedby={subtitle ? subtitleId : undefined}>
 			<thead>
 				<tr>
-					{#each table.columns as column}
-						<th scope="col" class:numeric={column.numeric}>{column.name}</th>
+					{#each table.columns as column, i}
+						{#if sortable}
+							<th
+								scope="col"
+								class:numeric={column.numeric}
+								aria-sort={i === sortIndex ? sort?.direction : undefined}
+							>
+								<button class="sort-btn" title={sortTitles[i]} on:click={() => onSort(i)}
+									>{column.name}{#if i === sortIndex}<span class="sort-mark" aria-hidden="true"
+											>{sort?.direction === 'ascending' ? '▲' : '▼'}</span
+										>{/if}</button
+								>
+							</th>
+						{:else}
+							<th scope="col" class:numeric={column.numeric}>{column.name}</th>
+						{/if}
 					{/each}
 				</tr>
 			</thead>
 			<tbody>
-				{#each table.rows as row, r}
+				{#each order as r (r)}
+					{@const row = table.rows[r]}
 					<tr class:selected={rowLabel && r === selectedRow}>
 						{#each row as cell, i}
 							{#if i === table.rowHeader && rowLabel}
@@ -95,6 +164,9 @@
 			</tbody>
 		</table>
 	</div>
+	{#if sortable}
+		<div class="sr-only" role="status">{sortStatus}</div>
+	{/if}
 </div>
 
 <style>
@@ -185,6 +257,24 @@
 	.row-btn:hover {
 		text-decoration-thickness: 2px;
 	}
+	/* 머리줄의 정렬 단추는 머리줄 글자 그대로 보인다(이름 단추처럼). 정렬한 열만 ▲/▼ 가 붙는다 */
+	.sort-btn {
+		padding: 0;
+		border: none;
+		background: none;
+		font: inherit;
+		color: inherit;
+		text-align: inherit;
+		cursor: pointer;
+	}
+	.sort-btn:hover {
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.sort-mark {
+		margin-left: 2px;
+		font-size: 0.75em;
+	}
 	/* 고른 행은 눌린 단추(ChartCard 의 표로 보기)와 같은 배경에 굵은 이름 */
 	tr.selected {
 		background: var(--action-bg);
@@ -200,6 +290,15 @@
 	}
 	.row-link:hover {
 		text-decoration-thickness: 2px;
+	}
+	/* ChartCard 의 .sr-only 와 같다: 보이지 않고 화면 낭독기만 읽는다(정렬했다는 알림). */
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
 	}
 	/* 수치 칸은 내용만큼, 남는 폭은 이름 칸에 */
 	.numeric {

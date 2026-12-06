@@ -39,6 +39,7 @@
 	// 페이지가 정할 수 있다(통계의 '모든 차트 표로 보기'). 이 카드의 단추는 페이지 값이 바뀔 때까지 이 카드만 바꾼다.
 	export let showTable = false;
 	let viewToggle;
+	let tableSort = null; // 표로 보기의 정렬(DataTable): 다시 불러와 표가 잠시 사라져도 남는다.
 
 	let cardEl;
 
@@ -148,6 +149,7 @@
 					{linkTitle}
 					{cellLinks}
 					selectedRow={markedRow}
+					bind:sort={tableSort}
 					fit
 					on:rowselect
 				/>
