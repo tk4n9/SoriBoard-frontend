@@ -526,3 +526,25 @@ test('a series with one value among nulls gets its label; two or more points get
 	const empty = diversityLineOption(['2026-03'], [{ name: '장르 다양성', values: [null] }], '', '');
 	assert.equal(empty.series[0].label?.show ?? false, false);
 });
+
+test('많이 튼 bars and 선곡 추이 count in whole plays (0 · 1 · 2), as 선곡 수 does', () => {
+	const few = { labels: ['A', 'B', 'C'], values: [2, 1, 1] };
+	assert.equal(horizontalBarOption(few, '많이 튼 곡', 's', null, 220).xAxis.minInterval, 1);
+	assert.equal(horizontalBarOption(few, '많이 튼 지휘자', 's', ['', '', '']).xAxis.minInterval, 1);
+	const line = timelineOption({ labels, values: [2, 0, 1, 3] }, '주별 선곡 추이', 's');
+	assert.equal(line.yAxis.minInterval, 1);
+	assert.equal(
+		countBarOption({ labels, values: [2, 1, 0, 1] }, '선곡 수', 's').yAxis.minInterval,
+		1
+	);
+});
+
+test('the 취향 ratio axis keeps its fractional ticks (0.3배), unless its caller says it counts', () => {
+	const taste = horizontalBarOption(tasteBars, '취향', 's', null, undefined, ratioUnits);
+	assert.equal('minInterval' in taste.xAxis, false);
+	const counted = horizontalBarOption(tasteBars, 't', 's', null, undefined, {
+		...ratioUnits,
+		counts: true
+	});
+	assert.equal(counted.xAxis.minInterval, 1);
+});

@@ -145,13 +145,15 @@ function timeTooltip(format, tipNames, named = false) {
 // 이름은 nameWidth px(기본 160)에서 잘린다. 곡 이름(`작곡가 - 곡`)은 더 넓어야 한다.
 // 값이 횟수가 아니면(취향의 배율) format(값 → 글자)이 막대 끝의 값과 툴팁의 굵은 값을, axisFormat 이
 // 값 축의 눈금을 쓴다(1.7배, 0.3배). 없으면 지금처럼 횟수(1,268)이고 툴팁·축은 ECharts 기본이다.
+// counts(기본: format 이 없으면 true)면 값 축이 한 곡 단위로 나뉜다(0 · 1 · 2, 0.5곡 눈금 없음). 큰 수는 그대로.
+// 배율 축(취향)은 0.3배처럼 나뉘어야 하니 false 다. 횟수에 format 을 주는 호출은 counts: true 를 넘긴다.
 export function horizontalBarOption(
 	{ labels, values },
 	title,
 	subtitle,
 	notes = null,
 	nameWidth = 160,
-	{ format = null, axisFormat = null } = {}
+	{ format = null, axisFormat = null, counts = !format } = {}
 ) {
 	// ECharts category 축은 아래에서 위로 그려지므로 역순으로 넣어 1위가 맨 위로.
 	const cats = [...labels].reverse();
@@ -171,6 +173,7 @@ export function horizontalBarOption(
 		tooltip: { trigger: 'axis', axisPointer: BAND_POINTER, ...TOOLTIP_BOX, ...formatter },
 		xAxis: {
 			type: 'value',
+			...(counts ? { minInterval: 1 } : {}),
 			axisLabel: { fontFamily: FONT, color: SUBTEXT, ...axisFormatter },
 			splitLine: SPLIT_LINE
 		},
@@ -270,6 +273,7 @@ export function timelineOption({ labels, values }, title, subtitle, { tipNames =
 		},
 		yAxis: {
 			type: 'value',
+			minInterval: 1, // 한 곡 단위 눈금(0 · 1 · 2), countBarOption 처럼
 			axisLabel: { fontFamily: FONT, color: SUBTEXT },
 			splitLine: SPLIT_LINE
 		},
