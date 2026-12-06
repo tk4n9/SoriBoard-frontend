@@ -233,6 +233,7 @@
 			if (gen !== generation) return;
 			if (res.status === 404) {
 				notFound = true;
+				stopViewRequests();
 				return;
 			}
 			if (!res.ok) throw new Error(`composers ${res.status}`);
@@ -412,7 +413,7 @@
 		timelineBucket = nextTimelineBucket();
 		loading = Object.fromEntries(CARD_KEYS.map((key) => [key, Boolean(id)]));
 		loadPreviousSummary();
-		if (!id) return;
+		if (!id || notFound) return;
 		const firsts = asksFirsts(period, customStart);
 		if (!firsts) loading.firstWorks = false;
 		for (const key of CARD_KEYS) if (key !== 'firstWorks' || firsts) loadCard(key, id, gen);
@@ -657,14 +658,17 @@
 	let previousAbort = new AbortController(); // 이전 보기의 요청은 끊는다(cardAbort 와 같다).
 	// 페이지를 떠나면 아직 기다리던 통계 요청을 끊는다(다음 페이지의 요청이 그 뒤에 서지 않게). 세대를 먼저
 	// 올려 끊긴 요청의 catch 가 기간이 바뀔 때처럼 조용하다.
-	onDestroy(() => {
+	// 없는 작곡가(404)도 같다: 그 보기가 시작한 카드·순위·클럽 몫·견습·전체 기록·지난 학기 요청은 보여 줄 데가
+	// 없으므로 끊는다. 표기 묶음·학기·지기 목록은 통계의 다른 페이지가 기억에서 다시 쓰므로 그대로 둔다.
+	function stopViewRequests() {
 		++generation;
 		++cardGeneration;
 		++previousGeneration;
 		cardAbort.abort();
 		previousAbort.abort();
 		wholeAbort.abort();
-	});
+	}
+	onDestroy(stopViewRequests);
 	/** @type {string[]} 실패한 앞 학기 요청(엔드포인트). KPI 칸 아래에 다시 시도와 함께 알린다. */
 	let previousFailed = [];
 	// 이번 학기는 id 가 아닌 날짜 범위라, 그 시작일의 학기보다 앞선 가장 최근 학기와 견준다(statBucket.js).
@@ -777,7 +781,8 @@
 		previousFirstWorks = null;
 		previousRank = null;
 		previousRankFailed = false;
-		if (!previous || !id) return;
+		// 없는 작곡가면 학기 목록이 늦게 와도 앞 학기를 묻지 않는다. 다른 작곡가로 옮겨 가면 loadCards 가 다시 부른다.
+		if (!previous || !id || notFound) return;
 		await Promise.allSettled([
 			...Object.keys(previousRequests)
 				.filter((key) => key !== 'clubSummary' || userId)
@@ -886,7 +891,11 @@
 	// 고른 지기의 이름(목록을 못 받았으면 '지기 #id'), 견습 포함이면 '+견습'. 전체 지기면 ''.
 	$: memberText = memberFileText({ userId, name: userName, includeMentees });
 	// 탭 제목과 내려받는 파일 이름에 작곡가와, 기본값이 아닌 기간·지기를 넣는다(이름을 못 받았으면 '작곡가 #id').
-	$: tabTitle = pageTitle(composer?.name, period === ALL ? '' : periodName, memberText, '작곡가');
+	// 없는 작곡가면 '찾을 수 없음 · 작곡가'(기간·지기 없이: 고르기도 없다).
+	$: tabTitle =
+		!composerId || notFound
+			? pageTitle('찾을 수 없음', '작곡가')
+			: pageTitle(composer?.name, period === ALL ? '' : periodName, memberText, '작곡가');
 	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체 지기면 빼고, 차트 부제와 같다).
 	// 화면에서는 기간·지기 고르기가 말한다.
 	$: printView = printViewText(filter, semesters, memberText);
@@ -1127,9 +1136,12 @@
 	$: retryAllShown = failedNames.length >= 2;
 	// 지난 학기 수치가 실패했다는 말은 KPI 칸 아래 줄과 같은 조건으로 붙인다. 작곡가 정보(KPI 칸 위)와
 	// 전체 기록(그 아래)이 실패했다는 말도 화면의 줄과 같은 조건으로, 페이지 순서대로 앞뒤에 붙인다.
-	$: loadStatus = withFailedLines(
+	// 없는 작곡가(숫자가 아닌 id 포함): 화면의 줄과 같은 말. 번호는 숫자 id 일 때만 붙인다.
+	$: missingText = `작곡가를 찾을 수 없습니다${composerId ? ` (#${composerId})` : ''}`;
+	$: loadStatus = !composerId || notFound ? missingText : cardsStatus;
+	$: cardsStatus = withFailedLines(
 		withPreviousFailure(
-			!composerId || notFound || (!composer && !composerError) || CARD_KEYS.some((k) => loading[k])
+			(!composer && !composerError) || CARD_KEYS.some((k) => loading[k])
 				? ''
 				: summary?.total_plays === 0
 					? emptyState.text
@@ -1209,7 +1221,10 @@
 	</header>
 
 	{#if !composerId || notFound}
-		<div class="empty-hint">작곡가를 찾을 수 없습니다.</div>
+		<!-- 작곡가 정리에서 지금의 이름으로 찾아볼 수 있다(검색어 없이 연다) -->
+		<div class="empty-hint">
+			{missingText} · <a class="page-link" href={catalogHref('')}>작곡가 정리에서 찾기</a>
+		</div>
 	{:else}
 		{#if composerError}
 			<p class="kpi-error">
