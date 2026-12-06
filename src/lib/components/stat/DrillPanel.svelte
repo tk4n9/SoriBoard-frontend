@@ -46,15 +46,19 @@
 	let panel;
 	let actionsWidth = 0; // 오른쪽 위 단추 줄의 너비(보이는 단추에 따라 바뀐다)
 
-	// 열리면(대상마다 새로 만든다) 패널로 포커스를 옮긴다. 그리드 아래라 화면 밖일 수 있으므로
-	// 패널이 보일 만큼만 부드럽게(기기가 움직임 줄이기를 바라면 바로) 스크롤한다.
+	// 열리면(대상마다 새로 만든다) 패널로 포커스를 옮긴다.
 	onMount(() => {
 		panel.focus({ preventScroll: true });
-		panel.scrollIntoView({
+	});
+	// 그리드 아래라 화면 밖일 수 있으므로 패널이 보일 만큼만 부드럽게(기기가 움직임 줄이기를 바라면 바로)
+	// 스크롤한다. 페이지가 URL을 바꾼 뒤(goto 가 끝난 뒤)에 부른다: SvelteKit 의 noScroll 은 goto 가 끝날 때
+	// 예전 스크롤 위치로 되돌려(scrollTo) 그 전에 시작한 부드러운 스크롤을 멈춘다.
+	export function reveal() {
+		panel?.scrollIntoView({
 			block: 'nearest',
 			behavior: scrollBehavior(matchMedia(REDUCED_MOTION_QUERY).matches)
 		});
-	});
+	}
 
 	// 누르면 단추가 사라지므로, 포커스가 본문으로 떨어지지 않도록 먼저 패널로 옮긴다.
 	function onRetry() {

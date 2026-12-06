@@ -168,6 +168,7 @@
 	let semesters = [];
 
 	// 보기가 바뀌면 URL을 바꾼다. 히스토리를 쌓지 않고, 포커스·스크롤도 그대로 둔다.
+	// goto 의 프로미스를 돌려준다(끝난 뒤에 스크롤해야 하는 drill-down 패널이 기다린다).
 	function syncUrl() {
 		const url = new URL($page.url);
 		writeStatPeriod(url.searchParams, period, { start: customStart, end: customEnd });
@@ -175,7 +176,7 @@
 		writeDrillQuery(url.searchParams, drill ?? linkedDrill);
 		writeTableView(url.searchParams, allTables);
 		writeFirstsByCount(url.searchParams, firstsByCount);
-		goto(statQueryHref(url, { scope, userId, includeMentees }), {
+		return goto(statQueryHref(url, { scope, userId, includeMentees }), {
 			replaceState: true,
 			keepFocus: true,
 			noScroll: true
@@ -703,6 +704,7 @@
 	// 기간·범위가 바뀌면 같은 대상(id)으로 다시 불러온다.
 	/** @type {import('$lib/statDrill.js').DrillTarget | null} */
 	let drill = null;
+	let drillPanel; // 열린 DrillPanel(bind:this)
 	let drillWorks = null;
 	let drillLoading = false;
 	let drillError = '';
@@ -853,8 +855,12 @@
 		drillOpener = active instanceof HTMLElement && active.closest('.card') ? active : null;
 		linkedDrill = null; // 링크의 패널이 아직 열리지 않았으면, 지금 고른 것이 이긴다.
 		drill = target;
-		syncUrl();
+		const synced = syncUrl();
 		loadDrill();
+		// URL을 바꾼 뒤에 패널을 화면에 보인다: goto(noScroll)가 끝나며 예전 스크롤 위치로 되돌리므로,
+		// 먼저 시작한 부드러운 스크롤은 취소된다. 실패해도 보인다. 그 사이 다른 대상을 열면 그 패널이다.
+		const reveal = () => drillPanel?.reveal();
+		synced.then(reveal, reveal);
 	}
 	function openLinkedDrill(card) {
 		if (linkedDrill?.card !== card) return;
@@ -1978,6 +1984,7 @@
 				{#key drill}
 					<!-- 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 0뿐인 지난 학기 칸·'지난 학기 0곡'을 쓰지 않는다 -->
 					<DrillPanel
+						bind:this={drillPanel}
 						target={drill}
 						works={drillWorks}
 						worksTotal={drillTotal}
