@@ -10,6 +10,10 @@ import {
 	readFirstsByCount,
 	writeFirstsByCount,
 	firstsByCountHref,
+	readTableSorts,
+	writeTableSorts,
+	readToggledCards,
+	writeToggledCards,
 	readLinkedCard,
 	cardHref
 } from '../../src/lib/statQuery.js';
@@ -420,4 +424,96 @@ test("통계's 학기 결산 link opens the chosen 지기's 결산 and keeps its
 	assert.equal(link('12', works, ALL), firstsByCountHref(reportHref('12'), works));
 	assert.equal(link('12', works, ALL), '/stat/report?semester_id=12&by_count=works');
 	assert.equal(link('current', none, ALL), '/stat/report');
+});
+
+const sorts = (search) => readTableSorts(new URLSearchParams(search));
+const ASC = (name) => ({ name, direction: 'ascending' });
+const DESC = (name) => ({ name, direction: 'descending' });
+
+test('table sorts round-trip through the URL, Korean column names included', () => {
+	const params = new URLSearchParams('semester_id=4');
+	writeTableSorts(params, { works: ASC('마지막'), soloists: DESC('지난 학기') });
+	const search = params.toString();
+	assert.equal(new URLSearchParams(search).get('sort'), 'soloists:지난 학기:desc,works:마지막:asc');
+	assert.deepEqual(sorts(search), { works: ASC('마지막'), soloists: DESC('지난 학기') });
+	assert.equal(new URLSearchParams(search).get('semester_id'), '4');
+});
+
+test('table sorts read asc and desc as ascending and descending', () => {
+	assert.deepEqual(sorts('sort=works:마지막:asc'), { works: ASC('마지막') });
+	assert.deepEqual(sorts('sort=works:마지막:desc'), { works: DESC('마지막') });
+	assert.deepEqual(sorts('sort=works%3A%EB%A7%88%EC%A7%80%EB%A7%89%3Aasc'), {
+		works: ASC('마지막')
+	});
+	assert.deepEqual(sorts('sort=soloists:%EC%A7%80%EB%82%9C+%ED%95%99%EA%B8%B0:desc'), {
+		soloists: DESC('지난 학기')
+	});
+});
+
+test('table sorts drop malformed entries and keep the rest', () => {
+	assert.deepEqual(sorts(''), {});
+	assert.deepEqual(sorts('sort='), {});
+	assert.deepEqual(sorts('sort=works:마지막:up'), {});
+	assert.deepEqual(sorts('sort=works:마지막:ASC'), {});
+	assert.deepEqual(sorts('sort=works::asc'), {});
+	assert.deepEqual(sorts('sort=Works:마지막:asc'), {});
+	assert.deepEqual(sorts('sort=work1:마지막:asc'), {});
+	assert.deepEqual(sorts('sort=:마지막:asc'), {});
+	assert.deepEqual(sorts('sort=works'), {});
+	assert.deepEqual(sorts('sort=works:마지막'), {});
+	assert.deepEqual(sorts('sort=works:a:b:asc'), {});
+	assert.deepEqual(sorts('sort=works:마지막:up,soloists:연주자:asc,BAD:곡:asc,works'), {
+		soloists: ASC('연주자')
+	});
+});
+
+test('table sorts read a card given twice as its later entry', () => {
+	assert.deepEqual(sorts('sort=works:마지막:asc,works:곡:desc'), { works: DESC('곡') });
+	assert.deepEqual(sorts('sort=works:마지막:asc,works:곡:up'), { works: ASC('마지막') });
+});
+
+test('table sorts write in card order, skip empty and invalid sorts, and remove sort when none are left', () => {
+	const params = new URLSearchParams('semester_id=3&view=table');
+	writeTableSorts(params, {});
+	assert.equal(params.toString(), 'semester_id=3&view=table');
+	writeTableSorts(params, {
+		works: ASC('마지막'),
+		genres: null,
+		timeline: undefined,
+		conductors: DESC('횟수')
+	});
+	assert.equal(params.get('sort'), 'conductors:횟수:desc,works:마지막:asc');
+	writeTableSorts(params, {
+		works: ASC('a,b'),
+		soloists: ASC('a:b'),
+		BAD: ASC('곡'),
+		orchestras: ASC('')
+	});
+	assert.equal(params.has('sort'), false);
+	writeTableSorts(params, { works: ASC('곡') });
+	writeTableSorts(params, { works: null });
+	assert.equal(params.has('sort'), false);
+	assert.equal(params.toString(), 'semester_id=3&view=table');
+});
+
+const toggled = (search) => readToggledCards(new URLSearchParams(search));
+
+test('toggled cards are read deduplicated and sorted, without bad keys', () => {
+	assert.deepEqual(toggled(''), []);
+	assert.deepEqual(toggled('toggled='), []);
+	assert.deepEqual(toggled('toggled=soloists'), ['soloists']);
+	assert.deepEqual(toggled('toggled=timeline,soloists,timeline'), ['soloists', 'timeline']);
+	assert.deepEqual(toggled('toggled=soloists,Nope,genres%20,,1,genres'), ['genres', 'soloists']);
+});
+
+test('toggled cards are written deduplicated and sorted, and removed when none are left', () => {
+	const params = new URLSearchParams('semester_id=3&view=table');
+	writeToggledCards(params, ['timeline', 'soloists', 'timeline', 'BAD']);
+	assert.equal(params.get('toggled'), 'soloists,timeline');
+	assert.deepEqual(toggled(params.toString()), ['soloists', 'timeline']);
+	writeToggledCards(params, ['BAD']);
+	assert.equal(params.has('toggled'), false);
+	writeToggledCards(params, ['genres']);
+	writeToggledCards(params, []);
+	assert.equal(params.toString(), 'semester_id=3&view=table');
 });

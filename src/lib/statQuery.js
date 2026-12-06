@@ -80,6 +80,75 @@ export function writeFirstsByCount(params, flags) {
 	else params.delete('by_count');
 }
 
+// 표의 정렬(DataTable)은 URL의 sort 에 카드마다 '카드:열 이름:asc|desc' 로 둔다
+// (sort=works:마지막:asc,soloists:연주자:desc). 열은 이름으로 둔다: DataTable 이 정렬을 열 이름으로 들고 있다.
+// 정렬이 없으면 URL에 남기지 않는다. 형식이 틀린 항목은 버리고, 같은 카드가 두 번 있으면 뒤의 것으로 읽는다.
+const CARD_KEY = /^[a-z_]+$/;
+/** @param {unknown} name */
+const sortColumnName = (name) => typeof name === 'string' && /^[^:,]+$/.test(name);
+
+/**
+ * @typedef {{ name: string, direction: 'ascending' | 'descending' }} TableSort
+ */
+
+/**
+ * @param {URLSearchParams} params
+ * @returns {Record<string, TableSort>}
+ */
+export function readTableSorts(params) {
+	/** @type {Record<string, TableSort>} */
+	const sorts = {};
+	for (const entry of (params.get('sort') ?? '').split(',')) {
+		const parts = entry.split(':');
+		if (parts.length !== 3) continue;
+		const [card, name, dir] = parts;
+		const valid = CARD_KEY.test(card) && sortColumnName(name) && (dir === 'asc' || dir === 'desc');
+		if (valid) sorts[card] = { name, direction: dir === 'asc' ? 'ascending' : 'descending' };
+	}
+	return sorts;
+}
+
+/**
+ * @param {URLSearchParams} params
+ * @param {Record<string, TableSort | null | undefined>} sorts
+ */
+export function writeTableSorts(params, sorts) {
+	const entries = Object.keys(sorts)
+		.filter((card) => {
+			const sort = sorts[card];
+			return CARD_KEY.test(card) && sort && sortColumnName(sort.name);
+		})
+		.sort()
+		.map((card) => {
+			const sort = /** @type {TableSort} */ (sorts[card]);
+			return `${card}:${sort.name}:${sort.direction === 'ascending' ? 'asc' : 'desc'}`;
+		});
+	if (entries.length) params.set('sort', entries.join(','));
+	else params.delete('sort');
+}
+
+// 카드의 '표로 보기' 단추로 페이지의 보기(모든 차트 표로 보기)와 달리 둔 카드는 URL의 toggled 에 둔다
+// (toggled=soloists,timeline): view=table 이 없으면 그 카드는 표를, 있으면 차트를 보인다.
+// 없으면 URL에 남기지 않는다. 형식이 틀린 이름은 버리고, 겹친 이름은 한 번으로 읽는다.
+/**
+ * @param {URLSearchParams} params
+ * @returns {string[]}
+ */
+export function readToggledCards(params) {
+	const keys = (params.get('toggled') ?? '').split(',').filter((key) => CARD_KEY.test(key));
+	return [...new Set(keys)].sort();
+}
+
+/**
+ * @param {URLSearchParams} params
+ * @param {string[]} keys
+ */
+export function writeToggledCards(params, keys) {
+	const valid = [...new Set(keys.filter((key) => CARD_KEY.test(key)))].sort();
+	if (valid.length) params.set('toggled', valid.join(','));
+	else params.delete('toggled');
+}
+
 // 모든 차트 표로 보기를 켠 페이지의 통계·작곡가 링크는 view=table 을 이어 간다.
 /**
  * @param {string} href 경로와 쿼리(예: /stat/composer/5?semester_id=3)
