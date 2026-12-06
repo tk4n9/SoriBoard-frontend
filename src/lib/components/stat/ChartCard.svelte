@@ -1,5 +1,5 @@
 <script>
-	import { tick } from 'svelte';
+	import { createEventDispatcher, tick } from 'svelte';
 	import EChart from './EChart.svelte';
 	import DataTable from './DataTable.svelte';
 	import { seriesTable, chartLabel, placeholderText } from '$lib/statTable.js';
@@ -37,15 +37,24 @@
 	// 표로 보기: 캔버스는 키보드·화면 낭독기로 읽을 수 없으므로 같은 수치를 표로 보인다.
 	// 다시 불러와도 그대로 두고, 차트는 숨긴 채 남겨 PNG 저장이 계속 된다.
 	// 페이지가 정할 수 있다(통계의 '모든 차트 표로 보기'). 이 카드의 단추는 페이지 값이 바뀔 때까지 이 카드만 바꾼다.
+	// 이 카드가 바꾸면 tabletoggle 로 새 값을 알린다(작곡가 페이지는 URL의 toggled 에 둔다).
 	export let showTable = false;
 	let viewToggle;
-	let tableSort = null; // 표로 보기의 정렬(DataTable): 다시 불러와 표가 잠시 사라져도 남는다.
+	// 표로 보기의 정렬(DataTable): 다시 불러와 표가 잠시 사라져도 남는다. 페이지가 bind:tableSort 로 받아
+	// URL에 둘 수 있다(작곡가 페이지의 sort).
+	/** @type {{ name: string, direction: import('$lib/tableSort.js').SortDirection } | null} */
+	export let tableSort = null;
+	const dispatch = createEventDispatcher();
+	function toggleTable() {
+		showTable = !showTable;
+		dispatch('tabletoggle', showTable);
+	}
 
 	let cardEl;
 
 	// 페이지가 이 카드의 표를 연다(통계의 KPI 숫자): 표를 켜고, 카드로 스크롤해 표(없으면 표로 보기 단추)에 포커스를 둔다.
 	export async function openTable() {
-		showTable = true;
+		if (!showTable) toggleTable();
 		await tick();
 		cardEl.scrollIntoView({ block: 'start' });
 		(cardEl.querySelector('.table-scroll') ?? viewToggle).focus({ preventScroll: true });
@@ -91,7 +100,7 @@
 		class="tool-btn view-toggle"
 		class:active={showTable}
 		aria-pressed={showTable}
-		on:click={() => (showTable = !showTable)}
+		on:click={toggleTable}
 		title="차트의 수치를 표로 보기"
 		aria-label={`${title} 표로 보기`}
 	>
