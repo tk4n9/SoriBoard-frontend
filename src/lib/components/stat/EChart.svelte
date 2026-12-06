@@ -85,4 +85,13 @@
 		height: 100%;
 		min-height: 320px;
 	}
+	/* 고대비(강제 색) 모드는 카드 배경을 테마 색(흔히 검정)으로 바꾸지만 캔버스 안의 진한 글자색은 못 바꾼다:
+	   차트 칸만 원래 패널 색(ChartCard 의 .card 배경)을 지켜 제목·축·수치가 보이게 한다.
+	   forced-color-adjust 는 상속되어 ECharts 툴팁(차트 칸 안의 HTML)도 제 색(PANEL·TEXT)을 지킨다. */
+	@media (forced-colors: active) {
+		.echart {
+			forced-color-adjust: none;
+			background: var(--secondary-secondary-50, #fffdfc);
+		}
+	}
 </style>
