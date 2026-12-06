@@ -12,6 +12,7 @@
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
 	import { todayStamp } from '$lib/csv.js';
 	import { downloadName } from '$lib/statFileName.js';
+	import { REDUCED_MOTION_QUERY, scrollBehavior } from '$lib/chartMotion.js';
 
 	// 순위 카드의 막대·행에서 연 패널: 그 대상의 곡(stats/works, 같은 기간·범위).
 	/** @type {import('$lib/statDrill.js').DrillTarget} */
@@ -46,10 +47,13 @@
 	let actionsWidth = 0; // 오른쪽 위 단추 줄의 너비(보이는 단추에 따라 바뀐다)
 
 	// 열리면(대상마다 새로 만든다) 패널로 포커스를 옮긴다. 그리드 아래라 화면 밖일 수 있으므로
-	// 패널이 보일 만큼만 부드럽게 스크롤한다.
+	// 패널이 보일 만큼만 부드럽게(기기가 움직임 줄이기를 바라면 바로) 스크롤한다.
 	onMount(() => {
 		panel.focus({ preventScroll: true });
-		panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+		panel.scrollIntoView({
+			block: 'nearest',
+			behavior: scrollBehavior(matchMedia(REDUCED_MOTION_QUERY).matches)
+		});
 	});
 
 	// 누르면 단추가 사라지므로, 포커스가 본문으로 떨어지지 않도록 먼저 패널로 옮긴다.
