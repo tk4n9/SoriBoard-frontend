@@ -719,6 +719,16 @@
 		background: var(--action-bg);
 		color: var(--action-fg);
 	}
+	/* 고대비(강제 색) 모드는 배경색을 지워 눌린 단추가 안 보이므로 테마의 강조색으로 칠한다. 글자 뒤 바탕판이
+	   강조 글자색을 가리지 않게 강제 색을 끄고, 안쪽 포커스 링은 칠한 바탕 위에 강조 글자색으로 그린다 */
+	@media (forced-colors: active) {
+		.view-toggle button.active {
+			forced-color-adjust: none;
+			background: Highlight;
+			color: HighlightText;
+			outline-color: HighlightText;
+		}
+	}
 	.hint,
 	.result-count,
 	.variants-note,
@@ -813,6 +823,18 @@
 	.sort-toggle.active:hover {
 		background: var(--action-bg);
 		color: var(--action-fg);
+	}
+	/* 고대비(강제 색) 모드는 배경색을 지워 눌린 단추가 안 보이므로 테마의 강조색으로 칠한다. 글자 뒤 바탕판이
+	   강조 글자색을 가리지 않게 강제 색을 끄고, 테두리와 포커스 링은 테마의 색으로 둔다 */
+	@media (forced-colors: active) {
+		.sort-toggle.active,
+		.sort-toggle.active:hover {
+			forced-color-adjust: none;
+			background: Highlight;
+			color: HighlightText;
+			border-color: ButtonText;
+			outline-color: Highlight;
+		}
 	}
 	/* 저장 중인 저장 단추는 포커스를 지키려 disabled 대신 aria-disabled 로 끈다: 같은 모습으로 보인다 */
 	.tool-btn:disabled,

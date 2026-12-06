@@ -51,4 +51,14 @@
 		background: var(--action-bg);
 		color: var(--action-fg);
 	}
+	/* 고대비(강제 색) 모드는 배경색을 지워 눌린 단추가 안 보이므로 테마의 강조색으로 칠한다. 글자 뒤 바탕판이
+	   강조 글자색을 가리지 않게 강제 색을 끄고, 안쪽 포커스 링은 칠한 바탕 위에 강조 글자색으로 그린다 */
+	@media (forced-colors: active) {
+		.toggle button.active {
+			forced-color-adjust: none;
+			background: Highlight;
+			color: HighlightText;
+			outline-color: HighlightText;
+		}
+	}
 </style>

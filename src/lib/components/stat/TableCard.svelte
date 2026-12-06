@@ -150,6 +150,18 @@
 		background: var(--action-bg);
 		color: var(--action-fg);
 	}
+	/* 고대비(강제 색) 모드는 배경색을 지워 눌린 단추가 안 보이므로 테마의 강조색으로 칠한다. 글자 뒤 바탕판이
+	   강조 글자색을 가리지 않게 강제 색을 끄고, 테두리와 포커스 링은 테마의 색으로 둔다 */
+	@media (forced-colors: active) {
+		.view-toggle.active,
+		.view-toggle.active:hover:not(:disabled) {
+			forced-color-adjust: none;
+			background: Highlight;
+			color: HighlightText;
+			border-color: ButtonText;
+			outline-color: Highlight;
+		}
+	}
 	.tool-btn:disabled {
 		/* exact swatches instead of a 40% opacity blend */
 		color: var(--gray-gray-500);
