@@ -2212,7 +2212,7 @@
 					{fileTag}
 					links={diversityLinks}
 					on:itemclick={(e) => openBucket(diversityLinks, e)}
-					csvHeaders={['기간', '선곡수']}
+					csvHeaders={['기간', '선곡 수']}
 				/>
 				<ChartCard
 					showTable={allTables !== toggledCards.includes('diversity')}
