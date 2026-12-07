@@ -60,6 +60,16 @@ export function canSortColumn(table, index) {
 }
 
 /**
+ * 정렬(열의 이름)이 가리키는 열의 위치. 정렬이 없거나 표에 그 이름의 열이 아직 없으면(지난 학기·변화는
+ * 지난 학기의 답이 온 뒤에 붙는다) -1: 정렬은 그대로 두고, 표는 원래 순서로 표시 없이 보인다.
+ * @param {import('./statTable.js').Table} table
+ * @param {{ name: string } | null | undefined} sort
+ */
+export function sortColumnIndex(table, sort) {
+	return sort ? table.columns.findIndex((column) => column.name === sort.name) : -1;
+}
+
+/**
  * 순위 열: '순위', 또는 칸이 '3위'처럼 순위인 열(지난 학기). 1위가 먼저다.
  * @param {import('./statTable.js').Table} table
  * @param {number} index

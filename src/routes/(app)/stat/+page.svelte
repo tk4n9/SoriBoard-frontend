@@ -213,7 +213,7 @@
 		writeTableSorts(params, sorts);
 		return params.get('sort') ?? '';
 	}
-	// 표의 정렬이 바뀌면(머리줄 단추, 또는 새 표에 그 열이 없어 DataTable 이 풀면) URL에 쓴다.
+	// 표의 정렬이 바뀌면(머리줄 단추) URL에 쓴다. 새 표에 그 열이 없어도 DataTable 은 정렬을 그대로 둔다.
 	$: if (sortsKey(tableSorts) !== tableSortsKey) {
 		tableSortsKey = sortsKey(tableSorts);
 		syncUrl();

@@ -142,7 +142,7 @@
 	let allTables = readTableView($page.url.searchParams);
 	// 표의 정렬(많이 튼 곡과 차트 카드의 표로 보기, DataTable)도 URL의 sort 에 둔다(statQuery.js): 곡을 열고
 	// 뒤로 와도, 다시 불러오거나 링크로 열어도 같은 정렬이다. 카드 이름은 works·timeline·soloists·conductors·
-	// orchestras·genres. 기간·지기를 바꿔도 남고, 새 표에 그 이름의 열이 없으면 DataTable 이 풀어 URL에서도 빠진다.
+	// orchestras·genres. 기간·지기를 바꿔도, 새 표에 그 이름의 열이 아직 없어도 남는다.
 	// tableSortsKey 는 URL에 있는 값이다: 바뀔 때만 쓴다(처음 열 때는 쓰지 않는다).
 	let tableSorts = readTableSorts($page.url.searchParams);
 	let tableSortsKey = sortsKey(tableSorts);
@@ -632,7 +632,7 @@
 		writeTableSorts(params, sorts);
 		return params.get('sort') ?? '';
 	}
-	// 표의 정렬이 바뀌면(머리줄 단추, 또는 새 표에 그 열이 없어 DataTable 이 풀면) URL에 쓴다.
+	// 표의 정렬이 바뀌면(머리줄 단추) URL에 쓴다. 새 표에 그 열이 없어도 DataTable 은 정렬을 그대로 둔다.
 	$: if (sortsKey(tableSorts) !== tableSortsKey) {
 		tableSortsKey = sortsKey(tableSorts);
 		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });

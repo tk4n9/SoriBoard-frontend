@@ -5,6 +5,7 @@ import {
 	canSortColumn,
 	firstDirection,
 	sortedOrder,
+	sortColumnIndex,
 	nextSort,
 	sortLabel
 } from '../../src/lib/tableSort.js';
@@ -321,4 +322,29 @@ test('canSortColumn is true for a 지난 학기 column with one 3위, and for �
 	]);
 	assert.equal(canSortColumn(series, 0), true);
 	assert.equal(canSortColumn(series, 1), true);
+});
+
+test('sortColumnIndex: -1 while 지난 학기 has not arrived, its index once it has', () => {
+	const sort = { name: '지난 학기', direction: 'descending' };
+	const current = {
+		labels: ['곡 가', '곡 나', '곡 다'],
+		values: [9, 4, 2],
+		items: [{ id: 1 }, { id: 2 }, { id: 3 }]
+	};
+	const before = rankChangeTable(current, null, '곡', 100);
+	assert.equal(sortColumnIndex(before, sort), -1);
+	assert.equal(sortColumnIndex(rankTable(current, '곡'), sort), -1);
+
+	const previous = { total_plays: 30, values: [8, 6], items: [{ id: 3 }, { id: 1 }] };
+	const after = rankChangeTable(current, previous, '곡', 100);
+	const last = after.columns.length - 1;
+	assert.equal(after.columns[last].name, '지난 학기');
+	assert.equal(sortColumnIndex(after, sort), last);
+	assert.equal(sortColumnIndex(after, { name: '횟수', direction: 'ascending' }), 2);
+});
+
+test('sortColumnIndex: -1 with no sort', () => {
+	const table = rankTable(rankedNow, '지휘자');
+	assert.equal(sortColumnIndex(table, null), -1);
+	assert.equal(sortColumnIndex(table, undefined), -1);
 });

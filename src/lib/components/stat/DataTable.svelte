@@ -10,6 +10,7 @@
 		canSortColumn,
 		firstDirection,
 		nextSort,
+		sortColumnIndex,
 		sortedOrder,
 		sortLabel
 	} from '$lib/tableSort.js';
@@ -44,22 +45,17 @@
 	// 부제(기간·지기·총 몇 곡)는 표의 설명으로 읽힌다(차트의 이름이 부제까지 읽는 것처럼).
 	const subtitleId = titleId + '-sub';
 
-	// 정렬은 열의 이름으로 둔다: 표가 바뀌어도(기간·지기) 같은 이름의 열이 있으면 그대로, 없으면 푼다.
+	// 정렬은 열의 이름으로 둔다: 표가 바뀌어도(기간·지기) 같은 이름의 열이 있으면 그대로 정렬한다.
 	// 불러오는 동안 표가 사라졌다 다시 생기므로, 감싼 카드나 페이지가 bind:sort 로 들고 URL 의 sort 에 싣는다.
-	// 값이 없는 열의 정렬도 그대로 둔다: 표는 원래 순서이고 표시가 없다가, 그 열에 값이 생기면 다시 정렬한다.
+	// 그 열이 없거나(지난 학기·변화는 지난 학기의 답이 온 뒤에 붙고, 전체 기간에는 없다) 값이 없어도 정렬은
+	// 그대로 둔다: 표는 원래 순서이고 표시가 없다가, 그 열이 값과 함께 생기면 다시 정렬한다.
 	// 행은 원래 위치(r)로 그린다: 링크·drill-down·고른 행이 그 행을 따라간다.
 	/** @type {{ name: string, direction: import('$lib/tableSort.js').SortDirection } | null} */
 	export let sort = null;
 	let sortStatus = '';
-	/** @param {import('$lib/statTable.js').Table} t */
-	function keepSort(t) {
-		if (sort && !t.columns.some((column) => column.name === sort?.name)) {
-			sort = null;
-			sortStatus = '';
-		}
-	}
-	$: keepSort(table);
-	$: sortIndex = sort ? table.columns.findIndex((column) => column.name === sort?.name) : -1;
+	$: sortIndex = sortColumnIndex(table, sort);
+	// 정렬이 숨으면(열이 없어지면) 지난 알림을 지운다. 새로 알리지는 않는다.
+	$: if (sort && sortIndex < 0) sortStatus = '';
 	$: order =
 		sortable && sort && sortIndex >= 0
 			? sortedOrder(table, sortIndex, sort.direction)
