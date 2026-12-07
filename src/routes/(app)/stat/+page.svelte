@@ -1724,7 +1724,9 @@
 						—
 					{/if}
 				</div>
-				<div class="kpi-label">처음 튼 날 ~ 마지막으로 튼 날</div>
+				<div class="kpi-label">
+					<span class="phrase">처음 튼 날 ~</span> <span class="phrase">마지막으로 튼 날</span>
+				</div>
 			</div>
 		</div>
 		{#if errors.summary}
@@ -2421,6 +2423,10 @@
 		cursor: pointer;
 	}
 	.kpi-value .date {
+		white-space: nowrap;
+	}
+	/* 이름도 날짜처럼 '~' 뒤에서만 줄을 바꾼다(개인 보기 1024px, 인쇄에서 '날'만 따로 내려가지 않게) */
+	.kpi-label .phrase {
 		white-space: nowrap;
 	}
 	/* 좁은 칸(개인 보기, 1024px)에서도 '오케스트라'가 글자 사이에서 줄을 바꾸지 않게 */
