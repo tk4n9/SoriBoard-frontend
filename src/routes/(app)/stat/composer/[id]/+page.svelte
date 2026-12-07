@@ -2010,6 +2010,14 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 16px;
 	}
+	/* 좁은 창(1200px 미만): 첫 줄의 선곡 추이와 많이 튼 곡은 한 줄씩 다 쓴다. 많이 튼 곡의 곡 칸이 숫자·날짜
+	   칸에 밀려 73px 로 줄지 않게(학기 결산처럼). 선곡 추이 ChartCard 는 격자의 첫 자식이어야 한다 */
+	@media screen and (max-width: 1199px) {
+		.chart-grid > :global(:first-child),
+		.chart-grid > .works-card {
+			grid-column: 1 / -1;
+		}
+	}
 	/* 처음 튼 곡은 격자의 마지막 줄을 다 쓴다(빈칸이 남지 않게) */
 	.wide {
 		grid-column: 1 / -1;
