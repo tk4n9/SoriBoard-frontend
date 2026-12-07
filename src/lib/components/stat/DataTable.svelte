@@ -6,7 +6,13 @@
 	import { createEventDispatcher } from 'svelte';
 	import { tableRegionLabel } from '$lib/statTable.js';
 	import { keepFocusBelowHeader } from '$lib/stickyFocus.js';
-	import { firstDirection, nextSort, sortedOrder, sortLabel } from '$lib/tableSort.js';
+	import {
+		canSortColumn,
+		firstDirection,
+		nextSort,
+		sortedOrder,
+		sortLabel
+	} from '$lib/tableSort.js';
 
 	// 차트 카드의 '표로 보기': 차트와 같은 제목·부제와 수치를 표로 보인다(statTable.js 의 표).
 	/** @type {import('$lib/statTable.js').Table} */
@@ -29,7 +35,7 @@
 	// 짧은 표는 행만큼만 높아지고, 340px 를 넘으면 지금처럼 스크롤한다(처음 튼 작곡가·곡의 TableCard).
 	export let fit = false;
 	// 머리줄의 열 이름이 단추가 되어 누르면 그 열로 정렬한다(tableSort.js). 처음 튼 작곡가·곡처럼 카드에
-	// 제 정렬 단추가 있는 표는 false.
+	// 제 정렬 단추가 있는 표는 false. 정렬할 값이 없는 열(칸이 모두 '없음'·'—'·'첫 선곡')은 단추 없이 글자만.
 	export let sortable = true;
 
 	const dispatch = createEventDispatcher();
@@ -39,7 +45,8 @@
 	const subtitleId = titleId + '-sub';
 
 	// 정렬은 열의 이름으로 둔다: 표가 바뀌어도(기간·지기) 같은 이름의 열이 있으면 그대로, 없으면 푼다.
-	// 불러오는 동안 표가 사라졌다 다시 생기므로, 감싼 카드가 bind:sort 로 들고 있는다. URL 에는 싣지 않는다.
+	// 불러오는 동안 표가 사라졌다 다시 생기므로, 감싼 카드나 페이지가 bind:sort 로 들고 URL 의 sort 에 싣는다.
+	// 값이 없는 열의 정렬도 그대로 둔다: 표는 원래 순서이고 표시가 없다가, 그 열에 값이 생기면 다시 정렬한다.
 	// 행은 원래 위치(r)로 그린다: 링크·drill-down·고른 행이 그 행을 따라간다.
 	/** @type {{ name: string, direction: import('$lib/tableSort.js').SortDirection } | null} */
 	export let sort = null;
@@ -57,6 +64,7 @@
 		sortable && sort && sortIndex >= 0
 			? sortedOrder(table, sortIndex, sort.direction)
 			: table.rows.map((_, r) => r);
+	$: sortableColumns = sortable ? table.columns.map((_, i) => canSortColumn(table, i)) : [];
 
 	// 이 열의 단추를 누르면 될 정렬(tableSort.js 의 nextSort). 반응문이 표·정렬이 바뀔 때 다시 부르도록 인자로 받는다.
 	/**
@@ -107,7 +115,7 @@
 			<thead>
 				<tr>
 					{#each table.columns as column, i}
-						{#if sortable}
+						{#if sortableColumns[i]}
 							<th
 								scope="col"
 								class:numeric={column.numeric}

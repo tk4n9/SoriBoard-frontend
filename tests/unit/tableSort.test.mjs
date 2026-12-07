@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	sortKey,
+	canSortColumn,
 	firstDirection,
 	sortedOrder,
 	nextSort,
@@ -243,4 +244,81 @@ test('nextSort: first press, reverse, then back to the table’s own order', () 
 		index: 1,
 		direction: 'descending'
 	});
+});
+
+const rankedNow = {
+	labels: ['가상 지휘자 A', '가상 지휘자 B', '가상 지휘자 C'],
+	values: [5, 3, 1],
+	items: [{ id: 1 }, { id: 2 }, { id: 3 }]
+};
+const lastColumn = (table) => {
+	const last = table.columns.length - 1;
+	assert.equal(table.columns[last].name, '지난 학기');
+	return { last, cells: table.rows.map((row) => row[last]) };
+};
+
+test('canSortColumn is false for a 지난 학기 column of only —, 없음, 10위 밖 or 첫 선곡', () => {
+	const empty = rankChangeTable(rankedNow, { total_plays: 40, values: [], items: [] }, '지휘자');
+	const none = rankChangeTable(
+		rankedNow,
+		{ total_plays: 40, values: [4], items: [{ id: 9 }] },
+		'지휘자'
+	);
+	const cut = rankChangeTable(
+		rankedNow,
+		{
+			total_plays: 400,
+			values: Array(10).fill(2),
+			items: Array.from({ length: 10 }, (_, i) => ({ id: 100 + i }))
+		},
+		'지휘자',
+		10
+	);
+	const firsts = composerWorksTable(
+		{
+			filters: { start: '2026-09-01' },
+			items: [
+				{
+					id: 1,
+					name: '교향곡 1번',
+					count: 3,
+					first_played: '2026-09-10',
+					last_played: '2026-11-20'
+				},
+				{ id: 2, name: '서곡', count: 1, first_played: '2026-10-02', last_played: '2026-10-02' }
+			]
+		},
+		null,
+		{ items: [] }
+	);
+	for (const [table, cell] of [
+		[empty, '—'],
+		[none, '없음'],
+		[cut, '10위 밖'],
+		[firsts, '첫 선곡']
+	]) {
+		const { last, cells } = lastColumn(table);
+		assert.ok(cells.length > 0 && cells.every((c) => c === cell), cells.join(' / '));
+		assert.equal(canSortColumn(table, last), false, cell);
+	}
+});
+
+test('canSortColumn is true for a 지난 학기 column with one 3위, and for 순위, 곡, 횟수 and 기간 columns', () => {
+	const previous = { total_plays: 40, values: [6, 5, 4], items: [{ id: 7 }, { id: 8 }, { id: 2 }] };
+	const table = rankChangeTable(rankedNow, previous, '지휘자');
+	const { last, cells } = lastColumn(table);
+	assert.deepEqual(cells, ['없음', '3위', '없음']);
+	assert.equal(canSortColumn(table, last), true);
+	for (let i = 0; i < last; i++) assert.equal(canSortColumn(table, i), true, table.columns[i].name);
+
+	const works2 = composerWorksTable(works, null);
+	for (let i = 0; i < works2.columns.length; i++) {
+		assert.equal(canSortColumn(works2, i), true, works2.columns[i].name);
+	}
+
+	const series = seriesTable(['2026-03-02 ~ 03-08', '2026-03-09 ~ 03-15'], '주', [
+		{ name: '선곡', values: [0, 0] }
+	]);
+	assert.equal(canSortColumn(series, 0), true);
+	assert.equal(canSortColumn(series, 1), true);
 });

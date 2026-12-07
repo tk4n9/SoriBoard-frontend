@@ -51,6 +51,15 @@ const columnKeys = (table, index) =>
 	table.rows.map((row) => sortKey(row[index])).filter((key) => key.kind !== 'none');
 
 /**
+ * 정렬할 값이 있는 열인지: 칸이 모두 '없음'·'—'·'10위 밖'·'첫 선곡'이면 눌러도 그대로이므로 단추를 두지 않는다.
+ * @param {import('./statTable.js').Table} table
+ * @param {number} index
+ */
+export function canSortColumn(table, index) {
+	return columnKeys(table, index).length > 0;
+}
+
+/**
  * 순위 열: '순위', 또는 칸이 '3위'처럼 순위인 열(지난 학기). 1위가 먼저다.
  * @param {import('./statTable.js').Table} table
  * @param {number} index
