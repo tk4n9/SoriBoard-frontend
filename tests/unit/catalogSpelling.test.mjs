@@ -744,6 +744,15 @@ test('a spelling link is the same list with only that filter swapped', () => {
 	assert.deepEqual(filter, historyFilter());
 });
 
+test('a spelling link keeps 오래된 순', () => {
+	const filter = historyFilter({ order: 'oldest' });
+	const href = variantHistoryHref(filter, filter.targets[1], 21);
+	assert.equal(urlOf(href).searchParams.get('order'), 'oldest');
+	assert.equal(readHistoryQuery(urlOf(href).searchParams).order, 'oldest');
+	const newest = variantHistoryHref(historyFilter(), filter.targets[1], 21);
+	assert.equal(urlOf(newest).searchParams.has('order'), false);
+});
+
 test('a spelling link keeps 직접 지정, 이번 학기 and 전체 기간', () => {
 	const target = { param: 'composer_id', id: '2' };
 	const custom = historyFilter({

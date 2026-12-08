@@ -2,8 +2,9 @@
 // 기간은 통계 페이지와 같은 키(statPeriod.js)를 쓰므로, 통계의 링크가 그대로 같은 기간을 연다.
 // 그 밖에 q(검색어), user_id·include_mentees(지기, 없으면 전체), requested(true = 신청곡만,
 // false = 신청곡 제외), era(시대 하나: 중세·바로크·고전·낭만·근현대·미상, 없으면 모든 시대), 그리고 id 필터(통계
-// drill-down 의 composer_id, player_id, conductor_id, orchestra_id 와 곡 하나의 music_id, 함께 주면 모두 맞는 선곡)를
-// 둔다. 기본값은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로 읽는다(그래서 틀린 링크가 백엔드의 400 을 부르지 않는다).
+// drill-down 의 composer_id, player_id, conductor_id, orchestra_id 와 곡 하나의 music_id, 함께 주면 모두 맞는 선곡),
+// order(oldest = 오래된 순, 없으면 최근 순)를 둔다. 기본값은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로
+// 읽는다(그래서 틀린 링크가 백엔드의 400 을 부르지 않는다).
 import {
 	CURRENT,
 	ALL,
@@ -25,15 +26,17 @@ export const EXPORT_PAGE_SIZE = 100;
 // 들고, 수천 곡의 전체 기간은 '더 보기'와 CSV 저장만 둔다.
 export const SHOW_ALL_LIMIT = 1000;
 const ID = /^[1-9]\d*$/;
+// 선곡 기록의 순서: plays/?order=oldest 는 오래된 선곡부터, 없으면 최근 선곡부터(백엔드의 기본값).
+export const ORDER_OLDEST = 'oldest';
 // 대상의 이름을 찾을 때 받는 순위의 길이(백엔드 limit 의 최댓값).
 const LOOKUP_LIMIT = 100;
 
 /** @typedef {{ param: string, id: string }} HistoryTarget */
 /**
- * era 는 ERAS 중 하나, 없거나 '' 이면 모든 시대.
+ * era 는 ERAS 중 하나, 없거나 '' 이면 모든 시대. order 는 'oldest'(오래된 순), 없거나 '' 이면 최근 순.
  * @typedef {{ period: string, start: string, end: string, q: string, userId: string | null,
  *   includeMentees: boolean, requested: '' | 'true' | 'false', era?: string,
- *   targets?: HistoryTarget[] }} HistoryFilter
+ *   order?: string, targets?: HistoryTarget[] }} HistoryFilter
  */
 
 // 시대 select 와 CSV 파일 이름의 시대 문구: 미상은 '시대 미상', 나머지는 그 이름.
@@ -93,6 +96,8 @@ export function readHistoryQuery(params) {
 		requested: requested === 'true' || requested === 'false' ? requested : '',
 		// 시대는 고른 때만 둔다(없으면 모든 시대).
 		...(ERAS.includes(era) ? { era } : {}),
+		// 오래된 순도 고른 때만 둔다. 그 밖의 값(newest, asc, OLDEST)은 최근 순으로 읽는다.
+		...(params.get('order') === ORDER_OLDEST ? { order: ORDER_OLDEST } : {}),
 		targets: readTargets(params)
 	};
 }
@@ -110,6 +115,7 @@ export function historyHref(filter, pathname = '/stat/history') {
 	if (filter.requested) params.set('requested', filter.requested);
 	if (filter.era) params.set('era', filter.era);
 	writeTargets(params, filter.targets);
+	if (filter.order === ORDER_OLDEST) params.set('order', ORDER_OLDEST);
 	const search = params.toString();
 	return `${pathname}${search ? `?${search}` : ''}`;
 }
@@ -225,6 +231,7 @@ export function statHref(filter) {
 // plays/ 에 보낼 쿼리. 이번 학기는 그 날짜 범위(current)로 보낸다. offset 부터 limit 개. 검색어가 있으면
 // loose=true 도 보내, 띄어쓰기·점·줄표·대소문자만 다른 표기('JS Bach' → J.S. Bach, J. S. Bach)까지 찾는다.
 // 목록·더 보기·CSV·곁의 수(클럽 몫·견습 포함·전체 기간)가 모두 이것을 거쳐 같은 선곡을 센다. URL에는 쓰지 않는다.
+// 오래된 순이면 order=oldest 도 보내, 목록·더 보기·모두 보기·CSV 가 같은 순서로 이어진다.
 /**
  * @param {HistoryFilter} filter
  * @param {{ start: string, end: string }} current
@@ -249,20 +256,22 @@ export function playsParams(filter, current, offset = 0, limit = PAGE_SIZE) {
 	if (filter.requested) params.set('requested', filter.requested);
 	if (filter.era) params.set('era', filter.era);
 	writeTargets(params, filter.targets);
+	if (filter.order === ORDER_OLDEST) params.set('order', ORDER_OLDEST);
 	params.set('limit', String(limit));
 	if (offset > 0) params.set('offset', String(offset));
 	return params;
 }
 
 // 지기를 고른 목록과 같은 조건(기간·검색·신청곡·시대·id 필터)에서 클럽 전체가 튼 선곡 수를 묻는 쿼리.
-// 수(count)만 쓰므로 한 행(limit=1)만 받는다. 지기를 고르지 않았으면(전체 지기) null 이다.
+// 수(count)만 쓰므로 한 행(limit=1)만 받는다. 지기를 고르지 않았으면(전체 지기) null 이다. 셋 다 순서(order)는
+// 보내지 않는다: 수는 순서와 상관이 없고, 그래서 순서만 바꾸면 기억한 수(answerCache)를 그대로 쓴다.
 /**
  * @param {HistoryFilter} filter
  * @param {{ start: string, end: string }} current
  */
 export function clubPlaysParams(filter, current) {
 	if (!filter.userId) return null;
-	return playsParams({ ...filter, userId: null, includeMentees: false }, current, 0, 1);
+	return playsParams({ ...filter, userId: null, includeMentees: false, order: '' }, current, 0, 1);
 }
 
 // 지기를 고른 목록과 같은 조건(기간·검색·신청곡·시대·id 필터)에서 그 지기가 견습으로 들어간 타임까지 센 선곡 수를
@@ -274,7 +283,7 @@ export function clubPlaysParams(filter, current) {
  */
 export function menteePlaysParams(filter, current) {
 	if (!filter.userId || filter.includeMentees) return null;
-	return playsParams({ ...filter, includeMentees: true }, current, 0, 1);
+	return playsParams({ ...filter, includeMentees: true, order: '' }, current, 0, 1);
 }
 
 // 빈 목록과 같은 조건(검색·지기·견습 포함·신청곡·시대·id 필터)에서 기간만 전체 기간으로 바꾼 선곡 수를 묻는 쿼리.
@@ -285,7 +294,7 @@ export function menteePlaysParams(filter, current) {
  */
 export function wholePeriodPlaysParams(filter, current) {
 	if (filter.period === ALL) return null;
-	return playsParams({ ...filter, period: ALL }, current, 0, 1);
+	return playsParams({ ...filter, period: ALL, order: '' }, current, 0, 1);
 }
 
 // id 필터의 이름을 찾는 요청: 그 대상으로 거른 전체 기간의 순위(stats/<card>). 이름은 URL에
@@ -499,12 +508,12 @@ export function workParts(play) {
 	return { composer, composerId, title: play.music_title || '' };
 }
 
-// 선곡의 곡 → 목록과 같은 기간·지기에서 그 곡의 선곡 기록. view 는 목록의 { period, start, end, userId,
-// includeMentees, targets }. 곡 id·제목이 없거나 목록이 이미 그 곡이면 null(링크하지 않는다).
+// 선곡의 곡 → 목록과 같은 기간·지기·순서에서 그 곡의 선곡 기록. view 는 목록의 { period, start, end, userId,
+// includeMentees, order, targets }. 곡 id·제목이 없거나 목록이 이미 그 곡이면 null(링크하지 않는다).
 /**
  * @param {Play} play
  * @param {{ period: string, start: string, end: string, userId: string | null,
- *   includeMentees: boolean, targets?: HistoryTarget[] }} view
+ *   includeMentees: boolean, order?: string, targets?: HistoryTarget[] }} view
  */
 export function playWorkHref(play, view) {
 	if (!play.music_title) return null;
@@ -514,19 +523,19 @@ export function playWorkHref(play, view) {
 /** @param {unknown} id */
 const isRowId = (id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
 
-// 표의 한 이름 → 목록과 같은 기간·지기·견습 포함에서 그 대상(id 필터 하나)만 고른 선곡 기록. 검색어·신청곡·
+// 표의 한 이름 → 목록과 같은 기간·지기·견습 포함·순서에서 그 대상(id 필터 하나)만 고른 선곡 기록. 검색어·신청곡·
 // 시대와 다른 id 필터는 버린다. id 가 양의 정수가 아니거나 목록이 이미 그 대상이면 null(링크하지 않는다).
 /**
  * @param {string} param
  * @param {unknown} id
  * @param {{ period: string, start: string, end: string, userId: string | null,
- *   includeMentees: boolean, targets?: HistoryTarget[] }} view
+ *   includeMentees: boolean, order?: string, targets?: HistoryTarget[] }} view
  */
 function narrowedHref(param, id, view) {
 	if (!isRowId(id)) return null;
 	const target = { param, id: String(id) };
 	if ((view.targets ?? []).some((t) => t.param === target.param && t.id === target.id)) return null;
-	const { period, start, end, userId, includeMentees } = view;
+	const { period, start, end, userId, includeMentees, order } = view;
 	return historyHref({
 		period,
 		start,
@@ -535,6 +544,7 @@ function narrowedHref(param, id, view) {
 		userId,
 		includeMentees,
 		requested: '',
+		order,
 		targets: [target]
 	});
 }
@@ -581,12 +591,12 @@ function performerParts(play) {
 }
 
 // 표의 연주 칸: 연주자·오케스트라·지휘자마다 앞말(lead), 이름, 그 대상만 고른 선곡 기록(href, 곡 제목 링크처럼
-// 목록의 기간·지기·견습 포함만 둔다), 대상을 부르는 말(noun). 표는 이름만 링크한다. 행에 그 id 가 없으면(이전
+// 목록의 기간·지기·견습 포함·순서만 둔다), 대상을 부르는 말(noun). 표는 이름만 링크한다. 행에 그 id 가 없으면(이전
 // 백엔드의 답, null, player_ids 가 player_names 와 길이가 다름) 또는 목록이 이미 그 대상이면 href 는 null 이다.
 /**
  * @param {Play} play
  * @param {{ period: string, start: string, end: string, userId: string | null,
- *   includeMentees: boolean, targets?: HistoryTarget[] }} view
+ *   includeMentees: boolean, order?: string, targets?: HistoryTarget[] }} view
  * @returns {{ lead: string, name: string, href: string | null, noun: string }[]}
  */
 export function performerEntries(play, view) {
@@ -631,7 +641,7 @@ export function jigiNames(play) {
 	return jigiEntries(play).map((entry) => entry.text);
 }
 
-// 선곡의 지기 이름 하나 → 목록의 다른 조건(기간·검색어·신청곡·id 필터)은 그대로 두고 그 지기만 고른
+// 선곡의 지기 이름 하나 → 목록의 다른 조건(기간·검색어·신청곡·시대·순서·id 필터)은 그대로 두고 그 지기만 고른
 // 선곡 기록. 견습 이름(mentee)이면 견습 포함을 켜고, 지기 이름이면 끈다. plays/ 는 이름만 주므로 지기
 // 목록(users, /api/user/ 의 { id, name })에서 이름이 같은 사람을 찾는다. 목록이 없거나, 그 이름이 없거나
 // 둘 이상이면(동명이인) 짐작하지 않고 null. 목록이 이미 그 지기(견습 이름이면 견습 포함까지)여도 null.

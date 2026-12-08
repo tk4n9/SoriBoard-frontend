@@ -38,7 +38,8 @@ import {
 	eraHistoryLinks,
 	SHOW_ALL_LIMIT,
 	partialPrintText,
-	emptyListText
+	emptyListText,
+	ORDER_OLDEST
 } from '../../src/lib/playHistory.js';
 
 const read = (search) => readHistoryQuery(new URLSearchParams(search));
@@ -195,6 +196,125 @@ test('a target link opens without a 시대', () => {
 		'/stat/history?period=all&composer_id=4'
 	);
 	assert.equal(read(new URL(workHistoryHref(20), 'http://x').search).era, undefined);
+});
+
+test('오래된 순 is read only from order=oldest; anything else reads as 최근 순', () => {
+	assert.equal(ORDER_OLDEST, 'oldest');
+	assert.equal(read('order=oldest').order, 'oldest');
+	assert.deepEqual(read('order=oldest&music_id=12'), {
+		...DEFAULT,
+		order: 'oldest',
+		targets: [{ param: 'music_id', id: '12' }]
+	});
+	// 틀린 값은 최근 순으로 읽는다: 백엔드는 그런 order 에 400 을 준다.
+	for (const other of [
+		'',
+		'order=',
+		'order=newest',
+		'order=asc',
+		'order=OLDEST',
+		'order=%20oldest'
+	])
+		assert.equal(read(other).order ?? '', '', other);
+	assert.deepEqual(read('order=asc&semester_id=3'), { ...DEFAULT, period: '3' });
+});
+
+test('historyHref writes order=oldest only for 오래된 순, and reads it back', () => {
+	assert.equal(historyHref({ ...DEFAULT, order: '' }), '/stat/history');
+	assert.equal(historyHref({ ...DEFAULT, order: undefined }), '/stat/history');
+	assert.equal(historyHref({ ...DEFAULT, order: 'newest' }), '/stat/history');
+	assert.equal(historyHref({ ...DEFAULT, order: 'oldest' }), '/stat/history?order=oldest');
+	const filter = {
+		...DEFAULT,
+		period: '3',
+		q: '브람스',
+		userId: '2',
+		includeMentees: true,
+		requested: 'false',
+		era: '낭만',
+		order: 'oldest',
+		targets: [{ param: 'music_id', id: '12' }]
+	};
+	const href = historyHref(filter);
+	assert.equal(new URL(href, 'http://x').searchParams.get('order'), 'oldest');
+	assert.deepEqual(read(new URL(href, 'http://x').search), filter);
+	assert.equal(
+		historyHref({ ...DEFAULT, period: '3', order: 'oldest', targets: filter.targets }),
+		'/stat/history?semester_id=3&music_id=12&order=oldest'
+	);
+});
+
+test('plays/ gets order=oldest on every page, and no order for 최근 순', () => {
+	const filter = {
+		...DEFAULT,
+		period: '3',
+		order: 'oldest',
+		targets: [{ param: 'music_id', id: '12' }]
+	};
+	assert.deepEqual(params(filter), {
+		semester_id: '3',
+		music_id: '12',
+		order: 'oldest',
+		limit: '50'
+	});
+	assert.equal(params(filter, 50).order, 'oldest');
+	assert.equal(params(filter, 50).offset, '50');
+	const page = Object.fromEntries(playsParams(filter, CURRENT_RANGE, 100, EXPORT_PAGE_SIZE));
+	assert.deepEqual([page.order, page.offset, page.limit], ['oldest', '100', '100']);
+	for (const order of ['', undefined, 'newest', 'asc'])
+		assert.equal('order' in params({ ...filter, order }), false, String(order));
+});
+
+test('the counts beside the list never send order: the count is the same either way', () => {
+	const filter = { ...DEFAULT, period: '3', userId: '7', era: '바로크', order: 'oldest' };
+	const club = clubPlaysParams(filter, CURRENT_RANGE);
+	const mentee = menteePlaysParams(filter, CURRENT_RANGE);
+	const whole = wholePeriodPlaysParams(filter, CURRENT_RANGE);
+	for (const query of [club, mentee, whole]) assert.equal(query.has('order'), false, String(query));
+	// 최근 순의 것과 글자까지 같다: 순서만 바꾸면 기억한 수(answerCache)를 그대로 쓴다.
+	const newest = { ...filter, order: '' };
+	assert.equal(String(club), String(clubPlaysParams(newest, CURRENT_RANGE)));
+	assert.equal(String(mentee), String(menteePlaysParams(newest, CURRENT_RANGE)));
+	assert.equal(String(whole), String(wholePeriodPlaysParams(newest, CURRENT_RANGE)));
+	// 목록 자체는 순서를 보낸다.
+	assert.equal(playsParams(filter, CURRENT_RANGE).get('order'), 'oldest');
+});
+
+test('the links inside 선곡 기록 keep 오래된 순; the links to other pages do not', () => {
+	const view = {
+		...DEFAULT,
+		period: 'all',
+		q: '협주곡',
+		order: 'oldest',
+		targets: [{ param: 'composer_id', id: '4' }]
+	};
+	const play = {
+		music_id: 20,
+		music_title: '협주곡',
+		player_names: ['피아노: 가상 피아니스트'],
+		player_ids: [41],
+		conductor_name: '가상 지휘자',
+		conductor_id: 9
+	};
+	assert.equal(playWorkHref(play, view), '/stat/history?period=all&music_id=20&order=oldest');
+	assert.deepEqual(
+		performerEntries(play, view).map((entry) => entry.href),
+		[
+			'/stat/history?period=all&player_id=41&order=oldest',
+			'/stat/history?period=all&conductor_id=9&order=oldest'
+		]
+	);
+	const users = [{ id: 3, name: '가상일' }];
+	const jigi = jigiHistoryHref('가상일', false, users, view);
+	assert.equal(read(new URL(jigi, 'http://x').search).order, 'oldest');
+	assert.equal(read(new URL(jigi, 'http://x').search).userId, '3');
+	// 최근 순이면 어느 링크에도 order 가 없다.
+	const newest = { ...view, order: '' };
+	assert.equal(playWorkHref(play, newest), '/stat/history?period=all&music_id=20');
+	assert.equal(jigiHistoryHref('가상일', false, users, newest).includes('order'), false);
+	// 통계로 가는 링크와 다른 페이지의 선곡 기록 링크는 순서를 잇지 않는다.
+	assert.equal(statHref(view), '/stat?period=all');
+	assert.equal(read(new URL(workHistoryHref(20), 'http://x').search).order, undefined);
 });
 
 test('eraText names 미상 as 시대 미상 and the others by their name', () => {

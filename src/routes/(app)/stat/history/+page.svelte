@@ -39,7 +39,8 @@
 		eraText,
 		historyPeriod,
 		partialPrintText,
-		emptyListText
+		emptyListText,
+		ORDER_OLDEST
 	} from '$lib/playHistory.js';
 	import {
 		SPELLING_KINDS,
@@ -57,7 +58,7 @@
 	} from '$lib/catalogSpelling.js';
 	import { ERAS } from '$lib/composerCatalog.js';
 
-	// 검색어·기간·지기·신청곡·시대와 통계 drill-down 의 id 필터는 URL에 둔다(링크로 같은 목록을 연다).
+	// 검색어·기간·지기·신청곡·시대·순서와 통계 drill-down 의 id 필터는 URL에 둔다(링크로 같은 목록을 연다).
 	// 페이지가 시작될 때 읽고, 이 페이지 안의 링크(곡·지기·표기만 다른 이름)와 뒤로·앞으로 때 다시 읽는다(afterNavigate).
 	const initial = readHistoryQuery($page.url.searchParams);
 	let period = initial.period; // 'current' | 'all' | 'custom' | 학기 id
@@ -69,6 +70,7 @@
 	let includeMentees = initial.includeMentees;
 	let requested = initial.requested; // '' | 'true' | 'false'
 	let era = initial.era ?? ''; // '' (모든 시대) | ERAS 중 하나
+	let order = initial.order ?? ''; // '' (최근 순) | 'oldest' (오래된 순)
 	let targets = initial.targets; // 작곡가·연주자·지휘자·오케스트라·곡의 id 필터, 없으면 []
 	// 필터마다(param) 보일 문구. 이름을 찾으면 바꾼다.
 	let targetLabels = Object.fromEntries(targets.map((t) => [t.param, targetText(t, null)]));
@@ -86,6 +88,7 @@
 		includeMentees,
 		requested,
 		era,
+		order,
 		targets
 	});
 
@@ -416,6 +419,7 @@
 		includeMentees,
 		requested,
 		era,
+		order,
 		targets
 	};
 	$: variantLines = targets
@@ -487,6 +491,7 @@
 		includeMentees = next.includeMentees;
 		requested = next.requested;
 		era = next.era ?? '';
+		order = next.order ?? '';
 		targets = next.targets;
 		targetLabels = Object.fromEntries(targets.map((t) => [t.param, targetText(t, null)]));
 		targetNames = {};
@@ -566,6 +571,11 @@
 	}
 	function onEraChange(e) {
 		era = e.target.value;
+		apply();
+	}
+	// 순서를 바꾸면 같은 조건의 목록을 처음부터 다시 부른다(곁의 수는 순서와 상관이 없어 기억한 것을 쓴다).
+	function onOrderChange(e) {
+		order = e.target.value;
 		apply();
 	}
 	// CSV 저장: 누른 때의 조건에 맞는 선곡을 모두(불러온 행만이 아니라) 받아 한 파일로 내려받는다.
@@ -783,6 +793,10 @@
 				{#each ERAS as value (value)}
 					<option {value}>{eraText(value)}</option>
 				{/each}
+			</select>
+			<select value={order} on:change={onOrderChange} aria-label="순서">
+				<option value="">최근 순</option>
+				<option value={ORDER_OLDEST}>오래된 순</option>
 			</select>
 		</div>
 	</div>
