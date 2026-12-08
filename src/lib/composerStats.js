@@ -1,7 +1,8 @@
 // 작곡가 페이지(/stat/composer/<id>): 경로의 id, 기간·지기와 URL, 머리말 문구, 학기 라벨, 곡 표, 링크.
 // 기간은 통계와 같은 키(statPeriod.js)로 URL에 두지만, 기본값이 전체 기간이다: 전체 기간은
 // 아무것도 남기지 않고, 이번 학기는 period=current 로 남긴다. 지기는 선곡 기록과 같은 키
-// (user_id, include_mentees)로 두고, 기본값(전체 지기)은 남기지 않는다. 링크는 모두 그 기간·지기를 연다.
+// (user_id, include_mentees)로 두고, 기본값(전체 지기)은 남기지 않는다. 신청곡만·신청곡 제외는 통계와 같은 키
+// (requested, statQuery.js)로 두고, 기본값(신청곡 포함)은 남기지 않는다. 링크는 모두 그 기간·지기·신청곡을 연다.
 import { CURRENT, ALL, CUSTOM, readStatPeriod, readStatRange } from './statPeriod.js';
 import { historyHref, bucketHistoryLinks, statHref } from './playHistory.js';
 import { DRILL_CARDS, previousWorkValue, WORKS_LIMIT } from './statDrill.js';
@@ -9,7 +10,7 @@ import { competitionRanks, formatCount, formatShare } from './statTable.js';
 import { periodTitle } from './statTitle.js';
 import { spansSemesters } from './statBucket.js';
 import { firstsTable, reportHref } from './semesterReport.js';
-import { statQueryHref, firstsByCountHref } from './statQuery.js';
+import { statQueryHref, firstsByCountHref, writeStatRequested } from './statQuery.js';
 import { tableCsv } from './csvTable.js';
 import { ERAS, catalogEraHref } from './composerCatalog.js';
 
@@ -24,7 +25,7 @@ export function readComposerId(raw) {
 
 /**
  * @typedef {{ period: string, start?: string, end?: string, userId?: string | null,
- *   includeMentees?: boolean }} ComposerPeriod
+ *   includeMentees?: boolean, requested?: string }} ComposerPeriod
  */
 /** @type {ComposerPeriod} */
 const WHOLE = { period: ALL, start: '', end: '' };
@@ -80,14 +81,16 @@ export function writeComposerMember(params, { userId = null, includeMentees = fa
 	if (includeMentees) params.set('include_mentees', 'true');
 }
 
+// 신청곡(requested)은 기간·지기 뒤에 쓴다. 'true'·'false' 가 아니면 쓰지 않는다(신청곡 포함).
 /**
  * @param {number | string} id
- * @param {ComposerPeriod} [filter] 없으면 전체 기간·전체 지기
+ * @param {ComposerPeriod} [filter] 없으면 전체 기간·전체 지기·신청곡 포함
  */
 export function composerHref(id, filter = WHOLE) {
 	const params = new URLSearchParams();
 	writeComposerPeriod(params, filter);
 	writeComposerMember(params, filter);
+	writeStatRequested(params, filter.requested ?? '');
 	const search = params.toString();
 	return `/stat/composer/${id}${search ? `?${search}` : ''}`;
 }
@@ -120,11 +123,25 @@ export function composerMemberParams({ userId = null, includeMentees = false }) 
 		: { user_id: String(userId) };
 }
 
-// 보기가 이 작곡가의 전체 기록인가: 전체 기간(또는 날짜가 둘 다 빈 직접 지정)에 전체 지기.
+// 보기가 이 작곡가의 전체 기록인가: 전체 기간(또는 날짜가 둘 다 빈 직접 지정)에 전체 지기, 신청곡 포함.
 /** @param {ComposerPeriod} filter */
-export function composerIsWholeRecord({ period, start = '', end = '', userId = null }) {
-	return !userId && (period === ALL || (period === CUSTOM && !start && !end));
+export function composerIsWholeRecord({
+	period,
+	start = '',
+	end = '',
+	userId = null,
+	requested = ''
+}) {
+	return (
+		!userId &&
+		!isRequestedFilter(requested) &&
+		(period === ALL || (period === CUSTOM && !start && !end))
+	);
 }
+
+// 신청곡만('true')·신청곡 제외('false')로 좁힌 보기인가. 그 밖의 값은 신청곡 포함이다(readStatRequested 와 같다).
+/** @param {string | null | undefined} requested */
+const isRequestedFilter = (requested) => requested === 'true' || requested === 'false';
 
 // 기간에 이 작곡가의 선곡이 없을 때 카드 대신 보이는 말과, '전체 지기에서 보기'(지기만 풀기)를 보일지.
 // 선곡 기록의 빈 목록(emptyListText)과 같다: 지기를 골랐고 같은 기간의 클럽 수가 0 이 아니면 보인다.
@@ -138,15 +155,28 @@ export function composerIsWholeRecord({ period, start = '', end = '', userId = n
 // 수를 모르면(불러오는 중·실패) 오늘의 말과 단추 그대로다. 말은 클럽이나 전체 기간의 수로 끝나면 마침표가 없다.
 // 아직 시작하지 않은 학기(upcoming, 전체 기간이 아닐 때)는 아직 아무것도 틀지 않았으므로 '아직 시작하지 않은
 // 학기입니다'에 전체 기간의 수만 붙이고(위와 같은 규칙), 지기·견습 단추는 두지 않는다(선곡 기록의 emptyListText 와 같다).
+// 신청곡만(requested 'true')이면 '곡'이 '신청곡'이고('이 기간에는 이 작곡가의 신청곡을 튼 적이 없습니다'), 신청곡
+// 제외('false')면 '신청곡 말고는 이 작곡가의 곡을 튼 적이 없습니다'라고 한다. 둘 다 '아직'이라 하지 않는다(필터만이
+// 보기를 비웠을 수 있다): 전체 기간이면 앞말이 없고, 아니면 '이 기간에는'이다. 그리고 '신청곡 포함해 보기'
+// (widenRequested)를 다른 단추보다 먼저 보인다(통계와 같다). 아직 시작하지 않은 학기면 보이지 않는다. 견습·전체
+// 기간·클럽의 수는 페이지가 같은 신청곡 필터로 센 것이다. 신청곡 포함('')이면 위의 말 그대로이고 widenRequested 가 없다.
 /**
- * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean, upcoming?: boolean }} filter
+ * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean, upcoming?: boolean, requested?: string }} filter
  * @param {number | null | undefined} clubCount 같은 기간(지기·견습 없이) 클럽이 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 같은 지기가 견습 포함으로 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [wholeCount] 같은 지기·견습 포함으로 기간 없이 이 작곡가를 튼 선곡 수
- * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenPeriod: boolean }}
+ * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenPeriod: boolean, widenRequested?: boolean }}
  */
 export function composerEmptyText(
-	{ period, start = '', end = '', userId = null, includeMentees = false, upcoming = false },
+	{
+		period,
+		start = '',
+		end = '',
+		userId = null,
+		includeMentees = false,
+		upcoming = false,
+		requested = ''
+	},
 	clubCount,
 	menteeCount,
 	wholeCount
@@ -154,6 +184,7 @@ export function composerEmptyText(
 	const wholePeriod = period === ALL || (period === CUSTOM && !start && !end);
 	const widenPeriod = !wholePeriod && wholeCount !== 0;
 	const showsWhole = widenPeriod && typeof wholeCount === 'number';
+	const narrowed = isRequestedFilter(requested);
 	if (upcoming && !wholePeriod)
 		return {
 			text: showsWhole
@@ -161,20 +192,34 @@ export function composerEmptyText(
 				: '아직 시작하지 않은 학기입니다.',
 			widenMember: false,
 			widenMentees: false,
-			widenPeriod
+			widenPeriod,
+			...(narrowed ? { widenRequested: false } : {})
 		};
 	const never = period === ALL || (!wholePeriod && !userId && wholeCount === 0);
 	const widenMentees =
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
 	const widenMember = !!userId && clubCount !== 0;
 	const showsClub = widenMember && typeof clubCount === 'number';
+	const lead = !never ? '이 기간에는 ' : narrowed ? '' : '아직 ';
+	const what =
+		requested === 'true'
+			? '이 작곡가의 신청곡을'
+			: requested === 'false'
+				? '신청곡 말고는 이 작곡가의 곡을'
+				: '이 작곡가의 곡을';
 	const text =
-		`${never ? '아직' : '이 기간에는'} ${userId ? '이 지기가 ' : ''}이 작곡가의 곡을 튼 적이 없습니다` +
+		`${lead}${userId ? '이 지기가 ' : ''}${what} 튼 적이 없습니다` +
 		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsWhole ? ` · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsClub ? ` · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsWhole || showsClub ? '' : '.');
-	return { text, widenMember, widenMentees, widenPeriod };
+	return {
+		text,
+		widenMember,
+		widenMentees,
+		widenPeriod,
+		...(narrowed ? { widenRequested: true } : {})
+	};
 }
 
 // 처음·마지막 튼 날 칸 아래의 줄: 기간·지기 없는 stats/summary(whole)의 날짜. 보기가 전체 기록이거나
@@ -199,7 +244,7 @@ export function composerPeriodName(filter, semesters) {
 	return filter.period === CURRENT ? '이번 학기' : periodTitle(filter, semesters);
 }
 
-// 같은 기간의 통계(전체 기간이면 period=all). 지기를 고르면 그 지기의 개인 보기.
+// 같은 기간의 통계(전체 기간이면 period=all). 지기를 고르면 그 지기의 개인 보기. 신청곡 필터도 잇는다.
 /** @param {ComposerPeriod} [filter] */
 export const composerStatHref = (filter = WHOLE) =>
 	statHref(composerHistoryFilter(null, [], filter));
@@ -221,7 +266,7 @@ export function composerReportHref(filter, byCount) {
 	);
 }
 
-// 이 작곡가의 선곡 기록(filter 의 기간·지기, 없으면 전체 기간·전체 지기). extra 를 주면 그 대상(예: 연주자)과 함께 튼 것만.
+// 이 작곡가의 선곡 기록(filter 의 기간·지기·신청곡, 없으면 전체 기간·전체 지기·신청곡 포함). extra 를 주면 그 대상(예: 연주자)과 함께 튼 것만.
 /**
  * @param {number | string} id
  * @param {import('./playHistory.js').HistoryTarget[]} [extra]
@@ -240,14 +285,18 @@ export function composerRequestedHref(id, filter = WHOLE) {
 	return historyHref({ ...composerHistoryFilter(id, [], filter), requested: 'true' });
 }
 
-// 그날 이 작곡가의 선곡 기록: 처음·마지막 튼 날 칸의 날짜가 연다. 기간은 그 하루(직접 지정)로 바꾸고 지기는 filter 의
-// 것을 둔다(그 지기 기준으로 구한 날짜다). 전체 기록 줄의 날짜는 filter 없이(지기 없이) 부른다. 날짜가 없으면 ''.
+// 그날 이 작곡가의 선곡 기록: 처음·마지막 튼 날 칸의 날짜가 연다. 기간은 그 하루(직접 지정)로 바꾸고 지기와 신청곡은
+// filter 의 것을 둔다(그 지기·신청곡 기준으로 구한 날짜다). 전체 기록 줄의 날짜는 filter 없이(지기 없이) 부른다. 날짜가 없으면 ''.
 /**
  * @param {number | string} id
  * @param {string | null | undefined} date YYYY-MM-DD
  * @param {ComposerPeriod} [filter]
  */
-export function composerDayHref(id, date, { userId = null, includeMentees = false } = WHOLE) {
+export function composerDayHref(
+	id,
+	date,
+	{ userId = null, includeMentees = false, requested = '' } = WHOLE
+) {
 	if (!date) return '';
 	return historyHref(
 		composerHistoryFilter(id, [], {
@@ -255,7 +304,8 @@ export function composerDayHref(id, date, { userId = null, includeMentees = fals
 			start: date,
 			end: date,
 			userId,
-			includeMentees
+			includeMentees,
+			requested
 		})
 	);
 }
@@ -281,7 +331,7 @@ export function composerWorkHref(musicId, filter = WHOLE) {
 function composerHistoryFilter(
 	id,
 	extra = [],
-	{ period, start = '', end = '', userId = null, includeMentees = false } = WHOLE
+	{ period, start = '', end = '', userId = null, includeMentees = false, requested = '' } = WHOLE
 ) {
 	const custom = period === CUSTOM;
 	return {
@@ -291,7 +341,7 @@ function composerHistoryFilter(
 		q: '',
 		userId: userId || null,
 		includeMentees: Boolean(userId) && includeMentees,
-		requested: '',
+		requested: isRequestedFilter(requested) ? requested : '',
 		targets: [...(id == null ? [] : [{ param: 'composer_id', id: String(id) }]), ...extra]
 	};
 }

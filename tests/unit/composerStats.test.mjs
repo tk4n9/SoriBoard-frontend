@@ -38,7 +38,7 @@ import { toCsvTable, tableCsv } from '../../src/lib/csvTable.js';
 import { WORKS_LIMIT } from '../../src/lib/statDrill.js';
 import { byCount } from '../../src/lib/statFirsts.js';
 import { reportHref } from '../../src/lib/semesterReport.js';
-import { statQueryHref, firstsByCountHref } from '../../src/lib/statQuery.js';
+import { statQueryHref, firstsByCountHref, readStatRequested } from '../../src/lib/statQuery.js';
 
 test('the route id must be a positive integer', () => {
 	assert.equal(readComposerId('12'), '12');
@@ -1601,4 +1601,161 @@ test('composerReportHref: by_count 를 이어 가고, 통계의 reportLink 와 �
 		composerReportHref({ period: '3', userId: '7', includeMentees: true }, both),
 		'/stat/report?semester_id=3&by_count=composers%2Cworks&scope=individual&user_id=7&include_mentees=true'
 	);
+});
+
+// 신청곡만·신청곡 제외(requested, 통계와 같은 키)로 좁힌 작곡가 페이지(#352).
+const ONLY = { period: '7', userId: '12', includeMentees: false, requested: 'true' };
+const EXCEPT = { period: '7', userId: null, includeMentees: false, requested: 'false' };
+
+test('composerHref writes requested=true|false after the 지기 and drops other values', () => {
+	assert.equal(composerHref(5, ONLY), '/stat/composer/5?semester_id=7&user_id=12&requested=true');
+	assert.equal(composerHref(5, EXCEPT), '/stat/composer/5?semester_id=7&requested=false');
+	assert.equal(
+		composerHref(5, { period: 'all', requested: 'true' }),
+		'/stat/composer/5?requested=true'
+	);
+	for (const stray of ['', 'TRUE', '1', 'yes', null, undefined]) {
+		assert.equal(
+			composerHref(5, { period: '7', requested: stray }),
+			'/stat/composer/5?semester_id=7',
+			String(stray)
+		);
+	}
+	for (const filter of [ONLY, EXCEPT, { ...RANGE, requested: 'true' }]) {
+		const read = new URL(composerHref(5, filter), 'http://x').searchParams;
+		assert.equal(readStatRequested(read), filter.requested);
+		assert.deepEqual(readComposerPeriod(read).period, filter.period);
+	}
+	assert.equal(readStatRequested(new URL(composerHref(5, SEMESTER), 'http://x').searchParams), '');
+});
+
+test('선곡 기록 links keep the 신청곡 filter; the 신청곡 number still opens 신청곡만', () => {
+	assert.equal(
+		composerHistoryHref(7, [], ONLY),
+		'/stat/history?semester_id=7&user_id=12&requested=true&composer_id=7'
+	);
+	assert.equal(
+		composerHistoryHref(7, [], EXCEPT),
+		'/stat/history?semester_id=7&requested=false&composer_id=7'
+	);
+	assert.equal(
+		readHistoryQuery(new URL(composerHistoryHref(7, [], EXCEPT), 'http://x').searchParams)
+			.requested,
+		'false'
+	);
+	assert.equal(
+		composerWorkHref(11, EXCEPT),
+		'/stat/history?semester_id=7&requested=false&music_id=11'
+	);
+	assert.equal(
+		composerDayHref(7, '2026-03-04', EXCEPT),
+		'/stat/history?start=2026-03-04&end=2026-03-04&requested=false&composer_id=7'
+	);
+	assert.equal(
+		composerDayHref(7, '2026-03-04', ONLY),
+		'/stat/history?start=2026-03-04&end=2026-03-04&user_id=12&requested=true&composer_id=7'
+	);
+	assert.deepEqual(composerRankLinks(7, 'soloists', { items: [{ id: 2, name: 'a' }] }, EXCEPT), [
+		'/stat/history?semester_id=7&requested=false&composer_id=7&player_id=2'
+	]);
+	// 신청곡 숫자는 늘 신청곡만이다(신청곡 제외 보기에는 그 칸이 없다).
+	for (const filter of [ONLY, EXCEPT]) {
+		assert.equal(
+			readHistoryQuery(new URL(composerRequestedHref(7, filter), 'http://x').searchParams)
+				.requested,
+			'true'
+		);
+	}
+	// 그 밖의 값은 잇지 않는다.
+	assert.equal(
+		composerHistoryHref(7, [], { ...SEMESTER, requested: 'TRUE' }),
+		composerHistoryHref(7, [], SEMESTER)
+	);
+});
+
+test('composerStatHref keeps the 신청곡 filter', () => {
+	assert.equal(
+		composerStatHref(ONLY),
+		'/stat?semester_id=7&scope=individual&user_id=12&requested=true'
+	);
+	assert.equal(composerStatHref(EXCEPT), '/stat?semester_id=7&requested=false');
+	assert.equal(
+		composerStatHref({ period: 'all', requested: 'true' }),
+		'/stat?period=all&requested=true'
+	);
+	assert.equal(composerStatHref({ ...SEMESTER, requested: 'x' }), '/stat?semester_id=7');
+});
+
+test('a 신청곡 filter is not the whole record, so the 전체 기록 line shows', () => {
+	assert.equal(composerIsWholeRecord({ period: 'all', requested: '' }), true);
+	assert.equal(composerIsWholeRecord({ period: 'all', requested: 'true' }), false);
+	assert.equal(composerIsWholeRecord({ period: 'all', requested: 'false' }), false);
+	assert.equal(composerIsWholeRecord({ period: 'all', requested: 'TRUE' }), true);
+	assert.deepEqual(
+		composerWholeDates(
+			{ period: 'all', requested: 'true' },
+			{ date_start: '2024-03-04', date_end: '2026-11-30' }
+		),
+		{ start: '전체 기록 2024-03-04', end: '전체 기록 2026-11-30' }
+	);
+});
+
+test('composerEmptyText: 신청곡만 says 신청곡, 신청곡 제외 says so, and both offer 신청곡 포함해 보기', () => {
+	assert.deepEqual(composerEmptyText({ period: 'all', requested: 'true' }, null), {
+		text: '이 작곡가의 신청곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false,
+		widenRequested: true
+	});
+	assert.deepEqual(composerEmptyText({ period: '12', requested: 'true' }, 3), {
+		text: '이 기간에는 이 작곡가의 신청곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: true,
+		widenRequested: true
+	});
+	assert.deepEqual(composerEmptyText({ period: 'all', requested: 'false' }, null), {
+		text: '신청곡 말고는 이 작곡가의 곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false,
+		widenRequested: true
+	});
+	// 지기와 수: 같은 신청곡 필터로 센 수를 그대로 붙인다.
+	assert.deepEqual(composerEmptyText({ period: '12', userId: '7', requested: 'true' }, 2, 1, 5), {
+		text: '이 기간에는 이 지기가 이 작곡가의 신청곡을 튼 적이 없습니다 · 견습으로 1곡 · 전체 기간 5곡 · 클럽 전체 2곡',
+		widenMember: true,
+		widenMentees: true,
+		widenPeriod: true,
+		widenRequested: true
+	});
+	assert.equal(
+		composerEmptyText({ period: 'all', userId: '7', requested: 'false' }, 0).text,
+		'이 지기가 신청곡 말고는 이 작곡가의 곡을 튼 적이 없습니다.'
+	);
+});
+
+test('composerEmptyText: no 신청곡 filter or a 학기 not yet begun keeps today’s output', () => {
+	for (const requested of ['', undefined, 'TRUE']) {
+		assert.deepEqual(composerEmptyText({ period: 'all', requested }, null), {
+			text: '아직 이 작곡가의 곡을 튼 적이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: false
+		});
+		assert.deepEqual(
+			composerEmptyText({ period: '12', userId: '7', requested }, 12),
+			composerEmptyText({ period: '12', userId: '7' }, 12)
+		);
+	}
+	for (const requested of ['true', 'false']) {
+		assert.deepEqual(composerEmptyText({ period: '12', upcoming: true, requested }, 3, 1, 4), {
+			text: '아직 시작하지 않은 학기입니다 · 전체 기간 4곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenRequested: false
+		});
+	}
 });
