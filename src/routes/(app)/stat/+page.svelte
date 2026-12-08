@@ -1407,24 +1407,35 @@
 		);
 	$: worksTable =
 		works && rankChangeTable(works, previousRanks.works, '곡', Infinity, firstIdSet(firstWorks));
+	// url 에 시대·신청곡을 적어 돌려준다(기본값이면 지운다, syncUrl 과 같다).
+	const withStatFilters = (url, era, requested) => {
+		writeStatEra(url.searchParams, era);
+		writeStatRequested(url.searchParams, requested);
+		return url;
+	};
 	// 많이 튼 표의 지난 학기 칸('23위')은 그 순위를 센 앞 학기(previousTarget)를 같은 보기(범위·지기·견습,
 	// 처음 튼 '많이 튼 순')와 모든 차트 표로 보기로 연다. 같은 기간(previousSpan)으로 셌으면 그 날짜의 직접 지정으로
 	// 연다. previousTarget 은 $: 가 부르는 loadPreviousSummary 가 바꾸므로, 순위(previousRanks)가 올 때 다시 만든다.
+	// 순위는 보기의 시대·신청곡으로 셌으므로(buildQuery) 링크도 그 둘을 싣는다: 연 표에서 그 행이 칸이 말한 순위에 있다.
 	$: previousLink =
 		previousRanks && previousTarget && !(scope === 'individual' && !userId)
 			? {
 					href: statQueryHref(
-						new URL(
-							firstsByCountHref(
-								tableViewHref(
-									previousSpan
-										? `/stat?start=${previousSpan.start}&end=${previousSpan.end}`
-										: `/stat?semester_id=${previousTarget.id}`,
-									true
+						withStatFilters(
+							new URL(
+								firstsByCountHref(
+									tableViewHref(
+										previousSpan
+											? `/stat?start=${previousSpan.start}&end=${previousSpan.end}`
+											: `/stat?semester_id=${previousTarget.id}`,
+										true
+									),
+									firstsByCount
 								),
-								firstsByCount
+								'http://localhost'
 							),
-							'http://localhost'
+							era,
+							requested
 						),
 						{ scope, userId, includeMentees }
 					),
