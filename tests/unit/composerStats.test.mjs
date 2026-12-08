@@ -978,16 +978,37 @@ test('rank note: counts get thousands separators', () => {
 	);
 });
 
-test("rank note: outside a full list of 100 is 100위 밖, with this page's own plays", () => {
-	assert.equal(RANK_LIMIT, 100);
-	const full = ranking(
-		1970,
-		Array.from({ length: RANK_LIMIT }, (_, i) => [1000 + i, 30 - Math.floor(i / 10)])
+// 모든 작곡가(limit=all)의 답: id 1000 + i 가 i 번째, 횟수는 300 - i(모두 다르다). tie 의 차례는 앞 차례와
+// 같은 횟수.
+const LONG = (total, length, tie = -1) =>
+	ranking(
+		total,
+		Array.from({ length }, (_, i) => [1000 + i, i === tie ? 300 - (i - 1) : 300 - i])
+	);
+
+test('rank note: the whole list is asked for, so a place past 100 is the real one', () => {
+	assert.equal(RANK_LIMIT, 'all');
+	assert.equal(
+		composerRankNote(LONG(2891, 150), '1139', 161),
+		'많이 튼 작곡가 140위 · 이 기간 선곡 2,891곡 중 161곡 (5.6%)'
+	);
+	// 앞 차례와 같은 횟수면 공동, 그 앞 차례의 순위(통계의 표와 같은 경쟁 순위)
+	assert.equal(
+		composerRankNote(LONG(2891, 150, 139), '1139', 162),
+		'많이 튼 작곡가 공동 139위 · 이 기간 선곡 2,891곡 중 162곡 (5.6%)'
 	);
 	assert.equal(
-		composerRankNote(full, '1', 3),
-		'많이 튼 작곡가 100위 밖 · 이 기간 선곡 1,970곡 중 3곡 (0.2%)'
+		composerRankNote(LONG(2891, 150, 139), '1138', 162),
+		'많이 튼 작곡가 공동 139위 · 이 기간 선곡 2,891곡 중 162곡 (5.6%)'
 	);
+	// 횟수는 목록의 것이다(요약의 plays 가 아니다)
+	assert.equal(
+		composerRankNote(LONG(2891, 150), '1149', 3),
+		'많이 튼 작곡가 150위 · 이 기간 선곡 2,891곡 중 151곡 (5.2%)'
+	);
+	// 다 찬 목록에 없어도 '100위 밖'이 아니다: 요약과 어긋난 답이라 줄이 없다
+	assert.equal(composerRankNote(LONG(2891, 150), '1', 3), '');
+	assert.equal(composerRankNote(LONG(2891, 100), '1', 3), '');
 });
 
 test('rank note: no line when the answer disagrees or there is nothing to rank', () => {
@@ -1025,15 +1046,24 @@ test("rank lead: the line's opening, the words that link to 통계's 많이 튼 
 	);
 });
 
-test('rank lead: 100위 밖 is not in the table, so it has no lead', () => {
-	const full = ranking(
-		1970,
-		Array.from({ length: RANK_LIMIT }, (_, i) => [1000 + i, 30 - Math.floor(i / 10)])
+test("rank lead: only a place in 통계's table of 100 rows has a lead", () => {
+	// 140위: 표에 없으니 링크가 없고, 줄은 글 그대로
+	assert.equal(composerRankLead(LONG(2891, 150), '1139'), '');
+	assert.equal(composerRankLead(LONG(2891, 150, 139), '1139'), '');
+	assert.equal(
+		composerRankNote(LONG(2891, 150), '1139', 161).startsWith('많이 튼 작곡가 140위 · '),
+		true
 	);
-	assert.equal(composerRankLead(full, '1'), '');
-	// 100번째 행과 같은 횟수로 묶여도 표에 있으니 링크가 있다
-	assert.equal(composerRankLead(full, '1099'), '많이 튼 작곡가 공동 91위');
-	assert.equal(composerRankNote(full, '1', 3).startsWith('많이 튼 작곡가 100위 밖'), true);
+	// 100번째 행은 표에 있다. 101번째와 같은 횟수로 묶여도 그렇다
+	assert.equal(composerRankLead(LONG(2891, 150), '1099'), '많이 튼 작곡가 100위');
+	assert.equal(composerRankLead(LONG(2891, 150, 100), '1099'), '많이 튼 작곡가 공동 100위');
+	// 101번째는 100번째와 같은 '공동 100위'여도 표에 없다
+	assert.equal(composerRankLead(LONG(2891, 150, 100), '1100'), '');
+	assert.equal(
+		composerRankNote(LONG(2891, 150, 100), '1100', 200).startsWith('많이 튼 작곡가 공동 100위 · '),
+		true
+	);
+	assert.equal(composerRankLead(LONG(2891, 150), '1000'), '많이 튼 작곡가 1위');
 });
 
 test('rank lead: every rank note starts with its lead', () => {
@@ -1081,11 +1111,6 @@ const SEM1 = ranking(180, [
 	[3, 12],
 	[5, 8]
 ]);
-const FULL = (total) =>
-	ranking(
-		total,
-		Array.from({ length: RANK_LIMIT }, (_, i) => [1000 + i, 30 - Math.floor(i / 10)])
-	);
 
 test("rank note: the previous 학기's place follows the current one", () => {
 	assert.equal(
@@ -1103,20 +1128,40 @@ test("rank note: the previous 학기's place follows the current one", () => {
 	);
 });
 
-test('rank note: absent last 학기 is 틀지 않음 in a short list, 100위 밖 in a full one', () => {
+test("rank note: last 학기's real place past 100, or 틀지 않음 when absent from its list", () => {
 	assert.equal(
 		composerRankNote(SEM2, '7', 18, SEM1),
 		'많이 튼 작곡가 공동 5위 (지난 학기에는 틀지 않음) · 이 기간 선곡 222곡 중 18곡 (8.1%)'
 	);
 	assert.equal(
-		composerRankNote(SEM2, '1', 39, FULL(1970)),
-		'많이 튼 작곡가 1위 (지난 학기 100위 밖) · 이 기간 선곡 222곡 중 39곡 (17.6%)'
+		composerRankNote(LONG(2891, 150), '1139', 161, LONG(3000, 230)),
+		'많이 튼 작곡가 140위 (지난 학기 140위) · 이 기간 선곡 2,891곡 중 161곡 (5.6%)'
 	);
-	// 지금 100위 밖이어도 말이 뒤따른다
+	const previous = ranking(
+		3000,
+		Array.from({ length: 230 }, (_, i) => [i === 211 ? 1139 : 5000 + i, 300 - i])
+	);
 	assert.equal(
-		composerRankNote(FULL(1970), '1', 3, SEM1),
-		'많이 튼 작곡가 100위 밖 (지난 학기 3위) · 이 기간 선곡 1,970곡 중 3곡 (0.2%)'
+		composerRankNote(LONG(2891, 150), '1139', 161, previous),
+		'많이 튼 작곡가 140위 (지난 학기 212위) · 이 기간 선곡 2,891곡 중 161곡 (5.6%)'
 	);
+	// 다 찬 150개의 목록에 없으면 그 학기에는 틀지 않았다
+	assert.equal(
+		composerRankNote(SEM2, '1', 39, LONG(1970, 150)),
+		'많이 튼 작곡가 1위 (지난 학기에는 틀지 않음) · 이 기간 선곡 222곡 중 39곡 (17.6%)'
+	);
+	// 지금 100위 밖이어도 지난 학기의 자리가 뒤따른다
+	assert.equal(
+		composerRankNote(LONG(2891, 150), '1139', 161, SEM1),
+		'많이 튼 작곡가 140위 (지난 학기에는 틀지 않음) · 이 기간 선곡 2,891곡 중 161곡 (5.6%)'
+	);
+	for (const [envelope, id, plays, before] of [
+		[LONG(2891, 150), '1139', 161, LONG(1970, 150)],
+		[SEM2, '1', 39, LONG(1970, 150)],
+		[LONG(2891, 100), '1099', 201, previous]
+	]) {
+		assert.ok(!composerRankNote(envelope, id, plays, before).includes('위 밖'));
+	}
 });
 
 test('rank note: no 지난 학기 clause without a previous 학기 with plays', () => {
@@ -1141,12 +1186,17 @@ test("previous rank lead: the 지난 학기 place that links to that 학기's ta
 	assert.equal(composerPreviousRankLead(SEM2, '1'), '지난 학기 1위');
 });
 
-test('previous rank lead: none when the 학기 has no row for it (틀지 않음, 100위 밖) or no list', () => {
-	// 지난 학기에는 틀지 않음(짧은 목록에 없다)
+test("previous rank lead: none when the 학기 has no row for it in 통계's table, or no list", () => {
+	// 지난 학기에는 틀지 않음(목록에 없다)
 	assert.equal(composerPreviousRankLead(SEM1, '7'), '');
-	// 100위 밖: 표에 없다. 100번째 행과 묶여도 표에 있으면 링크가 있다
-	assert.equal(composerPreviousRankLead(FULL(1970), '1'), '');
-	assert.equal(composerPreviousRankLead(FULL(1970), '1099'), '지난 학기 공동 91위');
+	assert.equal(composerPreviousRankLead(LONG(1970, 150), '1'), '');
+	// 212위, 140위: 통계의 100행 표에 없다
+	assert.equal(composerPreviousRankLead(LONG(3000, 230), '1211'), '');
+	assert.equal(composerPreviousRankLead(LONG(1970, 150), '1139'), '');
+	// 100번째 행은 표에 있다. 101번째와 묶여도 그렇다. 101번째는 '공동 100위'여도 없다
+	assert.equal(composerPreviousRankLead(LONG(1970, 150), '1099'), '지난 학기 100위');
+	assert.equal(composerPreviousRankLead(LONG(1970, 150, 100), '1099'), '지난 학기 공동 100위');
+	assert.equal(composerPreviousRankLead(LONG(1970, 150, 100), '1100'), '');
 	// 앞 학기가 없거나, 아직 없거나, 선곡이 없으면 괄호도 없다
 	assert.equal(composerPreviousRankLead(null, '1'), '');
 	assert.equal(composerPreviousRankLead(undefined, '1'), '');
@@ -1165,7 +1215,7 @@ test("previous rank lead: the note has ' (<previous lead>)' right after its lead
 		[SEM2, '1', 39, SEM1],
 		[SEM2, 6, 18, SEM1],
 		[SEM2, '3', 16, SEM1],
-		[FULL(1970), '1099', 30, FULL(1500)]
+		[LONG(2891, 150), '1099', 201, LONG(1970, 150, 100)]
 	];
 	for (const [envelope, id, plays, previous] of cases) {
 		const lead = composerRankLead(envelope, id);

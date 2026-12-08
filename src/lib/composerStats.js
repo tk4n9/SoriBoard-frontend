@@ -4,7 +4,7 @@
 // (user_id, include_mentees)로 두고, 기본값(전체 지기)은 남기지 않는다. 링크는 모두 그 기간·지기를 연다.
 import { CURRENT, ALL, CUSTOM, readStatPeriod, readStatRange } from './statPeriod.js';
 import { historyHref, bucketHistoryLinks, statHref } from './playHistory.js';
-import { DRILL_CARDS, previousWorkValue } from './statDrill.js';
+import { DRILL_CARDS, previousWorkValue, WORKS_LIMIT } from './statDrill.js';
 import { competitionRanks, formatCount, formatShare } from './statTable.js';
 import { periodTitle } from './statTitle.js';
 import { spansSemesters } from './statBucket.js';
@@ -327,26 +327,34 @@ export function composerRankLinks(composerId, card, envelope, filter = WHOLE) {
 	);
 }
 
-// 많이 튼 작곡가(stats/composers)를 묻는 길이: 백엔드의 상한(limit 최대 100)이다.
-export const RANK_LIMIT = 100;
+// 많이 튼 작곡가(stats/composers)를 묻는 길이: 'all', 모든 작곡가(통계의 limit=100 과 같은 순서). 그래서 100위
+// 밖의 작곡가도 제 자리('140위')를 안다.
+export const RANK_LIMIT = 'all';
 
-// 많이 튼 작곡가 목록(상위 RANK_LIMIT)에서 이 작곡가의 자리: 같은 횟수는 같은 순위(통계의 표와 같다), 다른
-// 작곡가와 같으면 '공동'. 목록을 다 채웠는데 없으면 '100위 밖'(count 는 null), 짧은 목록에 없으면 null.
+// 많이 튼 작곡가 목록(모든 작곡가)에서 이 작곡가의 자리: 같은 횟수는 같은 순위(통계의 표와 같다), 다른 작곡가와
+// 같으면 '공동'. index 는 목록에서의 차례(0부터)다. 목록에 없으면 null(그 기간에 틀지 않았다).
 /**
  * @param {{ items?: { id: number | null, count: number }[] } | null | undefined} envelope
  * @param {number | string} composerId
- * @returns {{ place: string, count: number | null } | null}
+ * @returns {{ place: string, count: number, index: number } | null}
  */
 function rankPlace(envelope, composerId) {
 	const items = envelope?.items ?? [];
 	const i = items.findIndex((item) => item.id != null && String(item.id) === String(composerId));
-	if (i >= 0) {
-		const values = items.map((item) => item.count);
-		const tied = values.some((v, j) => j !== i && v === values[i]);
-		return { place: `${tied ? '공동 ' : ''}${competitionRanks(values)[i]}위`, count: values[i] };
-	}
-	return items.length >= RANK_LIMIT ? { place: `${RANK_LIMIT}위 밖`, count: null } : null;
+	if (i < 0) return null;
+	const values = items.map((item) => item.count);
+	const tied = values.some((v, j) => j !== i && v === values[i]);
+	return {
+		place: `${tied ? '공동 ' : ''}${competitionRanks(values)[i]}위`,
+		count: values[i],
+		index: i
+	};
 }
+
+// 통계의 많이 튼 작곡가 표에 행이 있는 자리인가: 그 표는 WORKS_LIMIT(100)행이다. 자리가 아니라 목록의
+// 차례로 본다(100번째 행과 같은 횟수로 묶인 101번째는 표에 없다).
+/** @param {{ index: number } | null} place */
+const inStatTable = (place) => place != null && place.index < WORKS_LIMIT;
 
 /** @param {string} place */
 const rankLeadText = (place) => `많이 튼 작곡가 ${place}`;
@@ -354,7 +362,8 @@ const rankLeadText = (place) => `많이 튼 작곡가 ${place}`;
 const previousRankText = (place) => `지난 학기 ${place}`;
 
 // 순위 줄의 첫머리 '많이 튼 작곡가 3위'(공동이면 '공동 3위'): 통계의 많이 튼 작곡가 표로 가는 링크의 글.
-// 이 작곡가가 목록(그 표의 행)에 있을 때만이다. '100위 밖'이거나 목록에 없으면 ''(링크 없이 줄 그대로).
+// 이 작곡가가 그 표의 행(목록의 처음 WORKS_LIMIT)에 있을 때만이다. 그 뒤('140위')거나 목록에 없으면
+// ''(링크 없이 줄 그대로).
 /**
  * @param {{ items?: { id: number | null, count: number }[] } | null | undefined} envelope
  * @param {number | string | null} composerId
@@ -362,12 +371,12 @@ const previousRankText = (place) => `지난 학기 ${place}`;
 export function composerRankLead(envelope, composerId) {
 	if (composerId == null) return '';
 	const current = rankPlace(envelope, composerId);
-	return current && current.count != null ? rankLeadText(current.place) : '';
+	return inStatTable(current) ? rankLeadText(current.place) : '';
 }
 
 // 순위 줄 괄호 안의 '지난 학기 5위'(공동이면 '공동 5위'): 통계의 그 학기 많이 튼 작곡가 표로 가는 링크의 글.
-// previous(지난 학기의 같은 목록)에 선곡이 있고 이 작곡가가 그 목록(표의 행)에 있을 때만이다. 그 학기에 틀지
-// 않았거나 '100위 밖'이거나, 앞 학기의 목록이 없으면 ''(링크 없이 줄 그대로).
+// previous(지난 학기의 같은 목록)에 선곡이 있고 이 작곡가가 그 표의 행(목록의 처음 WORKS_LIMIT)에 있을 때만이다.
+// 그 학기에 틀지 않았거나 그 뒤('212위')거나, 앞 학기의 목록이 없으면 ''(링크 없이 줄 그대로).
 /**
  * @param {{ total_plays?: number, items?: { id: number | null, count: number }[] } | null | undefined} previous
  * @param {number | string | null} composerId
@@ -375,12 +384,12 @@ export function composerRankLead(envelope, composerId) {
 export function composerPreviousRankLead(previous, composerId) {
 	if (composerId == null || !previous?.total_plays) return '';
 	const last = rankPlace(previous, composerId);
-	return last && last.count != null ? previousRankText(last.place) : '';
+	return inStatTable(last) ? previousRankText(last.place) : '';
 }
 
 // KPI 칸 아래의 순위 줄: 같은 기간·지기의 많이 튼 작곡가에서 이 작곡가의 자리(rankPlace)와 기간 선곡 중 몫.
-// '100위 밖'의 횟수는 이 페이지의 요약 plays. 선곡이 없거나, 짧은 목록에 없으면(요약과 어긋난 답) ''(줄이 없다).
-// previous(지난 학기의 같은 목록, 같은 지기)에 선곡이 있으면 자리 뒤에 '(지난 학기 3위)'를 붙인다. 그 짧은
+// 횟수는 목록의 것이다. 선곡이 없거나, 목록에 없으면(요약과 어긋난 답) ''(줄이 없다).
+// previous(지난 학기의 같은 목록, 같은 지기)에 선곡이 있으면 자리 뒤에 '(지난 학기 3위)'를 붙인다. 그
 // 목록에 없으면 그 학기에는 틀지 않았다. 앞 학기가 없거나, 아직 오지 않았거나, 실패했으면(null) 붙이지 않는다.
 /**
  * @param {{ total_plays?: number, items?: { id: number | null, count: number }[] } | null | undefined} envelope
@@ -393,7 +402,7 @@ export function composerRankNote(envelope, composerId, plays, previous = null) {
 	if (!plays || !total || composerId == null) return '';
 	const current = rankPlace(envelope, composerId);
 	if (!current) return '';
-	const count = current.count ?? plays;
+	const count = current.count;
 	let before = '';
 	if (previous?.total_plays) {
 		const last = rankPlace(previous, composerId);

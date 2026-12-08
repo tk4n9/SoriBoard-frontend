@@ -308,7 +308,7 @@
 	// 전체 기록 줄이 없는 보기(전체 기간·전체 지기)에서는 그 실패도 알리지 않는다. 다른 보기로 가면 다시 묻는다.
 	$: wholeFailed = wholeError && !composerIsWholeRecord(filter);
 
-	// KPI 칸 아래 순위 줄의 많이 튼 작곡가(composer_id 없는 stats/composers, 같은 기간·지기, 상위 100).
+	// KPI 칸 아래 순위 줄의 많이 튼 작곡가(composer_id 없는 stats/composers, 같은 기간·지기, 모든 작곡가).
 	// 카드가 아니다: 실패하면 순위 줄 대신 KPI 칸 아래에 그렇다는 줄과 '다시 시도'를 둔다(rankFailed, 클럽 몫과
 	// 같은 모양). 요약의 '다시 시도'도 함께 다시 부른다.
 	let rank = null;
@@ -398,7 +398,7 @@
 		summary?.total_plays,
 		previousEmpty ? null : previousRank
 	);
-	// 줄의 첫머리(많이 튼 작곡가 3위)는 통계의 그 표로 가는 링크다. 표에 없는 '100위 밖'은 글 그대로 둔다.
+	// 줄의 첫머리(많이 튼 작곡가 3위)는 통계의 그 표로 가는 링크다. 그 표(100행)에 없는 '140위'는 글 그대로 둔다.
 	$: rankLead = composerRankLead(rank, composerId);
 	$: previousRankLead = composerPreviousRankLead(previousRank, composerId);
 	// 첫머리 뒤의 나머지. 그것이 ' (지난 학기 5위)'로 시작하면 괄호 안의 그 글도 링크다(previousStatLink).
