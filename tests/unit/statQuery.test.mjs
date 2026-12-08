@@ -15,8 +15,11 @@ import {
 	readToggledCards,
 	writeToggledCards,
 	readLinkedCard,
-	cardHref
+	cardHref,
+	readStatEra,
+	writeStatEra
 } from '../../src/lib/statQuery.js';
+import { ERAS } from '../../src/lib/composerCatalog.js';
 import { composerHref, composerStatHref } from '../../src/lib/composerStats.js';
 import { statHref } from '../../src/lib/playHistory.js';
 import { reportHref } from '../../src/lib/semesterReport.js';
@@ -516,4 +519,50 @@ test('toggled cards are written deduplicated and sorted, and removed when none a
 	writeToggledCards(params, ['genres']);
 	writeToggledCards(params, []);
 	assert.equal(params.toString(), 'semester_id=3&view=table');
+});
+
+test('시대 is read from era: each of ERAS', () => {
+	for (const era of ERAS) {
+		assert.equal(readStatEra(new URLSearchParams({ era })), era);
+	}
+	assert.equal(readStatEra(new URLSearchParams('era=%EB%B0%94%EB%A1%9C%ED%81%AC')), '바로크');
+});
+
+test('시대 outside ERAS, blank or missing reads as 모든 시대', () => {
+	for (const era of ['baroque', '20세기', ' 바로크', '바로크 ', '', '시대 미상', '전체']) {
+		assert.equal(readStatEra(new URLSearchParams({ era })), '', era);
+	}
+	assert.equal(readStatEra(new URLSearchParams('era=+%EB%B0%94%EB%A1%9C%ED%81%AC')), '');
+	assert.equal(readStatEra(new URLSearchParams('semester_id=3')), '');
+	assert.equal(readStatEra(new URLSearchParams('')), '');
+});
+
+test('시대 writes era=바로크 and removes era for 모든 시대', () => {
+	const params = new URLSearchParams('semester_id=3');
+	writeStatEra(params, '바로크');
+	assert.equal(params.get('era'), '바로크');
+	assert.equal(params.toString(), 'semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC');
+	writeStatEra(params, '미상');
+	assert.equal(params.get('era'), '미상');
+	assert.equal(params.getAll('era').length, 1);
+	writeStatEra(params, '');
+	assert.equal(params.has('era'), false);
+	assert.equal(params.toString(), 'semester_id=3');
+	writeStatEra(params, 'baroque');
+	assert.equal(params.has('era'), false);
+});
+
+test('시대 reads back what it writes and keeps the other keys', () => {
+	const others =
+		'semester_id=3&scope=individual&user_id=12&sort=works%3A%EB%A7%88%EC%A7%80%EB%A7%89%3Aasc';
+	for (const era of ['', ...ERAS]) {
+		const params = new URLSearchParams(others);
+		writeStatEra(params, era);
+		assert.equal(readStatEra(new URLSearchParams(params.toString())), era);
+		assert.equal(params.get('semester_id'), '3');
+		assert.equal(params.get('user_id'), '12');
+		assert.equal(params.get('sort'), 'works:마지막:asc');
+		params.delete('era');
+		assert.equal(params.toString(), others);
+	}
 });

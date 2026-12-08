@@ -29,7 +29,9 @@
 		readTableSorts,
 		writeTableSorts,
 		readToggledCards,
-		writeToggledCards
+		writeToggledCards,
+		readStatEra,
+		writeStatEra
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
@@ -142,7 +144,13 @@
 		FIRST_SPELLING_LEAD,
 		FIRST_MUSIC_LEAD
 	} from '$lib/catalogSpelling.js';
-	import { catalogEraHref, eraCatalogLinks, UNKNOWN_ERA } from '$lib/composerCatalog.js';
+	import {
+		catalogEraHref,
+		eraCatalogLinks,
+		eraLabel,
+		ERAS,
+		UNKNOWN_ERA
+	} from '$lib/composerCatalog.js';
 	import {
 		tasteComposers,
 		tasteTable,
@@ -161,12 +169,14 @@
 	// 시대 미상 경고의 '작곡가 정리' 링크: 시대 미상 작곡가만 골라 연다(머리의 링크는 모든 시대).
 	const unknownEraHref = catalogEraHref('/stat/composers', UNKNOWN_ERA);
 
-	// 범위·지기·견습 포함·기간·주별/월별·열린 drill-down 패널은 URL에도 둔다(링크로 같은 보기를 연다). 페이지가 시작될 때 읽고,
+	// 범위·지기·견습 포함·기간·시대·주별/월별·열린 drill-down 패널은 URL에도 둔다(링크로 같은 보기를 연다). 페이지가 시작될 때 읽고,
 	// 같은 페이지의 링크(지난 학기 칸)와 뒤로·앞으로 때 다시 읽는다(아래 afterNavigate).
 	const initial = readStatQuery($page.url.searchParams);
 	let scope = initial.scope;
 	let userId = initial.userId;
 	let includeMentees = initial.includeMentees;
+	// 시대 하나(era=바로크)로 좁힌 보기: 모든 카드와 KPI 칸이 그 시대만 센다. '' 이면 모든 시대(statQuery.js).
+	let era = readStatEra($page.url.searchParams);
 	// 모든 차트 표로 보기(view=table): 누르면 모든 차트 카드가 표를 보인다. 카드의 '표로 보기'는 그 카드만 바꾼다.
 	let allTables = readTableView($page.url.searchParams);
 	// 표의 정렬(차트 카드의 표로 보기와 drill-down 패널, DataTable)도 URL의 sort 에 둔다(statQuery.js, 작곡가 페이지와 같다):
@@ -196,6 +206,7 @@
 		writeFirstsByCount(url.searchParams, firstsByCount);
 		writeTableSorts(url.searchParams, tableSorts);
 		writeToggledCards(url.searchParams, toggledCards);
+		writeStatEra(url.searchParams, era);
 		return goto(statQueryHref(url, { scope, userId, includeMentees }), {
 			replaceState: true,
 			keepFocus: true,
@@ -248,6 +259,7 @@
 	let appliedFilters = null;
 
 	// 현재 필터를 쿼리스트링으로. withMember 가 false 면 개인 범위여도 지기를 빼고 클럽 전체를 묻는다.
+	// 고른 시대(era)는 모든 요청에 넣는다(클럽 전체·앞 학기·drill-down·전체 기간 요청도 그 시대만 센다).
 	// extra 가 기간(start·end 또는 semester_id)을 주면 보기의 기간 대신 그것만 보낸다(앞 학기 요청).
 	const PERIOD_KEYS = ['start', 'end', 'semester_id'];
 	function buildQuery(extra = {}, withMember = true) {
@@ -266,6 +278,7 @@
 			params.set('user_id', userId);
 			if (includeMentees) params.set('include_mentees', 'true');
 		}
+		if (era) params.set('era', era);
 		for (const [k, v] of Object.entries(extra)) params.set(k, v);
 		const s = params.toString();
 		return s ? `?${s}` : '';
@@ -964,6 +977,7 @@
 			return;
 		const params = $page.url.searchParams;
 		({ scope, userId, includeMentees } = readStatQuery(params));
+		era = readStatEra(params);
 		allTables = readTableView(params);
 		period = readStatPeriod(params);
 		({ start: customStart, end: customEnd } =
@@ -1060,6 +1074,12 @@
 		syncUrl();
 		loadAll();
 	}
+	// 시대를 고르면 기간을 바꿀 때처럼 모든 카드를 그 시대로 다시 부른다.
+	function onEraChange(e) {
+		era = e.currentTarget.value;
+		syncUrl();
+		loadAll();
+	}
 	// 빈 기간에서 기간만 전체 기간으로 넓힌다. 기간 select 로 고른 것과 같다(단추가 사라지므로 포커스는 KPI 칸으로)
 	function widenPeriod(e) {
 		if (document.activeElement === e.currentTarget) summaryRow?.focus();
@@ -1114,10 +1134,13 @@
 	let userName = '';
 	$: memberText =
 		scope === 'individual' ? memberFileText({ userId, name: userName, includeMentees }) : '';
-	$: fileTag = [periodText, memberText];
-	// 탭 제목에도 보기를 넣는다(기본값인 이번 학기·전체는 빼고): '가상이 · 2025-2학기 · 통계'.
+	// 고른 시대의 이름(시대 미상은 '시대 미상'). 모든 시대면 ''라 파일 이름·제목·부제에 넣지 않는다.
+	$: eraName = era ? eraLabel(era) : '';
+	$: fileTag = [periodText, memberText, eraName];
+	// 탭 제목에도 보기를 넣는다(기본값인 이번 학기·전체·모든 시대는 빼고): '가상이 · 바로크 · 2025-2학기 · 통계'.
 	$: tabTitle = pageTitle(
 		memberText,
+		eraName,
 		periodTitle({ period, start: customStart, end: customEnd }, semesters),
 		'통계'
 	);
@@ -1127,12 +1150,15 @@
 		(period === CURRENT
 			? '이번 학기'
 			: periodTitle({ period, start: customStart, end: customEnd }, semesters)) || periodText;
-	$: viewLabel = pageTitle(periodName, scope === 'individual' ? memberText : '전체');
-	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체면 '전체'). 화면에서는 기간·지기 고르기가 말한다.
-	$: printView = printViewText(
-		{ period, start: customStart, end: customEnd },
-		semesters,
-		scope === 'individual' ? memberText : '전체'
+	$: viewLabel = pageTitle(periodName, scope === 'individual' ? memberText : '전체', eraName);
+	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체면 '전체'), 시대. 화면에서는 기간·지기·시대 고르기가 말한다.
+	$: printView = pageTitle(
+		printViewText(
+			{ period, start: customStart, end: customEnd },
+			semesters,
+			scope === 'individual' ? memberText : '전체'
+		),
+		eraName
 	);
 	$: subtitleFor = (envelope) =>
 		envelope ? `${viewLabel} · 총 ${envelope.total_plays.toLocaleString('ko-KR')}곡` : '';
@@ -1388,9 +1414,10 @@
 			{ name: '장르 다양성', values: diversity.timeline.genre_evenness, format: formatEvenness }
 		]);
 	$: pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
-	// 머리말의 '선곡 기록' 링크: 같은 기간과(개인 범위면) 같은 지기의 선곡 목록.
+	// 머리말의 '선곡 기록' 링크: 같은 기간과(개인 범위면) 같은 지기, 같은 시대의 선곡 목록.
 	$: historyFilter = {
 		period,
+		era,
 		start: customStart,
 		end: customEnd,
 		q: '',
@@ -1520,6 +1547,12 @@
 				{shownRange}
 				on:change={onPeriodChange}
 			/>
+			<select class="era-select" aria-label="시대" value={era} on:change={onEraChange}>
+				<option value="">모든 시대</option>
+				{#each ERAS as value}
+					<option {value}>{eraLabel(value)}</option>
+				{/each}
+			</select>
 			<ScopeToggle bind:scope on:change={onScopeChange} />
 			{#if scope === 'individual'}
 				<MemberSelect bind:userId bind:includeMentees bind:userName on:change={onMemberChange} />
@@ -2385,6 +2418,16 @@
 		align-items: center;
 		gap: 12px 16px;
 		margin-left: auto;
+	}
+	/* PeriodSelect 의 select 와 같은 모양 */
+	.era-select {
+		font-family: var(--medium-font-family, 'Noto Sans KR', sans-serif);
+		font-size: var(--medium-font-size, 16px);
+		padding: 6px 10px;
+		border: 1px solid var(--control-border);
+		border-radius: 6px;
+		background: var(--secondary-secondary-50, #fffdfc);
+		color: var(--gray-gray-950, #1a1a1a);
 	}
 	.empty-hint {
 		text-align: center;

@@ -2,6 +2,9 @@
 // `/stat?scope=individual&user_id=12` 처럼 링크로 같은 보기를 열 수 있게 한다.
 // 기본값(전체 범위)은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로 읽는다.
 // user_id·include_mentees 는 개인 범위에서만 보기를 바꾸므로 그때만 읽고 쓴다.
+// 시대 하나로 좁힌 보기는 era(readStatEra·writeStatEra, 아래)에 둔다.
+
+import { ERAS } from './composerCatalog.js';
 
 const KEYS = ['scope', 'user_id', 'include_mentees'];
 const ID = /^[1-9]\d*$/;
@@ -42,6 +45,24 @@ export function statQueryHref(url, { scope, userId, includeMentees }) {
 export function knownUser(userId, users) {
 	if (userId == null || !Array.isArray(users)) return userId;
 	return users.some((u) => String(u.id) === String(userId)) ? userId : null;
+}
+
+// 통계를 시대 하나로 좁힌 보기는 URL의 era 에 둔다(era=바로크, 시대 미상은 era=미상). 백엔드는 모든 stats/ 카드를
+// 그 시대로 센다. 기본값(모든 시대, '')은 URL에 남기지 않고, ERAS 밖의 값(baroque, 앞뒤 빈칸)은 모든 시대로 읽는다:
+// 백엔드는 모르는 시대에 400 을 답한다.
+/** @param {URLSearchParams} params */
+export function readStatEra(params) {
+	const era = params.get('era') ?? '';
+	return ERAS.includes(era) ? era : '';
+}
+
+/**
+ * @param {URLSearchParams} params
+ * @param {string} era '' 이면 모든 시대
+ */
+export function writeStatEra(params, era) {
+	if (ERAS.includes(era)) params.set('era', era);
+	else params.delete('era');
 }
 
 // 통계의 '모든 차트 표로 보기'는 URL의 view=table 에 둔다(링크로 표만 보는 통계를 연다).
