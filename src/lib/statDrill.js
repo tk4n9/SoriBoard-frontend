@@ -1,6 +1,6 @@
 // 통계 drill-down: 순위 카드(작곡가·독주자·지휘자·오케스트라)의 막대나 표의 행에서 그 뒤의 곡으로.
 // 막대·행의 위치를 응답의 items[i] 로 되돌리고, 이름이 아니라 id 로 거른다(이름은 겹칠 수 있다).
-import { formatCount, rankCapSubtitle, rankTable } from './statTable.js';
+import { formatCount, rankTable } from './statTable.js';
 
 /** @typedef {{ card: string, param: string, noun: string, id: number, name: string }} DrillTarget */
 
@@ -13,7 +13,8 @@ export const DRILL_CARDS = {
 	orchestras: { param: 'orchestra_id', noun: '오케스트라' }
 };
 
-// 패널에 싣는 곡 수의 상한(백엔드 limit 의 최댓값).
+// 순위 카드(작곡가·곡·연주자…)가 표로 보기·CSV에 싣는 행 수의 상한(백엔드 limit 의 숫자 최댓값).
+// 패널(drillParams)과 작곡가 페이지의 많이 튼 곡은 limit=all 로 모든 곡을 싣는다.
 export const WORKS_LIMIT = 100;
 
 // horizontalBarOption 은 1위가 맨 위에 오도록 순서를 뒤집어 그린다.
@@ -42,10 +43,11 @@ export function drillTarget(card, envelope, index) {
 	return { card, param: spec.param, noun: spec.noun, id: item.id, name: item.name };
 }
 
-// stats/works 에 더할 파라미터. 기간과 범위(지기)는 페이지가 붙인다.
+// stats/works 에 더할 파라미터. 기간과 범위(지기)는 페이지가 붙인다. 패널은 표만 그리므로 대상의 모든 곡
+// (limit=all: 앞 100행은 limit=100 의 답과 같다).
 /** @param {DrillTarget} target */
 export function drillParams(target) {
-	return { [target.param]: String(target.id), limit: String(WORKS_LIMIT) };
+	return { [target.param]: String(target.id), limit: 'all' };
 }
 
 // 패널의 곡 이름. stats/works 는 '작곡가 - 곡' 으로 주므로, 그 작곡가의 패널에서는 곡 이름만 남긴다.
@@ -60,27 +62,26 @@ export function workLabel(item, target) {
 	return item.name;
 }
 
-// 지난 학기 칸: 그 곡을 앞 학기에 튼 횟수(이름이 아니라 id 로 맞춘다). 앞 학기 목록에 없으면 0.
-// 단, 앞 학기 목록이 WORKS_LIMIT 에서 잘렸으면 없는 곡의 횟수는 알 수 없다(null: 표와 CSV 는 '—').
+// 지난 학기 칸: 그 곡을 앞 학기에 튼 횟수(이름이 아니라 id 로 맞춘다). 앞 학기 목록은 limit=all 의
+// 모든 곡이므로, 없으면 앞 학기에 틀지 않은 곡이다(0).
 /**
  * @param {{ items: { id: number, count: number }[] }} previous
  * @param {number} id
- * @returns {number | null}
+ * @returns {number}
  */
 export function previousWorkCount(previous, id) {
 	const found = previous.items.find((item) => item.id === id);
-	if (found) return found.count;
-	return previous.items.length >= WORKS_LIMIT ? null : 0;
+	return found ? found.count : 0;
 }
 
 // 지난 학기 칸의 값. 클럽이 그 곡을 이 학기에 처음 틀었으면(전체 기록의 first_played 가 학기 첫날
-// start 이후, YYYY-MM-DD 라 문자열로 비교한다) 앞 학기에 튼 적이 없으므로 0 이나 '—' 대신 '첫 선곡'
+// start 이후, YYYY-MM-DD 라 문자열로 비교한다) 앞 학기에 튼 적이 없으므로 0 대신 '첫 선곡'
 // (통계·학기 결산의 많이 튼 곡 표와 같다). start 나 first_played 가 없으면(옛 백엔드) previousWorkCount.
 /**
  * @param {{ items: { id: number, count: number }[] }} previous
  * @param {{ id: number, first_played?: string | null }} item
  * @param {string | null | undefined} start
- * @returns {number | null | '첫 선곡'}
+ * @returns {number | '첫 선곡'}
  */
 export function previousWorkValue(previous, item, start) {
 	const first = item.first_played;
@@ -91,16 +92,14 @@ export function previousWorkValue(previous, item, start) {
 
 // 패널의 부제(표의 caption·aria-describedby): 대상 · 기간·범위 · 총 N곡, 앞 학기 목록(previous)이 오면
 // 그 total_plays 를 '지난 학기 N곡'으로 바로 뒤에 둔다. works 가 아직 없으면(불러오는 중) 대상 · 범위만.
-// 상한까지 실렸으면 '상위 100곡', 대상의 곡 수(total, stats/summary 의 works)를 알면 '(150곡 중)'도 붙이고,
-// 그 수가 실린 곡 수를 넘지 않으면(잘리지 않았으면) 붙이지 않는다(rankCapSubtitle).
+// 패널은 대상의 모든 곡을 실으므로(limit=all) '상위 100곡' 같은 꼬리는 없다.
 /**
  * @param {{ noun: string }} target
  * @param {string} scopeLabel
  * @param {{ total_plays: number, items: unknown[] } | null} works
  * @param {{ total_plays?: unknown } | null} [previous]
- * @param {number | null} [total]
  */
-export function drillSubtitle(target, scopeLabel, works, previous = null, total = null) {
+export function drillSubtitle(target, scopeLabel, works, previous = null) {
 	if (!works) return `${target.noun} · ${scopeLabel}`;
 	const count = works.items.length;
 	const before = previous?.total_plays;
@@ -109,7 +108,6 @@ export function drillSubtitle(target, scopeLabel, works, previous = null, total 
 		(typeof before === 'number' && Number.isFinite(before)
 			? ` · 지난 학기 ${before.toLocaleString('ko-KR')}곡`
 			: '') +
-		rankCapSubtitle(works, WORKS_LIMIT, total, '곡') +
 		(count > 0 ? ' · 처음·마지막은 전체 기록 기준' : '')
 	);
 }
@@ -120,16 +118,16 @@ export const DRILL_EMPTY_TEXT = '이 기간에는 선곡이 없습니다';
 // 화면 낭독기에 알리는 패널의 로드 상태(role="status"): 불러오는 중이면 빈 줄, 다 오면 곡 수·없음·실패를
 // 한 문장으로. 지난 학기 횟수를 못 불렀으면(previousError: 그 학기 이름) 표가 있을 때만 덧붙인다(그 알림이
 // 표 아래에만 보인다). works 가 없고 불러오는 중도 실패도 아니면(개인 범위에 지기 미선택) 빈 줄.
-// 제목 '…의 곡'은 늘 '곡'으로 끝나므로 조사는 '을'이다. 부제처럼 잘렸으면 '상위 100개', 대상의 곡 수(total)를
-// 알면 '(150곡 중)'도 붙인다. 곡이 없으면 패널에 보이는 말(empty, 끝의 '.' 없이)을 그대로 읽는다.
+// 제목 '…의 곡'은 늘 '곡'으로 끝나므로 조사는 '을'이다. 패널은 모든 곡을 실으므로 그 수가 대상의 곡 수다.
+// 곡이 없으면 패널에 보이는 말(empty, 끝의 '.' 없이)을 그대로 읽는다.
 /**
  * @param {string} name
  * @param {{ loading?: boolean, error?: string, works?: { items: unknown[] } | null, previousError?: string,
- *   total?: number | null, empty?: string }} state
+ *   empty?: string }} state
  */
 export function drillStatusText(
 	name,
-	{ loading, error, works, previousError, total = null, empty = DRILL_EMPTY_TEXT }
+	{ loading, error, works, previousError, empty = DRILL_EMPTY_TEXT }
 ) {
 	const title = `${name}의 곡`;
 	if (loading) return '';
@@ -137,14 +135,8 @@ export function drillStatusText(
 	if (!works) return '';
 	const count = works.items.length;
 	if (count === 0) return `${title}: ${empty.replace(/\.$/, '')}.`;
-	// 부제와 같은 판단: 꼬리가 붙으면 잘린 목록이다.
-	const cut = rankCapSubtitle(works, WORKS_LIMIT, total, '곡') !== '';
-	const known = typeof total === 'number' && Number.isFinite(total);
 	return (
-		(cut
-			? `${title} 상위 ${count.toLocaleString('ko-KR')}개를 불러왔습니다` +
-				(known ? ` (${formatCount(total)}곡 중).` : '.')
-			: `${title} ${count.toLocaleString('ko-KR')}개를 불러왔습니다.`) +
+		`${title} ${count.toLocaleString('ko-KR')}개를 불러왔습니다.` +
 		(previousError ? ` 지난 학기(${previousError}) 횟수를 불러오지 못했습니다.` : '')
 	);
 }

@@ -86,10 +86,14 @@ test('no target for other cards, missing items or a missing id', () => {
 	assert.equal(drillTarget('orchestras', { items: [{ id: null, name: '?', count: 1 }] }, 0), null);
 });
 
-test('the works request sends the id filter and the largest page', () => {
+test('the works request sends the id filter and asks for every piece', () => {
 	const target = drillTarget('soloists', { items: [{ id: 42, name: '연주자 (피아노)' }] }, 0);
 	assert.ok(target);
-	assert.deepEqual(drillParams(target), { player_id: '42', limit: String(WORKS_LIMIT) });
+	assert.deepEqual(drillParams(target), { player_id: '42', limit: 'all' });
+	const composer = drillTarget('composers', { items: [{ id: 9, name: '가상작곡가' }] }, 0);
+	assert.ok(composer);
+	assert.deepEqual(drillParams(composer), { composer_id: '9', limit: 'all' });
+	// 순위 카드의 상한은 그대로다.
 	assert.equal(WORKS_LIMIT, 100);
 });
 
@@ -108,7 +112,7 @@ test('other panels keep the composer in each work', () => {
 	assert.equal(workLabel({ name: '가 - 교향곡 1번', composer_id: 7 }, target), '가 - 교향곡 1번');
 });
 
-test('previousWorkCount: the count by id, 0 when absent, unknown when the list was cut', () => {
+test('previousWorkCount: the count by id, 0 when absent, even from a list of 100 or more', () => {
 	const previous = {
 		items: [
 			{ id: 7, count: 4 },
@@ -118,9 +122,12 @@ test('previousWorkCount: the count by id, 0 when absent, unknown when the list w
 	assert.equal(previousWorkCount(previous, 7), 4);
 	assert.equal(previousWorkCount(previous, 9), 0);
 	assert.equal(previousWorkCount({ total_plays: 0, items: [] }, 7), 0);
-	const cut = { items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 })) };
-	assert.equal(previousWorkCount(cut, 100), 1);
-	assert.equal(previousWorkCount(cut, 7), null);
+	// 앞 학기 목록은 limit=all 의 모든 곡이다: 100곡이 넘어도 없는 곡은 0.
+	const full = {
+		items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 }))
+	};
+	assert.equal(previousWorkCount(full, 100), 1);
+	assert.equal(previousWorkCount(full, 7), 0);
 });
 
 test('drillWorksTable: 순위, 곡, 횟수, 처음, 마지막, with the composer dropped from its own panel', () => {
@@ -272,13 +279,39 @@ test('drillWorksTable with the previous 학기 adds 지난 학기, matched by id
 		['2', 'C - 가', '4', '2025-04-01', '2026-09-30', '1,234'],
 		['3', 'D - 나', '1', '2026-09-15', '2026-09-15', '0']
 	]);
-	// 앞 학기 목록이 WORKS_LIMIT 에서 잘렸으면 그 안에 없는 곡은 알 수 없다.
-	const cut = { items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 })) };
+	// 앞 학기 목록은 모든 곡이다: 100곡이 넘어도 그 안에 없는 곡은 0.
+	const full = {
+		items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 }))
+	};
 	assert.deepEqual(
-		drillWorksTable(works, target, cut).rows.map((row) => row[5]),
-		['—', '—', '—']
+		drillWorksTable(works, target, full).rows.map((row) => row[5]),
+		['0', '0', '0']
 	);
 	assert.deepEqual(drillWorksTable(works, target, null), drillWorksTable(works, target));
+});
+
+test('drillWorksTable: 150 pieces give 150 rows, and 0 for a piece missing from a 120-row previous list', () => {
+	const target = drillTarget('composers', { items: [{ id: 9, name: '가상작곡가' }] }, 0);
+	assert.ok(target);
+	const items = Array.from({ length: 150 }, (_, i) => ({
+		id: i + 1,
+		name: `가상작곡가 - 소품 ${i + 1}번`,
+		count: i < 100 ? 2 : 1,
+		composer_id: 9,
+		first_played: '2025-03-04',
+		last_played: '2026-10-01'
+	}));
+	const works = { filters: { start: '2026-09-01' }, total_plays: 250, items };
+	// 앞 학기에는 1..120번만 한 번씩 틀었다.
+	const previous = { items: items.slice(0, 120).map(({ id }) => ({ id, count: 1 })) };
+	const table = drillWorksTable(works, target, previous);
+	assert.equal(table.rows.length, 150);
+	assert.deepEqual(table.rows[0], ['1', '소품 1번', '2', '2025-03-04', '2026-10-01', '1']);
+	assert.deepEqual(table.rows[149], ['101', '소품 150번', '1', '2025-03-04', '2026-10-01', '0']);
+	assert.deepEqual(tableCsv(table).rows[149].at(-1), '0');
+	// 앞 학기에 없던 곡이라도 이 학기에 처음 틀었으면 '첫 선곡'.
+	items[149] = { ...items[149], first_played: '2026-09-02' };
+	assert.equal(drillWorksTable(works, target, previous).rows[149].at(-1), '첫 선곡');
 });
 
 const read = (search) => readDrillQuery(new URLSearchParams(search));
@@ -387,11 +420,13 @@ test('previousWorkValue: 첫 선곡 for a piece first played on or after the 학
 	// start 가 없으면 지금처럼 횟수.
 	for (const none of [undefined, null, ''])
 		assert.equal(previousWorkValue(previous, { id: 1, first_played: '2026-05-02' }, none), 0);
-	// 앞 학기 목록이 잘렸어도 이 학기에 처음 튼 곡은 앞 학기에 없었다: '—' 가 아니라 '첫 선곡'.
-	const cut = { items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 })) };
-	assert.equal(previousWorkValue(cut, { id: 1, first_played: '2026-03-01' }, start), '첫 선곡');
-	assert.equal(previousWorkValue(cut, { id: 1, first_played: '2026-02-28' }, start), null);
-	assert.equal(previousWorkValue(cut, { id: 100, first_played: '2020-01-01' }, start), 1);
+	// 앞 학기 목록이 100곡 이상이어도: 이 학기에 처음 튼 곡은 '첫 선곡', 그 밖의 없는 곡은 0.
+	const full = {
+		items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 }))
+	};
+	assert.equal(previousWorkValue(full, { id: 1, first_played: '2026-03-01' }, start), '첫 선곡');
+	assert.equal(previousWorkValue(full, { id: 1, first_played: '2026-02-28' }, start), 0);
+	assert.equal(previousWorkValue(full, { id: 100, first_played: '2020-01-01' }, start), 1);
 });
 
 test('drillWorksTable: 지난 학기 says 첫 선곡 for pieces first played in this 학기, and the CSV keeps it', () => {
@@ -416,11 +451,13 @@ test('drillWorksTable: 지난 학기 says 첫 선곡 for pieces first played in 
 		tableCsv(table).rows.map((row) => row.at(-1)),
 		['6', '첫 선곡', '0', '첫 선곡', '0', '0']
 	);
-	// 앞 학기 목록이 잘렸으면: 이 학기에 처음 튼 곡은 '첫 선곡', 나머지 없는 곡은 '—'.
-	const cut = { items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 })) };
+	// 앞 학기 목록이 100곡 이상이어도: 이 학기에 처음 튼 곡은 '첫 선곡', 나머지 없는 곡은 0.
+	const full = {
+		items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 }))
+	};
 	assert.deepEqual(
-		drillWorksTable(works, target, cut).rows.map((row) => row.at(-1)),
-		['—', '첫 선곡', '—', '첫 선곡', '—', '—']
+		drillWorksTable(works, target, full).rows.map((row) => row.at(-1)),
+		['0', '첫 선곡', '0', '첫 선곡', '0', '0']
 	);
 	// filters 나 start 가 없으면 지금처럼 횟수만.
 	for (const other of [{ items }, { filters: { scope: 'all' }, items }])
@@ -452,9 +489,10 @@ test('drillSubtitle: 대상 · 범위 · 총 N곡, with 지난 학기 N곡 right
 		drillSubtitle(target, scope, works(34, 3)),
 		`작곡가 · 2025-2학기 · 전체 · 총 34곡${dates}`
 	);
+	// 100곡 이상이어도 모든 곡이다: '상위' 꼬리가 없다.
 	assert.equal(
-		drillSubtitle(target, scope, works(412, WORKS_LIMIT), null),
-		`작곡가 · 2025-2학기 · 전체 · 총 412곡 · 상위 ${WORKS_LIMIT}곡${dates}`
+		drillSubtitle(target, scope, works(412, 150), null),
+		`작곡가 · 2025-2학기 · 전체 · 총 412곡${dates}`
 	);
 	// the previous 학기's total, 0 included
 	assert.equal(
@@ -469,8 +507,8 @@ test('drillSubtitle: 대상 · 범위 · 총 N곡, with 지난 학기 N곡 right
 		`작곡가 · 2025-2학기 · 가상이 · 총 5곡 · 지난 학기 0곡${dates}`
 	);
 	assert.equal(
-		drillSubtitle(target, scope, works(412, WORKS_LIMIT), { total_plays: 300, items: [] }),
-		`작곡가 · 2025-2학기 · 전체 · 총 412곡 · 지난 학기 300곡 · 상위 ${WORKS_LIMIT}곡${dates}`
+		drillSubtitle(target, scope, works(412, 150), { total_plays: 300, items: [] }),
+		`작곡가 · 2025-2학기 · 전체 · 총 412곡 · 지난 학기 300곡${dates}`
 	);
 	// empty panel (opened from a link): no 처음·마지막 clause
 	assert.equal(
@@ -490,44 +528,19 @@ test('drillSubtitle: 대상 · 범위 · 총 N곡, with 지난 학기 N곡 right
 		);
 });
 
-test("drillSubtitle says how many pieces a capped panel leaves out once the target's total is known", () => {
+test('drillSubtitle has no 상위 clause for a panel of 100 pieces or more: it holds every piece', () => {
 	const target = { noun: '작곡가' };
-	const scope = '2025-2학기 · 전체';
+	const scope = '전체 기간 · 전체 지기';
 	const works = (total, n) => ({
 		total_plays: total,
 		items: Array.from({ length: n }, (_, i) => ({ id: i + 1, count: 1 }))
 	});
 	const dates = ' · 처음·마지막은 전체 기록 기준';
-	assert.equal(
-		drillSubtitle(target, scope, works(412, WORKS_LIMIT), null, 150),
-		`작곡가 · 2025-2학기 · 전체 · 총 412곡 · 상위 ${WORKS_LIMIT}곡 (150곡 중)${dates}`
-	);
-	assert.equal(
-		drillSubtitle(target, scope, works(412, WORKS_LIMIT), { total_plays: 300, items: [] }, 150),
-		`작곡가 · 2025-2학기 · 전체 · 총 412곡 · 지난 학기 300곡 · 상위 ${WORKS_LIMIT}곡 (150곡 중)${dates}`
-	);
-	assert.equal(
-		drillSubtitle(target, scope, works(5000, WORKS_LIMIT), null, 1234),
-		`작곡가 · 2025-2학기 · 전체 · 총 5,000곡 · 상위 ${WORKS_LIMIT}곡 (1,234곡 중)${dates}`
-	);
-	// exactly 100 pieces: nothing is cut, so no 상위 clause
-	assert.equal(
-		drillSubtitle(target, scope, works(412, WORKS_LIMIT), null, WORKS_LIMIT),
-		`작곡가 · 2025-2학기 · 전체 · 총 412곡${dates}`
-	);
-	// the total still loading or failed: today's bare clause
-	for (const total of [null, undefined, NaN, '150'])
-		assert.equal(
-			drillSubtitle(target, scope, works(412, WORKS_LIMIT), null, total),
-			`작곡가 · 2025-2학기 · 전체 · 총 412곡 · 상위 ${WORKS_LIMIT}곡${dates}`
-		);
-	// a panel under the cap: no clause, whatever the total
-	assert.equal(
-		drillSubtitle(target, scope, works(34, 3), null, 3),
-		`작곡가 · 2025-2학기 · 전체 · 총 34곡${dates}`
-	);
-	// still loading the list: the target and the scope only
-	assert.equal(drillSubtitle(target, scope, null, null, 150), '작곡가 · 2025-2학기 · 전체');
+	for (const n of [WORKS_LIMIT, 150, 1234]) {
+		const subtitle = drillSubtitle(target, scope, works(5000, n));
+		assert.equal(subtitle, `작곡가 · 전체 기간 · 전체 지기 · 총 5,000곡${dates}`);
+		assert.doesNotMatch(subtitle, /상위|곡 중/);
+	}
 });
 
 test('drillStatusText is empty while the panel loads', () => {
@@ -557,56 +570,33 @@ test("drillStatusText counts the table's rows once loaded", () => {
 		drillStatusText('가상 관현악단 01', { works: works(1) }),
 		'가상 관현악단 01의 곡 1개를 불러왔습니다.'
 	);
-	// thousands: a whole list (its total known), and a list at or over the cap with no total (#151: '상위')
-	assert.equal(
-		drillStatusText('브람스', { works: works(1200), total: 1200 }),
-		`브람스의 곡 ${(1200).toLocaleString()}개를 불러왔습니다.`
-	);
+	// thousands: the panel holds every piece, so no '상위'
 	assert.equal(
 		drillStatusText('브람스', { works: works(1200) }),
-		`브람스의 곡 상위 ${(1200).toLocaleString()}개를 불러왔습니다.`
+		`브람스의 곡 ${(1200).toLocaleString()}개를 불러왔습니다.`
 	);
 });
 
-test('drillStatusText says a capped panel loaded the top pieces, and of how many once known', () => {
+test('drillStatusText counts every piece of a panel of 100 or more, with no 상위 or total', () => {
 	const works = (n) => ({
 		total_plays: n * 3,
 		items: Array.from({ length: n }, (_, i) => ({ id: i }))
 	});
 	assert.equal(
-		drillStatusText('브람스', { loading: false, error: '', works: works(100), total: 150 }),
-		'브람스의 곡 상위 100개를 불러왔습니다 (150곡 중).'
-	);
-	assert.equal(
-		drillStatusText('브람스', { works: works(100), total: 1234 }),
-		'브람스의 곡 상위 100개를 불러왔습니다 (1,234곡 중).'
-	);
-	// the total still loading or failed
-	assert.equal(
-		drillStatusText('브람스', { works: works(100), total: null }),
-		'브람스의 곡 상위 100개를 불러왔습니다.'
+		drillStatusText('가상작곡가', { loading: false, error: '', works: works(150) }),
+		'가상작곡가의 곡 150개를 불러왔습니다.'
 	);
 	assert.equal(
 		drillStatusText('브람스', { works: works(100) }),
-		'브람스의 곡 상위 100개를 불러왔습니다.'
-	);
-	// exactly 100 pieces: the whole list
-	assert.equal(
-		drillStatusText('브람스', { works: works(100), total: 100 }),
 		'브람스의 곡 100개를 불러왔습니다.'
-	);
-	// under the cap: unchanged
-	assert.equal(
-		drillStatusText('브람스', { works: works(12), total: 12 }),
-		'브람스의 곡 12개를 불러왔습니다.'
 	);
 	// the failed 지난 학기 still follows
 	assert.equal(
-		drillStatusText('브람스', { works: works(100), total: 150, previousError: '2026-1학기' }),
-		'브람스의 곡 상위 100개를 불러왔습니다 (150곡 중). 지난 학기(2026-1학기) 횟수를 불러오지 못했습니다.'
+		drillStatusText('브람스', { works: works(150), previousError: '2026-1학기' }),
+		'브람스의 곡 150개를 불러왔습니다. 지난 학기(2026-1학기) 횟수를 불러오지 못했습니다.'
 	);
-	// loading and errors win, as before
-	assert.equal(drillStatusText('브람스', { loading: true, works: works(100), total: 150 }), '');
+	// loading wins, as before
+	assert.equal(drillStatusText('브람스', { loading: true, works: works(150) }), '');
 });
 
 test('drillStatusText says when the period has no plays', () => {

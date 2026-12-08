@@ -19,7 +19,6 @@
 	export let target;
 	export let works = null; // stats/works 응답
 	export let previous = null; // 앞 학기의 같은 대상·범위의 stats/works 응답. 주면 표에 지난 학기 칸이, 부제에 그 학기의 총 곡 수가 붙는다.
-	export let worksTotal = null; // 그 대상의 곡 수(stats/summary 의 works). 주면 잘린 목록의 부제·상태에 '(150곡 중)'이 붙는다.
 	export let loading = false;
 	export let error = '';
 	export let scopeLabel = '';
@@ -89,7 +88,7 @@
 
 	$: title = `${target.name}의 곡`;
 	$: items = works ? works.items : [];
-	$: subtitle = drillSubtitle(target, scopeLabel, works, previous, worksTotal);
+	$: subtitle = drillSubtitle(target, scopeLabel, works, previous);
 	$: table = items.length > 0 && drillWorksTable(works, target, previous);
 	$: links = workLink ? items.map(workLink) : [];
 	// 처음·마지막 날 → 그 하루, 그 곡의 선곡 기록(지기 없이: 날짜가 클럽 전체 기준이다).
@@ -100,7 +99,6 @@
 		error,
 		works,
 		previousError,
-		total: worksTotal,
 		empty: emptyText
 	});
 </script>

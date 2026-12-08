@@ -504,8 +504,8 @@ export function composerFirstsTable(firsts, composer) {
 }
 
 // 곡 표의 CSV: 표로 보기에 보이는 그대로(csvTable.js 의 tableCsv), 통계의 차트 카드·drill-down 패널의 CSV 처럼.
-// 순위(동점은 같은 순위)도 두고, 수치 칸의 천 단위 쉼표만 빼며(1,234 → 1234), 없는 날짜나 알 수 없는
-// 지난 학기 횟수는 '—', 이 학기에 처음 튼 곡은 '첫 선곡' 그대로다.
+// 순위(동점은 같은 순위)도 두고, 수치 칸의 천 단위 쉼표만 빼며(1,234 → 1234), 없는 날짜는 '—',
+// 이 학기에 처음 튼 곡은 '첫 선곡' 그대로다.
 /**
  * @param {{ filters?: { start?: string }, items: { id: number, name: string, count: number,
  *   composer_id?: number | null, first_played?: string | null, last_played?: string | null }[] }} works

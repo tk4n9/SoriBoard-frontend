@@ -11,7 +11,6 @@
 	import {
 		placeholderText,
 		rankCapNote,
-		rankCapSubtitle,
 		shareTable,
 		topOf,
 		PERFORMER_EMPTY
@@ -191,11 +190,12 @@
 	let timelineBucket = nextTimelineBucket();
 	// 독주자·지휘자·오케스트라 차트의 길이. 이번 기간은 표로 보기·CSV에 모두 싣도록 백엔드의 상한(WORKS_LIMIT,
 	// 100)까지 부르고, 앞 학기도 그만큼 불러 표의 지난 학기 칸에 상위 100 안의 순위를 그대로 적는다('23위', 통계와 같다).
+	// 많이 튼 곡은 표뿐이므로 이 작곡가의 모든 곡을 부른다(limit=all, 앞 학기도).
 	const LIMITS = { soloists: 10, conductors: 10, orchestras: 10 };
 	const cardRequests = {
 		summary: (id, signal) => getJson('summary', id, {}, true, signal),
 		timeline: (id, signal) => getJson('timeline', id, { bucket: timelineBucket }, true, signal),
-		works: (id, signal) => getJson('works', id, { limit: String(WORKS_LIMIT) }, true, signal),
+		works: (id, signal) => getJson('works', id, { limit: 'all' }, true, signal),
 		soloists: (id, signal) => getJson('soloists', id, { limit: String(WORKS_LIMIT) }, true, signal),
 		conductors: (id, signal) =>
 			getJson('conductors', id, { limit: String(WORKS_LIMIT) }, true, signal),
@@ -678,7 +678,7 @@
 	// 기간이 목록의 학기면 총 선곡·타임·신청곡·곡 칸 아래에 바로 앞 학기와 견준 줄을 둔다(통계와 같다).
 	// 앞 학기의 요약은 같은 작곡가·지기·견습 포함으로 카드와 함께 부르고, 실패하면 줄이 없다.
 	// 많이 튼 독주자·지휘자·오케스트라 표에는 앞 학기 상위 WORKS_LIMIT 목록에서의 순위를 붙인다(통계와 같다).
-	// 많이 튼 곡 표에는 앞 학기에 튼 횟수를 붙인다(같은 WORKS_LIMIT 의 목록).
+	// 많이 튼 곡 표에는 앞 학기에 튼 횟수를 붙인다(앞 학기의 모든 곡, limit=all: 없는 곡은 0).
 	// 장르별 분포 표에는 앞 학기의 비율과 변화를 붙인다(통계와 같다).
 	// 처음 튼 곡의 부제에는 앞 학기에 처음 튼 곡 수를 붙인다(통계와 같다).
 	// 실패하면 그 표는 지금과 같다. 앞 학기의 요청이 하나라도 실패하면 KPI 칸 아래에 그 학기를 밝히고,
@@ -733,7 +733,7 @@
 		},
 		works: {
 			apply: (result) => (previousWorks = result),
-			extra: { limit: String(WORKS_LIMIT) }
+			extra: { limit: 'all' }
 		},
 		genres: { apply: (result) => (previousGenres = result) },
 		firstWorks: {
@@ -1127,9 +1127,7 @@
 	}
 	// 처음·마지막 날짜는 기간·지기와 상관없이 그 곡의 전체 기록 기준이다(stats/works).
 	$: worksSubtitle = works
-		? subtitleFor(works) +
-			rankCapSubtitle(works, WORKS_LIMIT, summary?.works, '곡') +
-			(period === ALL && !userId ? '' : ' · 처음·마지막은 전체 기록 기준')
+		? subtitleFor(works) + (period === ALL && !userId ? '' : ' · 처음·마지막은 전체 기록 기준')
 		: '';
 	$: count = (v) => (v == null ? '—' : v.toLocaleString('ko-KR'));
 	// 처음·마지막 튼 날 칸 아래의 '전체 기록 YYYY-MM-DD'(전체 기간·전체 지기면 null).

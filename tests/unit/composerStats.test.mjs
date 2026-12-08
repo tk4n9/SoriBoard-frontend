@@ -359,18 +359,18 @@ test('with the previous 학기, the works table and CSV add 지난 학기, match
 		['0', '0', '0', '0']
 	);
 
-	// 앞 학기 목록이 WORKS_LIMIT 에서 잘렸으면, 거기 없는 곡은 알 수 없다: 표와 CSV 는 '—'.
-	const cut = {
+	// 앞 학기 목록은 limit=all 의 모든 곡이다: WORKS_LIMIT 곡 이상이어도 거기 없는 곡은 표와 CSV 모두 0.
+	const full = {
 		total_plays: 5000,
 		items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: i === 0 ? 1 : 100 + i, count: 1 }))
 	};
 	assert.deepEqual(
-		composerWorksTable(works, composer, cut).rows.map((row) => row[5]),
-		['1', '—', '—', '—']
+		composerWorksTable(works, composer, full).rows.map((row) => row[5]),
+		['1', '0', '0', '0']
 	);
 	assert.deepEqual(
-		composerWorksCsv(works, composer, cut).rows.map((row) => row[5]),
-		['1', '—', '—', '—']
+		composerWorksCsv(works, composer, full).rows.map((row) => row[5]),
+		['1', '0', '0', '0']
 	);
 
 	// 앞 학기가 없으면(null) 칸을 두지 않는다.
@@ -413,18 +413,19 @@ test('with a 학기 start, 지난 학기 says 첫 선곡 for works first played 
 			'3,다,2,2026-02-28,—,0\n4,라,1,2026-03-01,—,첫 선곡\n4,마,1,—,—,0\n4,바,1,—,—,0'
 	);
 
-	// 앞 학기 목록이 잘렸으면: 이 학기에 처음 튼 곡은 '첫 선곡', 나머지 없는 곡은 표와 CSV 모두 '—'.
-	const cut = {
+	// 앞 학기 목록이 WORKS_LIMIT 곡 이상이어도(모든 곡): 이 학기에 처음 튼 곡은 '첫 선곡', 나머지 없는 곡은
+	// 표와 CSV 모두 0.
+	const full = {
 		total_plays: 5000,
 		items: Array.from({ length: WORKS_LIMIT }, (_, i) => ({ id: 100 + i, count: 1 }))
 	};
 	assert.deepEqual(
-		composerWorksTable(works, composer, cut).rows.map((row) => row[5]),
-		['—', '첫 선곡', '—', '첫 선곡', '—', '—']
+		composerWorksTable(works, composer, full).rows.map((row) => row[5]),
+		['0', '첫 선곡', '0', '첫 선곡', '0', '0']
 	);
 	assert.deepEqual(
-		composerWorksCsv(works, composer, cut).rows.map((row) => row[5]),
-		['—', '첫 선곡', '—', '첫 선곡', '—', '—']
+		composerWorksCsv(works, composer, full).rows.map((row) => row[5]),
+		['0', '첫 선곡', '0', '첫 선곡', '0', '0']
 	);
 
 	// filters 나 start 가 없으면 지금처럼 횟수만.

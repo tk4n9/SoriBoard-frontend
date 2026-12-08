@@ -791,7 +791,7 @@
 		})
 	);
 
-	// drill-down: 순위 카드의 막대나 표의 행 → 그 대상의 곡(같은 기간·범위, statDrill.js).
+	// drill-down: 순위 카드의 막대나 표의 행 → 그 대상의 모든 곡(같은 기간·범위, limit=all, statDrill.js).
 	// 기간·범위가 바뀌면 같은 대상(id)으로 다시 불러온다.
 	/** @type {import('$lib/statDrill.js').DrillTarget | null} */
 	let drill = null;
@@ -799,10 +799,6 @@
 	let drillWorks = null;
 	let drillLoading = false;
 	let drillError = '';
-	// 상한(WORKS_LIMIT)까지 실린 패널이면 그 대상의 곡 수(stats/summary 의 works)를 따로 불러 '(150곡 중)'을 붙인다.
-	// 그보다 적게 실린 패널은 부르지 않는다. 불러오는 중이거나 실패하면 null('상위 100곡'만).
-	/** @type {number | null} */
-	let drillTotal = null;
 	/** @type {HTMLElement | null} */
 	let drillOpener = null; // 패널을 연 표의 단추. 닫으면 포커스를 돌려준다.
 	// URL로 연 패널(drill·drill_id): 그 카드가 처음 불러와지면 id 로 항목을 찾아 연다.
@@ -853,9 +849,8 @@
 	async function loadDrill() {
 		if (!drill || (scope === 'individual' && !userId)) return;
 		loadPreviousDrill();
-		const id = requests.begin(['drill', 'drillTotal', ...DRILL_EMPTY_KEYS]);
+		const id = requests.begin(['drill', ...DRILL_EMPTY_KEYS]);
 		drillWorks = null;
-		drillTotal = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
 		drillLoading = true;
 		drillError = '';
@@ -868,7 +863,6 @@
 			);
 			if (requests.isLatest('drill', id)) {
 				drillWorks = result;
-				if (result.items.length >= WORKS_LIMIT) loadDrillTotal(drill, id);
 				if (result.items.length === 0) loadDrillEmpty(drill, id);
 			}
 		} catch (e) {
@@ -880,21 +874,7 @@
 			if (requests.isLatest('drill', id)) drillLoading = false;
 		}
 	}
-	async function loadDrillTotal(target, id) {
-		try {
-			// buildQuery 가 기간·지기를 works 요청과 같게 넣는다.
-			const result = await getJson(
-				'summary',
-				{ [target.param]: String(target.id) },
-				true,
-				requests.signal(id, ['drillTotal'])
-			);
-			if (requests.isLatest('drillTotal', id)) drillTotal = result.works;
-		} catch (e) {
-			if (requests.isLatest('drillTotal', id)) console.error('통계 로딩 실패 (drill summary)', e);
-		}
-	}
-	// 곡이 없는 패널의 세 수: 같은 대상의 요약(loadDrillTotal 과 같다)을 클럽 전체(지기 없이)·전체 기간(빈 start 는
+	// 곡이 없는 패널의 세 수: 같은 대상의 요약(stats/summary, buildQuery 가 기간·지기를 works 요청과 같게 넣는다)을 클럽 전체(지기 없이)·전체 기간(빈 start 는
 	// 기간을 모두 뺀다, buildQuery)·견습 포함으로. 새 loadDrill 이 시작되면 버린다(같은 id).
 	function loadDrillEmpty(target, id) {
 		const individual = scope === 'individual';
@@ -980,10 +960,9 @@
 			barItemIndex(e.detail.dataIndex, Math.min(data[card]?.labels?.length ?? 0, LIMITS[card]))
 		);
 	async function closeDrill() {
-		requests.begin(['drill', 'previousDrill', 'drillTotal', ...DRILL_EMPTY_KEYS]); // 진행 중인 응답은 버린다.
+		requests.begin(['drill', 'previousDrill', ...DRILL_EMPTY_KEYS]); // 진행 중인 응답은 버린다.
 		drill = null;
 		drillWorks = null;
-		drillTotal = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
 		previousDrillWorks = null;
 		previousDrillFailed = false;
@@ -1021,8 +1000,8 @@
 		toggledCards = readToggledCards(params);
 		linkedCard = readLinkedCard($page.url.hash);
 		appliedFilters = null;
-		requests.begin(['drill', 'previousDrill', 'drillTotal', ...DRILL_EMPTY_KEYS]);
-		drill = drillWorks = drillTotal = previousDrillWorks = null;
+		requests.begin(['drill', 'previousDrill', ...DRILL_EMPTY_KEYS]);
+		drill = drillWorks = previousDrillWorks = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
 		previousDrillFailed = drillLoading = false;
 		drillOpener = null;
@@ -2164,7 +2143,6 @@
 						bind:tableSort={tableSorts.drill}
 						target={drill}
 						works={drillWorks}
-						worksTotal={drillTotal}
 						previous={previousEmpty ? null : previousDrillWorks}
 						loading={drillLoading}
 						error={drillError}
