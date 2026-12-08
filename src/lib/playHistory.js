@@ -222,7 +222,9 @@ export function statHref(filter) {
 	return `/stat${search ? `?${search}` : ''}`;
 }
 
-// plays/ 에 보낼 쿼리. 이번 학기는 그 날짜 범위(current)로 보낸다. offset 부터 limit 개.
+// plays/ 에 보낼 쿼리. 이번 학기는 그 날짜 범위(current)로 보낸다. offset 부터 limit 개. 검색어가 있으면
+// loose=true 도 보내, 띄어쓰기·점·줄표·대소문자만 다른 표기('JS Bach' → J.S. Bach, J. S. Bach)까지 찾는다.
+// 목록·더 보기·CSV·곁의 수(클럽 몫·견습 포함·전체 기간)가 모두 이것을 거쳐 같은 선곡을 센다. URL에는 쓰지 않는다.
 /**
  * @param {HistoryFilter} filter
  * @param {{ start: string, end: string }} current
@@ -236,7 +238,10 @@ export function playsParams(filter, current, offset = 0, limit = PAGE_SIZE) {
 		if (range.start) params.set('start', range.start);
 		if (range.end) params.set('end', range.end);
 	} else if (filter.period !== ALL) params.set('semester_id', filter.period);
-	if (filter.q.trim()) params.set('q', filter.q.trim());
+	if (filter.q.trim()) {
+		params.set('q', filter.q.trim());
+		params.set('loose', 'true');
+	}
 	if (filter.userId) {
 		params.set('user_id', String(filter.userId));
 		if (filter.includeMentees) params.set('include_mentees', 'true');

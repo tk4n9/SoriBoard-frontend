@@ -69,15 +69,16 @@
 							{#if work.composerId}<a
 									class="composer"
 									href={composerHref(work.composerId, composerPeriod)}
-									title="이 작곡가 페이지 열기"><MarkedText text={work.composer} {q} /></a
+									title="이 작곡가 페이지 열기"><MarkedText text={work.composer} {q} loose /></a
 								>{:else}<MarkedText
 									text={work.composer}
 									{q}
+									loose
 								/>{/if}{#if work.composer && work.title}{' - '}{/if}{#if workLink}<a
 									class="work"
 									href={workLink}
-									title="이 곡의 선곡 기록 보기"><MarkedText text={work.title} {q} /></a
-								>{:else}<MarkedText text={work.title} {q} />{/if}
+									title="이 곡의 선곡 기록 보기"><MarkedText text={work.title} {q} loose /></a
+								>{:else}<MarkedText text={work.title} {q} loose />{/if}
 						</div>
 					{:else}
 						<div class="missing">{workText(play)}</div>
@@ -95,8 +96,8 @@
 								class="performer"
 								href={performer.href}
 								title={`이 ${performer.noun}의 선곡 기록 보기`}
-								><MarkedText text={performer.name} {q} /></a
-							>{:else}<MarkedText text={performer.name} {q} />{/if}{/each}
+								><MarkedText text={performer.name} {q} loose /></a
+							>{:else}<MarkedText text={performer.name} {q} loose />{/if}{/each}
 				</td>
 				<td>
 					{#if recording.number}<div class="recording">{recording.number}</div>{/if}

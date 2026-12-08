@@ -244,6 +244,7 @@ test('plays/ gets the search, the 지기 and 신청곡, and the offset after the
 		),
 		{
 			q: '첼로',
+			loose: 'true',
 			user_id: '2',
 			include_mentees: 'true',
 			requested: 'false',
@@ -252,6 +253,48 @@ test('plays/ gets the search, the 지기 and 신청곡, and the offset after the
 		}
 	);
 	assert.deepEqual(params({ period: 'all', includeMentees: true }, 0), { limit: '50' });
+});
+
+test('a search also finds every spelling (loose=true), and only a search', () => {
+	assert.deepEqual(params({ period: 'all', q: ' JS Bach ' }), {
+		q: 'JS Bach',
+		loose: 'true',
+		limit: '50'
+	});
+	assert.equal(params({ period: '3', q: 'J.S. Bach' }, 50).loose, 'true');
+	for (const q of ['', '   ']) {
+		const p = params({ period: 'all', q, userId: '2' });
+		assert.equal('q' in p, false, JSON.stringify(q));
+		assert.equal('loose' in p, false, JSON.stringify(q));
+	}
+});
+
+test('every count beside a searched list keeps loose=true, so they count the same plays', () => {
+	const filter = { ...DEFAULT, period: '3', q: ' JS Bach ', userId: '7' };
+	for (const query of [
+		clubPlaysParams(filter, CURRENT_RANGE),
+		menteePlaysParams(filter, CURRENT_RANGE),
+		wholePeriodPlaysParams(filter, CURRENT_RANGE)
+	]) {
+		assert.equal(query.get('q'), 'JS Bach');
+		assert.equal(query.get('loose'), 'true');
+	}
+	const unsearched = { ...filter, q: '' };
+	for (const query of [
+		clubPlaysParams(unsearched, CURRENT_RANGE),
+		menteePlaysParams(unsearched, CURRENT_RANGE),
+		wholePeriodPlaysParams(unsearched, CURRENT_RANGE)
+	])
+		assert.equal(query.has('loose'), false);
+});
+
+test('the page URL never holds loose: it is always on', () => {
+	const filter = { ...DEFAULT, period: 'all', q: 'JS Bach' };
+	const href = historyHref(filter);
+	assert.equal(href, '/stat/history?period=all&q=JS+Bach');
+	assert.equal(new URL(href, 'http://x').searchParams.has('loose'), false);
+	assert.deepEqual(read('period=all&q=JS+Bach&loose=true'), read('period=all&q=JS+Bach'));
+	assert.equal('loose' in read('period=all&q=JS+Bach&loose=true'), false);
 });
 
 const whole = (filter) => {
@@ -273,6 +316,7 @@ test('the 전체 기간 count asks one row of the same plays, without the 기간
 	const rest = { q: ' 첼로 ', userId: '7', includeMentees: true, requested: 'false', targets };
 	const expected = {
 		q: '첼로',
+		loose: 'true',
 		user_id: '7',
 		include_mentees: 'true',
 		requested: 'false',
@@ -320,7 +364,7 @@ test('the club count asks one row of the same plays, without the 지기 or 견�
 	delete mine.user_id;
 	delete mine.include_mentees;
 	assert.deepEqual(club(filter), { ...mine, limit: '1' });
-	assert.deepEqual(club(filter), { q: '첼로', requested: 'true', limit: '1' });
+	assert.deepEqual(club(filter), { q: '첼로', loose: 'true', requested: 'true', limit: '1' });
 });
 
 test('the club count keeps the period: 이번 학기, a 학기 and 직접 지정', () => {
@@ -375,6 +419,7 @@ test('the 견습 count asks one row of the same plays, with 견습 포함', () =
 	assert.deepEqual(mentee(filter), {
 		semester_id: '3',
 		q: '첼로',
+		loose: 'true',
 		user_id: '7',
 		include_mentees: 'true',
 		requested: 'true',
@@ -430,6 +475,7 @@ test('an id filter from the drill-down is read, written and sent to plays/', () 
 	});
 	assert.deepEqual(params({ period: 'all', q: 'x', targets: [composer] }, 50), {
 		q: 'x',
+		loose: 'true',
 		composer_id: '4',
 		limit: '50',
 		offset: '50'
@@ -637,6 +683,7 @@ test('the CSV export asks for the largest page plays/ allows', () => {
 		start: '2026-09-01',
 		end: '2026-10-27',
 		q: '현악',
+		loose: 'true',
 		limit: '100',
 		offset: '200'
 	});

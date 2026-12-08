@@ -442,9 +442,9 @@
 		})
 		.filter((line) => line.rows.length);
 
-	// 검색어와 표기만 다른 이름: 보이는 목록이 답한 검색어(shownQ)가 글자 그대로 들지 않아 그 검색이 놓칠 수
-	// 있는 표기(searchVariants). 이름 종류(곡은 작품 번호로 묶으므로 뺀다)마다 한 줄, 다섯 개까지. 첫 검색에
-	// 네 종류를 부른다. 링크는 그 표기를 검색어로 한 같은 목록(기간·지기·신청곡·id 필터 그대로).
+	// 검색어와 표기만 다른 이름: 보이는 목록이 답한 검색어(shownQ)가 글자 그대로 들지 않지만, 검색이 loose=true 로
+	// 함께 찾은 표기(searchVariants). 이름 종류(곡은 작품 번호로 묶으므로 뺀다)마다 한 줄, 다섯 개까지. 첫 검색에
+	// 네 종류를 부른다. 그 표기로 다시 찾아도 이 목록과 같으므로 이름은 링크하지 않는다(표기 정리 링크만 둔다).
 	const SEARCH_KINDS = SPELLING_KINDS.filter((spec) => spec.kind !== 'music');
 	const SEARCH_LINE_MAX = 5;
 	$: if (shownQ) SEARCH_KINDS.forEach((spec) => loadDuplicates(spec.kind));
@@ -457,8 +457,7 @@
 						label: spec.label,
 						rows: rows.slice(0, SEARCH_LINE_MAX).map((row) => ({
 							...row,
-							plays: (row.count ?? 0).toLocaleString('ko-KR'),
-							href: historyHref({ ...variantView, q: row.name })
+							plays: (row.count ?? 0).toLocaleString('ko-KR')
 						})),
 						more: Math.max(rows.length - SEARCH_LINE_MAX, 0),
 						catalog: catalogViewHref(searchCatalogName(duplicates[spec.kind], shownQ), spec.kind)
@@ -801,16 +800,16 @@
 			<a href={line.catalog}>표기 정리</a>
 		</p>
 	{/each}
-	<!-- 검색어와 표기만 다른 이름: 검색은 글자 그대로 찾으므로(icontains) 띄어쓰기·마침표·줄표만 다른 표기는
-	     놓칠 수 있다. 다른 칸(세부 제목 등)으로는 찾을 수 있어 '수 있습니다'라고만 하고, 링크는 그 표기로 검색한다 -->
+	<!-- 검색어와 표기만 다른 이름: 검색은 띄어쓰기·마침표·줄표·대소문자만 다른 표기도 함께 찾으므로(loose=true)
+	     놓친 것이 아니라 함께 찾은 것을 알린다. 그 표기로 다시 찾아도 같은 목록이므로 이름은 글로만 두고,
+	     표기를 합칠 수 있도록 표기 정리 링크를 둔다. 수는 전체 기간이다(기간·지기 등으로 이 목록에서는 빠질 수 있다) -->
 	{#each searchLines as line (line.kind)}
 		<p class="variants-note">
-			검색어와 표기만 다른 {line.label}: {#each line.rows as row, i (row.id)}{i ? ', ' : ''}‘<a
-					class="variant"
-					href={row.href}>{row.name}</a
-				>’ 선곡 {row.plays}회{/each}{#if line.more}&nbsp;외
+			표기만 다른 {line.label}도 함께 찾았습니다: {#each line.rows as row, i (row.id)}{i
+					? ', '
+					: ''}‘{row.name}’ 선곡 {row.plays}회{/each}{#if line.more}&nbsp;외
 				{line.more.toLocaleString('ko-KR')}개{/if}
-			(전체 기간). 이 검색에는 들지 않을 수 있습니다. ·
+			(전체 기간) ·
 			<a href={line.catalog}>표기 정리</a>
 		</p>
 	{/each}
