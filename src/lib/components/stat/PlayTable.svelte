@@ -18,8 +18,8 @@
 	/** @type {import('$lib/playHistory.js').Play[]} */
 	export let rows = [];
 	export let label = '선곡 기록';
-	// 작곡가 링크가 열 기간과 지기({ period, start, end, userId, includeMentees }, composerHref 와 같다).
-	// 없으면 전체 기간·전체 지기.
+	// 작곡가 링크가 열 기간·지기·신청곡({ period, start, end, userId, includeMentees, requested }, composerHref 와
+	// 같다). 없으면 전체 기간·전체 지기·신청곡 포함.
 	/** @type {import('$lib/composerStats.js').ComposerPeriod | undefined} */
 	export let composerPeriod = undefined;
 	// 목록의 조건(기간·검색어·지기·신청곡·id 필터), 곡 제목·연주자와 지기 이름 링크에 쓴다. 곡 제목과 연주자 링크는

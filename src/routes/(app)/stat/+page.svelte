@@ -1572,7 +1572,8 @@
 							start: customStart,
 							end: customEnd,
 							userId: scope === 'individual' ? userId : null,
-							includeMentees
+							includeMentees,
+							requested
 						}),
 						allTables
 					),
@@ -2274,7 +2275,8 @@
 											start: customStart,
 											end: customEnd,
 											userId: scope === 'individual' ? userId : null,
-											includeMentees
+											includeMentees,
+											requested
 										}),
 										allTables
 									),

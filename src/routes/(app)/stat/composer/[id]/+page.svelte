@@ -88,7 +88,10 @@
 		readTableSorts,
 		writeTableSorts,
 		readToggledCards,
-		writeToggledCards
+		writeToggledCards,
+		readStatRequested,
+		writeStatRequested,
+		REQUESTED_LABEL
 	} from '$lib/statQuery.js';
 	import {
 		failedCardNames,
@@ -138,6 +141,9 @@
 	// 기간과 지기는 URL에도 둔다(composerStats.js). 처음 열 때와 다른 작곡가로 옮겨 갈 때 URL에서 읽는다.
 	let { period, start: customStart, end: customEnd } = readComposerPeriod($page.url.searchParams);
 	let { userId, includeMentees } = readComposerMember($page.url.searchParams);
+	// 신청곡만('true')·신청곡 제외('false')로 좁힌 보기(requested, 통계와 같은 키): 카드·클럽 몫·지난 학기·순위가
+	// 모두 그것만 센다. '' 이면 신청곡 포함. 전체 기록 줄(loadWhole)과 표기 정리의 묶음은 지기처럼 거르지 않는다.
+	let requested = readStatRequested($page.url.searchParams);
 	// 모든 차트 표로 보기(view=table, 통계와 같다): 누르면 모든 차트 카드가 표를 보인다. 카드의 '표로 보기'는 그 카드만 바꾼다.
 	let allTables = readTableView($page.url.searchParams);
 	// 표의 정렬(많이 튼 곡과 차트 카드의 표로 보기, DataTable)도 URL의 sort 에 둔다(statQuery.js): 곡을 열고
@@ -148,7 +154,7 @@
 	let tableSortsKey = sortsKey(tableSorts);
 	// 카드의 '표로 보기'로 페이지의 보기와 달리 둔 카드(URL의 toggled). 모든 차트 표로 보기를 누르면 비운다.
 	let toggledCards = readToggledCards($page.url.searchParams);
-	$: filter = { period, start: customStart, end: customEnd, userId, includeMentees };
+	$: filter = { period, start: customStart, end: customEnd, userId, includeMentees, requested };
 	// 이번 학기 = 가장 최근 학기의 시작일부터 오늘까지(통계와 같다).
 	const current = currentSemesterRange();
 
@@ -171,6 +177,7 @@
 	// signal 은 그 요청이 속한 보기의 것이다(cardAbort·previousAbort): 보기가 바뀌면 끊긴다.
 	// extra 가 기간(start·end 또는 semester_id)을 주면 보기의 기간 대신 그것만 보낸다(앞 학기 요청, 통계와 같다).
 	// 그 기간은 보기의 기간 자리에 둔다: 그 기간의 보기와 같은 주소라 기억한 응답(answers)을 함께 쓴다.
+	// 신청곡 필터(requested)는 지기 뒤에 늘 붙인다(클럽 몫·견습·지기의 전체 기간·앞 학기 요청도 그것만 센다).
 	const PERIOD_KEYS = ['start', 'end', 'semester_id'];
 	const getJson = async (endpoint, id, extra = {}, withMember = true, signal) => {
 		const own = PERIOD_KEYS.filter((key) => key in extra);
@@ -180,6 +187,7 @@
 				? Object.fromEntries(own.map((key) => [key, extra[key]]))
 				: composerPeriodParams({ period, start: customStart, end: customEnd }, current)),
 			...(withMember ? composerMemberParams({ userId, includeMentees }) : {}),
+			...(requested ? { requested } : {}),
 			...extra
 		});
 		return cachedJson(`/api/stats/${endpoint}?${params}`, endpoint, signal);
@@ -321,6 +329,7 @@
 			const params = new URLSearchParams({
 				...composerPeriodParams({ period, start: customStart, end: customEnd }, current),
 				...composerMemberParams({ userId, includeMentees }),
+				...(requested ? { requested } : {}),
 				limit: String(RANK_LIMIT)
 			});
 			const result = await cachedJson(
@@ -437,7 +446,7 @@
 		}
 		// filter 는 아직 이전 값일 수 있으므로 기간·지기 변수를 바로 쓴다(nextTimelineBucket 과 같다).
 		if (
-			!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId }) &&
+			!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId, requested }) &&
 			wholeFor !== id
 		) {
 			wholeFor = id;
@@ -510,6 +519,12 @@
 		if (document.activeElement === e.currentTarget) heading?.focus();
 		userId = null;
 		includeMentees = false;
+		applyMember();
+	}
+	// 빈 보기에서 신청곡 필터만 푼다. 신청곡 select 로 신청곡 포함을 고른 것과 같다(단추가 사라지므로 포커스는 h1 으로).
+	function widenRequested(e) {
+		if (document.activeElement === e.currentTarget) heading?.focus();
+		requested = '';
 		applyMember();
 	}
 	// 고른 지기가 견습으로만 이 작곡가를 튼 빈 보기에서 견습 포함을 켠다. 지기 옆 '견습 포함'을 누른 것과 같다
@@ -600,6 +615,7 @@
 		}
 		({ period, start: customStart, end: customEnd } = readComposerPeriod($page.url.searchParams));
 		({ userId, includeMentees } = readComposerMember($page.url.searchParams));
+		requested = readStatRequested($page.url.searchParams);
 		allTables = readTableView($page.url.searchParams);
 		const firsts = readFirstsByCount($page.url.searchParams);
 		firstWorksByCount = firstWorksByCountKey = firsts.works;
@@ -639,7 +655,7 @@
 		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
-	// 지금 보기를 모두 적은 URL(기간·지기, 표로 보기, 처음 튼 많이 튼 순, 표의 정렬, 카드의 표로 보기).
+	// 지금 보기를 모두 적은 URL(기간·지기·신청곡, 표로 보기, 처음 튼 많이 튼 순, 표의 정렬, 카드의 표로 보기).
 	// 모두 적는다: 링크의 학기와 지기가 모두 목록에 없으면 두 select 가 같은 작업 안에서 change 를 보내는데
 	// (학기·지기 목록을 기억에서 바로 받을 때), 그때 $page.url 은 앞의 goto 를 아직 반영하지 않았으므로 한쪽만
 	// 적으면 뒤의 goto 가 앞의 고침을 되돌린다. 기간을 바꿔 새 표가 정렬을 풀 때도 같다.
@@ -647,6 +663,7 @@
 		const url = new URL($page.url);
 		writeComposerPeriod(url.searchParams, { period, start: customStart, end: customEnd });
 		writeComposerMember(url.searchParams, { userId, includeMentees });
+		writeStatRequested(url.searchParams, requested);
 		writeTableView(url.searchParams, allTables);
 		writeFirstsByCount(url.searchParams, {
 			composers: firstComposersByCount,
@@ -664,6 +681,11 @@
 	// 지기도 같다(링크의 지기가 목록에 없어 전체 지기로 되돌릴 때도 MemberSelect 가 change 를 보낸다).
 	function onMemberChange(e) {
 		({ userId, includeMentees } = e.detail);
+		applyMember();
+	}
+	// 신청곡만·신청곡 제외를 고르면 기간·지기처럼 모든 카드를 다시 부른다(통계와 같다).
+	function onRequestedChange(e) {
+		requested = e.currentTarget.value;
 		applyMember();
 	}
 	function applyMember() {
@@ -798,6 +820,7 @@
 			const params = new URLSearchParams({
 				...previousPeriodParams(previousSpanRange, previousTarget),
 				...composerMemberParams({ userId, includeMentees }),
+				...(requested ? { requested } : {}),
 				limit: String(RANK_LIMIT)
 			});
 			const result = await cachedJson(
@@ -964,25 +987,39 @@
 	$: periodName = composerPeriodName(filter, semesters) || periodText;
 	// 고른 지기의 이름(목록을 못 받았으면 '지기 #id'), 견습 포함이면 '+견습'. 전체 지기면 ''.
 	$: memberText = memberFileText({ userId, name: userName, includeMentees });
+	// 신청곡만·신청곡 제외의 이름(통계와 같은 말). 신청곡 포함이면 ''. 지기 뒤에 둔다.
+	$: requestedName = REQUESTED_LABEL[requested] ?? '';
 	// 탭 제목과 내려받는 파일 이름에 작곡가와, 기본값이 아닌 기간·지기를 넣는다(이름을 못 받았으면 '작곡가 #id').
 	// 없는 작곡가면 '찾을 수 없음 · 작곡가'(기간·지기 없이: 고르기도 없다).
 	$: tabTitle =
 		!composerId || notFound
 			? pageTitle('찾을 수 없음', '작곡가')
-			: pageTitle(composer?.name, period === ALL ? '' : periodName, memberText, '작곡가');
+			: pageTitle(
+					composer?.name,
+					period === ALL ? '' : periodName,
+					memberText,
+					requestedName,
+					'작곡가'
+				);
 	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체 지기면 빼고, 차트 부제와 같다).
 	// 화면에서는 기간·지기 고르기가 말한다.
-	$: printView = printViewText(filter, semesters, memberText);
+	$: printView = pageTitle(printViewText(filter, semesters, memberText), requestedName);
 	// 머리말의 '바로크 · 1685년생': 시대는 그 시대의 작곡가 정리로 가는 링크(ERAS 밖이면 글자)
 	$: facts = composerFactsParts(composer);
 	$: fileTag = [
 		composer ? composer.name : `작곡가 #${composerId}`,
 		period === ALL ? '' : periodText,
-		memberText
+		memberText,
+		requestedName
 	];
 	$: subtitleFor = (envelope) =>
 		envelope
-			? [periodName, memberText, `총 ${envelope.total_plays.toLocaleString('ko-KR')}곡`]
+			? [
+					periodName,
+					memberText,
+					requestedName,
+					`총 ${envelope.total_plays.toLocaleString('ko-KR')}곡`
+				]
 					.filter(Boolean)
 					.join(' · ')
 			: '';
@@ -1179,7 +1216,8 @@
 	}
 	// 처음·마지막 날짜는 기간·지기와 상관없이 그 곡의 전체 기록 기준이다(stats/works).
 	$: worksSubtitle = works
-		? subtitleFor(works) + (period === ALL && !userId ? '' : ' · 처음·마지막은 전체 기록 기준')
+		? subtitleFor(works) +
+			(period === ALL && !userId && !requested ? '' : ' · 처음·마지막은 전체 기록 기준')
 		: '';
 	$: count = (v) => (v == null ? '—' : v.toLocaleString('ko-KR'));
 	// 처음·마지막 튼 날 칸 아래의 '전체 기록 YYYY-MM-DD'(전체 기간·전체 지기면 null).
@@ -1200,11 +1238,21 @@
 	// 전체 기간이 아니면 '전체 기간에서 보기'가 열 수(전체는 이 작곡가의 전체 기록 wholeSummary, 개인은 같은 지기의
 	// memberWholeSummary)를 그 사이에 넣고, 0 이면 그 단추를 두지 않는다. 아직 시작하지 않은 학기면 '아직 시작하지
 	// 않은 학기입니다'라고 하고 지기·견습 단추를 두지 않는다(선곡 기록과 같다).
+	// 신청곡 필터가 있으면 전체 지기의 전체 기간 수는 쓰지 않는다: wholeSummary 는 거르지 않은 전체 기록이다
+	// (단추는 수 없이 보인다). 지기의 memberWholeSummary 는 같은 필터로 센 것이다.
 	$: emptyState = composerEmptyText(
-		{ period, start: customStart, end: customEnd, userId, includeMentees, upcoming: !!upcoming },
+		{
+			period,
+			start: customStart,
+			end: customEnd,
+			userId,
+			includeMentees,
+			upcoming: !!upcoming,
+			requested
+		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays,
-		userId ? memberWholeSummary?.total_plays : wholeSummary?.total_plays
+		userId ? memberWholeSummary?.total_plays : requested ? undefined : wholeSummary?.total_plays
 	);
 	// 화면 낭독기에 알릴 로드 상태(통계와 같다): 작곡가 정보나 카드를 불러오는 동안과 작곡가를 찾을 수 없을 때는
 	// 비우고, 다 끝나면 실패한 카드의 이름(페이지 순서)이나 다 불러왔음을, 선곡이 없는 기간이면 그 말을 한다.
@@ -1305,6 +1353,16 @@
 					emptyLabel="전체 지기"
 					on:change={onMemberChange}
 				/>
+				<select
+					class="requested-select"
+					aria-label="신청곡"
+					value={requested}
+					on:change={onRequestedChange}
+				>
+					<option value="">신청곡 포함</option>
+					<option value="true">신청곡만</option>
+					<option value="false">신청곡 제외</option>
+				</select>
 			</div>
 		{/if}
 	</header>
@@ -1323,7 +1381,7 @@
 				</button>
 			</p>
 		{/if}
-		<div class="kpi-row">
+		<div class="kpi-row" class:no-requested={requested}>
 			<div class="kpi">
 				<!-- 총 선곡 숫자는 그 선곡의 선곡 기록을 연다(0 이면 열 목록이 없어 글자 그대로) -->
 				<div class="kpi-value">
@@ -1375,37 +1433,40 @@
 					</div>
 				{/if}
 			</div>
-			<div class="kpi">
-				<!-- 신청곡 숫자는 그 신청곡의 선곡 기록을 연다. requested 가 없는 예전 백엔드에서는 '—' -->
-				<div class="kpi-value">
-					{#if summary?.requested > 0}
-						<a
-							class="kpi-link"
-							href={requestedLink}
-							title="선곡 기록에서 보기"
-							aria-label="신청곡 {count(summary.requested)} 곡 선곡 기록에서 보기"
-							>{count(summary.requested)}</a
-						>
-					{:else}
-						{count(summary?.requested)}
-					{/if}
-				</div>
-				<div class="kpi-label">신청곡</div>
-				{#if clubShares.requested?.text}
-					<div class="kpi-change kpi-share">
-						{clubShares.requested.text}
-						{#if clubShares.requested.previous}
-							<span>({clubShares.requested.previous})</span>
+			<!-- 신청곡만이면 총 선곡과 같고 신청곡 제외면 늘 0 이라, 신청곡 필터가 있으면 칸을 두지 않는다(그 줄은 다섯 칸) -->
+			{#if !requested}
+				<div class="kpi">
+					<!-- 신청곡 숫자는 그 신청곡의 선곡 기록을 연다. requested 가 없는 예전 백엔드에서는 '—' -->
+					<div class="kpi-value">
+						{#if summary?.requested > 0}
+							<a
+								class="kpi-link"
+								href={requestedLink}
+								title="선곡 기록에서 보기"
+								aria-label="신청곡 {count(summary.requested)} 곡 선곡 기록에서 보기"
+								>{count(summary.requested)}</a
+							>
+						{:else}
+							{count(summary?.requested)}
 						{/if}
 					</div>
-				{/if}
-				{#if changes.requested}
-					<div class="kpi-change">
-						<span>{changes.requested.diff} ·</span>
-						<span>{changes.requested.before}</span>
-					</div>
-				{/if}
-			</div>
+					<div class="kpi-label">신청곡</div>
+					{#if clubShares.requested?.text}
+						<div class="kpi-change kpi-share">
+							{clubShares.requested.text}
+							{#if clubShares.requested.previous}
+								<span>({clubShares.requested.previous})</span>
+							{/if}
+						</div>
+					{/if}
+					{#if changes.requested}
+						<div class="kpi-change">
+							<span>{changes.requested.diff} ·</span>
+							<span>{changes.requested.before}</span>
+						</div>
+					{/if}
+				</div>
+			{/if}
 			<div class="kpi">
 				<!-- 곡 숫자는 많이 튼 곡 카드의 표를 연다(0 이면 카드가 없어 글자 그대로) -->
 				<div class="kpi-value">
@@ -1591,6 +1652,11 @@
 		{#if summary && summary.total_plays === 0}
 			<div class="empty-hint">
 				{emptyState.text}
+				{#if emptyState.widenRequested}
+					<button class="tool-btn" on:click={widenRequested} title="신청곡 필터만 풀어 다시 보기"
+						>신청곡 포함해 보기</button
+					>
+				{/if}
 				{#if emptyState.widenMentees}
 					<button class="tool-btn" on:click={widenMentees} title="견습 포함을 켜고 다시 보기"
 						>견습 포함해 보기</button
@@ -1795,7 +1861,7 @@
 						<TableCard
 							title="처음 튼 곡"
 							subtitle={firstsSubtitle(
-								[periodName, memberText].filter(Boolean).join(' · '),
+								[periodName, memberText, requestedName].filter(Boolean).join(' · '),
 								firstWorks,
 								'곡',
 								'곡',
@@ -1922,6 +1988,20 @@
 		grid-template-columns: repeat(6, 1fr);
 		gap: 12px;
 		margin-bottom: 20px;
+	}
+	/* 신청곡 필터가 있으면 신청곡 칸이 없다 */
+	.kpi-row.no-requested {
+		grid-template-columns: repeat(5, 1fr);
+	}
+	/* 신청곡 select: 통계의 시대·신청곡 select 와 같은 모양 */
+	.requested-select {
+		font-family: var(--medium-font-family, 'Noto Sans KR', sans-serif);
+		font-size: var(--medium-font-size, 16px);
+		padding: 6px 10px;
+		border: 1px solid var(--control-border);
+		border-radius: 6px;
+		background: var(--secondary-secondary-50, #fffdfc);
+		color: var(--gray-gray-950, #1a1a1a);
 	}
 	.kpi {
 		background: var(--secondary-secondary-100, #fef9f3);
