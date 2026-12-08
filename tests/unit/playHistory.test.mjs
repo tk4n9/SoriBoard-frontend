@@ -27,6 +27,7 @@ import {
 	performersText,
 	performerEntries,
 	recordingParts,
+	recordingHref,
 	jigiNames,
 	jigiEntries,
 	jigiHistoryHref,
@@ -2095,4 +2096,124 @@ test('emptyListText: 전체 기간은 전체 기간의 수를 쓰지 않고 버�
 			assert.equal(list.text, text);
 			assert.equal(list.widenPeriod, false);
 		}
+});
+
+// #360: 음반 번호 필터(?cd_id=)
+test('readHistoryQuery reads cd_id trimmed, and only when it is set', () => {
+	assert.equal(read('cd_id=DG-4471').cd, 'DG-4471');
+	assert.equal(read('cd_id=%20dg-4471%20').cd, 'dg-4471');
+	assert.equal(read('cd_id=DG+477+5432').cd, 'DG 477 5432');
+	for (const search of ['cd_id=', 'cd_id=%20%20', 'cd_id=%09']) {
+		assert.equal('cd' in read(search), false, search);
+	}
+	// 없으면 지금까지와 같은 결과다(키도 생기지 않는다).
+	assert.deepEqual(read('period=all&q=바흐&cd_id='), read('period=all&q=바흐'));
+	assert.deepEqual(read('cd_id='), DEFAULT);
+});
+
+test('readHistoryQuery keeps a 20-character 음반 번호 and drops a longer one', () => {
+	const ascii = 'D'.repeat(20);
+	assert.equal(read(`cd_id=${ascii}`).cd, ascii);
+	assert.equal('cd' in read(`cd_id=${ascii}D`), false);
+	// 글자로 센다: 한글 20자, 이모지 20자(UTF-16 으로는 40)도 20자다.
+	const hangul = '가'.repeat(20);
+	assert.equal(read(`cd_id=${encodeURIComponent(hangul)}`).cd, hangul);
+	assert.equal('cd' in read(`cd_id=${encodeURIComponent(`${hangul}가`)}`), false);
+	const emoji = '🎵'.repeat(20);
+	assert.equal(read(`cd_id=${encodeURIComponent(emoji)}`).cd, emoji);
+	// 앞뒤 공백은 세지 않는다(백엔드도 자른 뒤에 센다).
+	assert.equal(read(`cd_id=${encodeURIComponent(`  ${ascii}  `)}`).cd, ascii);
+});
+
+test('historyHref writes cd_id, and it reads back', () => {
+	const filter = { ...DEFAULT, period: 'all', userId: '2', order: 'oldest', cd: 'DG-4471' };
+	const href = historyHref(filter);
+	assert.equal(href, '/stat/history?period=all&user_id=2&cd_id=DG-4471&order=oldest');
+	assert.deepEqual(read(new URL(href, 'http://x').search), filter);
+	assert.equal(historyHref({ ...DEFAULT, cd: ' dg 1 ' }), '/stat/history?cd_id=dg+1');
+	assert.equal(historyHref({ ...DEFAULT, cd: '' }), '/stat/history');
+	assert.equal(historyHref({ ...DEFAULT, cd: '   ' }), '/stat/history');
+	assert.equal(historyHref(DEFAULT), '/stat/history');
+});
+
+test('every plays/ request of the list carries cd_id', () => {
+	const filter = { ...DEFAULT, period: '3', userId: '7', cd: 'DG-4471' };
+	assert.equal(params(filter).cd_id, 'DG-4471');
+	assert.equal(params(filter, 50).cd_id, 'DG-4471');
+	assert.equal(club(filter).cd_id, 'DG-4471');
+	assert.equal(mentee(filter).cd_id, 'DG-4471');
+	assert.equal(whole(filter).cd_id, 'DG-4471');
+	assert.equal(whole(filter).semester_id, undefined);
+	assert.equal('cd_id' in params({ ...DEFAULT, period: '3' }), false);
+	assert.equal('cd_id' in params({ ...DEFAULT, cd: ' ' }), false);
+	// 통계에는 음반 필터가 없다.
+	assert.equal(statHref({ ...filter, period: 'all', userId: null }), '/stat?period=all');
+});
+
+test('recordingHref opens the 음반 in the same 기간, 지기 and 순서, without the other filters', () => {
+	const view = {
+		...DEFAULT,
+		period: 'custom',
+		start: '2026-03-01',
+		end: '2026-06-30',
+		q: '협주곡',
+		userId: '3',
+		includeMentees: true,
+		requested: 'true',
+		era: '바로크',
+		order: 'oldest',
+		targets: [{ param: 'composer_id', id: '4' }]
+	};
+	const href = recordingHref({ cd_id: ' DG-4471 ' }, view);
+	assert.deepEqual(read(new URL(href, 'http://x').search), {
+		...DEFAULT,
+		period: 'custom',
+		start: '2026-03-01',
+		end: '2026-06-30',
+		userId: '3',
+		includeMentees: true,
+		order: 'oldest',
+		cd: 'DG-4471'
+	});
+	assert.equal(
+		recordingHref({ cd_id: 'PH 1' }, { ...DEFAULT, period: 'all' }),
+		'/stat/history?period=all&cd_id=PH+1'
+	);
+	// 다른 음반으로 좁힌 목록에서는 그 음반으로 바꾼다.
+	assert.equal(
+		recordingHref({ cd_id: 'PH-100' }, { ...DEFAULT, cd: 'DG-4471' }),
+		'/stat/history?cd_id=PH-100'
+	);
+});
+
+test('recordingHref links nothing without a 음반 번호 or when the list is already that 음반', () => {
+	assert.equal(recordingHref({}, DEFAULT), null);
+	assert.equal(recordingHref({ cd_id: null }, DEFAULT), null);
+	assert.equal(recordingHref({ cd_id: '  ' }, DEFAULT), null);
+	assert.equal(recordingHref({ cd_id: 'DG-4471' }, { ...DEFAULT, cd: 'DG-4471' }), null);
+	assert.equal(recordingHref({ cd_id: ' dg-4471 ' }, { ...DEFAULT, cd: 'DG-4471' }), null);
+	assert.equal(recordingHref({ cd_id: 'DG-4471' }, { ...DEFAULT, cd: 'dg-4471' }), null);
+	// 백엔드가 받지 않을 긴 번호도 링크하지 않는다.
+	assert.equal(recordingHref({ cd_id: 'D'.repeat(21) }, DEFAULT), null);
+	assert.notEqual(recordingHref({ cd_id: 'D'.repeat(20) }, DEFAULT), null);
+});
+
+test('historyFileTags names the 음반 after the id filters, before 시대', () => {
+	const filter = {
+		...DEFAULT,
+		era: '바로크',
+		requested: 'true',
+		cd: 'DG-4471',
+		targets: [{ param: 'composer_id', id: '4' }]
+	};
+	assert.deepEqual(historyFileTags(filter, { composer_id: '가상 작곡가 A' }), [
+		'가상 작곡가 A',
+		'음반 DG-4471',
+		'바로크',
+		'신청곡만',
+		''
+	]);
+	assert.deepEqual(historyFileTags({ ...DEFAULT, cd: 'PH-100' }), ['음반 PH-100', '', '']);
+	const long = '가'.repeat(45);
+	assert.deepEqual(historyFileTags({ ...DEFAULT, cd: long }), [`음반 ${'가'.repeat(40)}…`, '', '']);
 });

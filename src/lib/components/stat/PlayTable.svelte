@@ -5,6 +5,7 @@
 		workParts,
 		performerEntries,
 		recordingParts,
+		recordingHref,
 		jigiEntries,
 		jigiHistoryHref,
 		playWorkHref
@@ -14,7 +15,8 @@
 
 	// 선곡 기록의 결과 표. 음반 칸은 음반 번호 아래에 음원 종류를 작게 둔다. 날짜·타임은 그 타임 화면으로, 작곡가는 그 작곡가 페이지로,
 	// 곡 제목은 그 곡의 선곡 기록으로, 연주자·오케스트라·지휘자 이름은 그 대상만 고른 선곡 기록으로('피아노: '·'지휘: '
-	// 같은 앞말은 글자로 둔다), 지기 이름은 그 지기만 고른 선곡 기록으로 가는 링크다.
+	// 같은 앞말은 글자로 둔다), 지기 이름은 그 지기만 고른 선곡 기록으로, 음반 번호는 그 음반으로 튼 선곡 기록으로
+	// 가는 링크다(음원 종류는 글자로 둔다).
 	/** @type {import('$lib/playHistory.js').Play[]} */
 	export let rows = [];
 	export let label = '선곡 기록';
@@ -22,8 +24,8 @@
 	// 같다). 없으면 전체 기간·전체 지기·신청곡 포함.
 	/** @type {import('$lib/composerStats.js').ComposerPeriod | undefined} */
 	export let composerPeriod = undefined;
-	// 목록의 조건(기간·검색어·지기·신청곡·id 필터), 곡 제목·연주자와 지기 이름 링크에 쓴다. 곡 제목과 연주자 링크는
-	// 기간·지기만 두고 검색어·신청곡·시대·다른 id 필터를 뺀다. 없으면 전체 기간·전체 지기, 필터 없음.
+	// 목록의 조건(기간·검색어·지기·신청곡·id 필터·음반), 곡 제목·연주자·음반과 지기 이름 링크에 쓴다. 곡 제목·연주자·
+	// 음반 링크는 기간·지기만 두고 검색어·신청곡·시대·다른 id 필터·음반을 뺀다. 없으면 전체 기간·전체 지기, 필터 없음.
 	/** @type {import('$lib/playHistory.js').HistoryFilter} */
 	export let listView = {
 		period: 'all',
@@ -58,6 +60,7 @@
 			{@const work = workParts(play)}
 			{@const recording = recordingParts(play)}
 			{@const workLink = playWorkHref(play, listView)}
+			{@const recordingLink = recordingHref(play, listView)}
 			<tr>
 				<th scope="row" class="session">
 					<a href={`/time_manage/${play.time_id}`} title="이 타임 열기">{sessionText(play)}</a>
@@ -100,7 +103,14 @@
 							>{:else}<MarkedText text={performer.name} {q} loose />{/if}{/each}
 				</td>
 				<td>
-					{#if recording.number}<div class="recording">{recording.number}</div>{/if}
+					<!-- 음반 링크도 선곡 기록 자신으로 간다(새로 불러오지 않는다) -->
+					{#if recording.number}<div class="recording">
+							{#if recordingLink}<a
+									class="recording"
+									href={recordingLink}
+									title="이 음반으로 튼 선곡 보기">{recording.number}</a
+								>{:else}{recording.number}{/if}
+						</div>{/if}
 					{#if recording.source}<div class="semi recording">{recording.source}</div>{/if}
 				</td>
 				<td>
@@ -163,6 +173,7 @@
 	.composer,
 	.work,
 	.performer,
+	a.recording,
 	a.jigi {
 		color: inherit;
 		text-decoration-color: var(--gray-gray-500, #656667);
@@ -172,6 +183,7 @@
 	.composer:hover,
 	.work:hover,
 	.performer:hover,
+	a.recording:hover,
 	a.jigi:hover {
 		text-decoration-thickness: 2px;
 	}

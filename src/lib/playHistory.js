@@ -3,7 +3,7 @@
 // 그 밖에 q(검색어), user_id·include_mentees(지기, 없으면 전체), requested(true = 신청곡만,
 // false = 신청곡 제외), era(시대 하나: 중세·바로크·고전·낭만·근현대·미상, 없으면 모든 시대), 그리고 id 필터(통계
 // drill-down 의 composer_id, player_id, conductor_id, orchestra_id 와 곡 하나의 music_id, 함께 주면 모두 맞는 선곡),
-// order(oldest = 오래된 순, 없으면 최근 순)를 둔다. 기본값은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로
+// cd_id(음반 번호 하나, 대소문자·앞뒤 공백 무시하고 같은 선곡), order(oldest = 오래된 순, 없으면 최근 순)를 둔다. 기본값은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로
 // 읽는다(그래서 틀린 링크가 백엔드의 400 을 부르지 않는다).
 import {
 	CURRENT,
@@ -31,13 +31,16 @@ const ID = /^[1-9]\d*$/;
 export const ORDER_OLDEST = 'oldest';
 // 대상의 이름을 찾을 때 받는 순위의 길이(백엔드 limit 의 최댓값).
 const LOOKUP_LIMIT = 100;
+// 음반 번호(cd_id)의 최대 글자 수(백엔드 열의 max_length). 더 길면 plays/ 가 400 을 준다.
+const CD_MAX_LENGTH = 20;
 
 /** @typedef {{ param: string, id: string }} HistoryTarget */
 /**
  * era 는 ERAS 중 하나, 없거나 '' 이면 모든 시대. order 는 'oldest'(오래된 순), 없거나 '' 이면 최근 순.
+ * cd 는 음반 번호 하나(앞뒤 공백을 뺀 것), 없거나 '' 이면 모든 음반.
  * @typedef {{ period: string, start: string, end: string, q: string, userId: string | null,
  *   includeMentees: boolean, requested: '' | 'true' | 'false', era?: string,
- *   order?: string, targets?: HistoryTarget[] }} HistoryFilter
+ *   order?: string, targets?: HistoryTarget[], cd?: string }} HistoryFilter
  */
 
 // 시대 select 와 CSV 파일 이름의 시대 문구: 미상은 '시대 미상', 나머지는 그 이름.
@@ -46,6 +49,14 @@ export const eraText = (era) => (era === UNKNOWN_ERA ? '시대 미상' : era);
 
 /** @param {string | null} raw */
 const readId = (raw) => (raw && ID.test(raw) && Number.isSafeInteger(Number(raw)) ? raw : null);
+
+// 음반 번호 필터: 앞뒤 공백을 뺀 값. 비었거나 CD_MAX_LENGTH 자(백엔드처럼 UTF-16 단위가 아니라 글자로 센다)보다
+// 길면 ''(필터 없음): 틀린 링크가 백엔드의 400 을 부르지 않는다.
+/** @param {unknown} raw */
+function readCd(raw) {
+	const cd = typeof raw === 'string' ? raw.trim() : '';
+	return Array.from(cd).length <= CD_MAX_LENGTH ? cd : '';
+}
 
 // id 필터가 걸러 내는 대상: drill-down 의 카드들과 곡(stats/works 의 music_id).
 /** @type {Record<string, { param: string, noun: string }>} */
@@ -86,6 +97,7 @@ export function readHistoryQuery(params) {
 	const userId = readId(params.get('user_id'));
 	const requested = params.get('requested');
 	const era = params.get('era') ?? '';
+	const cd = readCd(params.get('cd_id'));
 	return {
 		period,
 		start,
@@ -99,8 +111,19 @@ export function readHistoryQuery(params) {
 		...(ERAS.includes(era) ? { era } : {}),
 		// 오래된 순도 고른 때만 둔다. 그 밖의 값(newest, asc, OLDEST)은 최근 순으로 읽는다.
 		...(params.get('order') === ORDER_OLDEST ? { order: ORDER_OLDEST } : {}),
-		targets: readTargets(params)
+		targets: readTargets(params),
+		// 음반 번호도 고른 때만 둔다(비었거나 너무 길면 모든 음반).
+		...(cd ? { cd } : {})
 	};
+}
+
+/**
+ * @param {URLSearchParams} params
+ * @param {string | undefined} cd
+ */
+function writeCd(params, cd) {
+	const value = readCd(cd);
+	if (value) params.set('cd_id', value);
 }
 
 // 필터 → 선곡 기록의 경로(pathname?search).
@@ -116,6 +139,7 @@ export function historyHref(filter, pathname = '/stat/history') {
 	if (filter.requested) params.set('requested', filter.requested);
 	if (filter.era) params.set('era', filter.era);
 	writeTargets(params, filter.targets);
+	writeCd(params, filter.cd);
 	if (filter.order === ORDER_OLDEST) params.set('order', ORDER_OLDEST);
 	const search = params.toString();
 	return `${pathname}${search ? `?${search}` : ''}`;
@@ -235,7 +259,8 @@ export function statHref(filter) {
 
 // plays/ 에 보낼 쿼리. 이번 학기는 그 날짜 범위(current)로 보낸다. offset 부터 limit 개. 검색어가 있으면
 // loose=true 도 보내, 띄어쓰기·점·줄표·대소문자만 다른 표기('JS Bach' → J.S. Bach, J. S. Bach)까지 찾는다.
-// 목록·더 보기·CSV·곁의 수(클럽 몫·견습 포함·전체 기간)가 모두 이것을 거쳐 같은 선곡을 센다. URL에는 쓰지 않는다.
+// 목록·더 보기·CSV·곁의 수(클럽 몫·견습 포함·전체 기간)가 모두 이것을 거쳐 같은 선곡을 센다(음반 번호 cd_id 도).
+// URL에는 쓰지 않는다.
 // 오래된 순이면 order=oldest 도 보내, 목록·더 보기·모두 보기·CSV 가 같은 순서로 이어진다.
 /**
  * @param {HistoryFilter} filter
@@ -261,6 +286,7 @@ export function playsParams(filter, current, offset = 0, limit = PAGE_SIZE) {
 	if (filter.requested) params.set('requested', filter.requested);
 	if (filter.era) params.set('era', filter.era);
 	writeTargets(params, filter.targets);
+	writeCd(params, filter.cd);
 	if (filter.order === ORDER_OLDEST) params.set('order', ORDER_OLDEST);
 	params.set('limit', String(limit));
 	if (offset > 0) params.set('offset', String(offset));
@@ -332,7 +358,8 @@ export function targetText(target, name) {
 	return name ? `${noun}: ${name}` : `${noun} #${target.id}`;
 }
 
-// CSV 파일 이름에 넣을 기간·지기 밖의 조건: id 필터마다 그 이름(모르면 '작곡가 #12'), 시대(고른 때만,
+// CSV 파일 이름에 넣을 기간·지기 밖의 조건: id 필터마다 그 이름(모르면 '작곡가 #12'), 음반 번호(고른 때만,
+// '음반 DG-4471'), 시대(고른 때만,
 // '바로크'·'시대 미상'), 신청곡, 검색어('검색 베토벤'). 긴 이름과 검색어는 앞의 FILE_TEXT_LENGTH 자에 '…' 를 붙인다.
 const FILE_TEXT_LENGTH = 40;
 /** @type {Record<string, string>} */
@@ -352,6 +379,7 @@ export function historyFileTags(filter, names = {}) {
 		...(filter.targets ?? []).map((target) =>
 			clipFileText(names[target.param] || targetText(target, null))
 		),
+		...(filter.cd ? [`음반 ${clipFileText(filter.cd)}`] : []),
 		...(filter.era ? [eraText(filter.era)] : []),
 		REQUESTED_FILE_TEXT[filter.requested] ?? '',
 		filter.q ? `검색 ${clipFileText(filter.q)}` : ''
@@ -626,6 +654,32 @@ export function performersText(play) {
 export function recordingParts(play) {
 	const trim = (/** @type {unknown} */ value) => (typeof value === 'string' ? value.trim() : '');
 	return { number: trim(play.cd_id), source: trim(play.source) };
+}
+
+// 선곡의 음반 번호 → 목록과 같은 기간·지기·견습 포함·순서에서 그 음반(?cd_id=)으로 튼 선곡 기록. 곡 제목·연주자
+// 링크처럼 검색어·신청곡·시대·id 필터는 버린다. 음반 번호가 없거나(너무 길어 백엔드가 받지 않는 것도) 목록이 이미
+// 그 음반이면(대소문자·앞뒤 공백 무시) null(링크하지 않는다).
+/**
+ * @param {Play} play
+ * @param {{ period: string, start: string, end: string, userId: string | null,
+ *   includeMentees: boolean, order?: string, cd?: string }} view
+ */
+export function recordingHref(play, view) {
+	const cd = readCd(recordingParts(play).number);
+	if (!cd || cd.toLowerCase() === readCd(view.cd).toLowerCase()) return null;
+	const { period, start, end, userId, includeMentees, order } = view;
+	return historyHref({
+		period,
+		start,
+		end,
+		q: '',
+		userId,
+		includeMentees,
+		requested: '',
+		order,
+		targets: [],
+		cd
+	});
 }
 
 // 그 타임의 지기와 견습 지기, 한 사람에 하나씩: 이름, 견습인지, 보일 글자('이름' 또는 '이름(견습)').
