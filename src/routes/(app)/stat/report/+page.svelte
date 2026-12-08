@@ -263,6 +263,29 @@
 				previousClubComposersFailed = true;
 			});
 	}
+	// 독주자·지휘자·오케스트라 상위 10 의 '첫 선곡'(작곡가·곡과 같다): 이 학기에 클럽에서 처음 튼 연주자·지휘자·
+	// 오케스트라(stats/firsts 의 kind=player·conductor·orchestra, 이 보기의 지기·견습 포함). 지난 학기 칸이 있을 때만
+	// (previous) 이 학기 것만 부른다(compared 에 넣으면 쓰지 않을 지난 학기 것까지 부른다). 실패하면 조용히 둔다:
+	// 표는 '없음'·'100위 밖' 그대로이고 오류 줄도 지난 학기 줄(previousFailed)도 없다.
+	const FIRST_PERFORMER_KINDS = {
+		soloists: 'player',
+		conductors: 'conductor',
+		orchestras: 'orchestra'
+	};
+	/** @type {Record<string, any>} */
+	let firstPerformers = {};
+	function loadFirstPerformers(gen) {
+		for (const [key, kind] of Object.entries(FIRST_PERFORMER_KINDS)) {
+			getJson('firsts', thisPeriod(), { kind }, abort.signal)
+				.then((result) => {
+					if (gen === generation) firstPerformers[key] = result;
+				})
+				.catch((e) => {
+					if (gen !== generation) return;
+					console.error(`학기 결산 로딩 실패 (처음 튼 ${kind})`, e);
+				});
+		}
+	}
 	const CLUB_UNITS = { total_plays: '곡', sessions: '타임', requested: '곡' };
 	// 요약·상위 10·시대·장르·처음 튼 작곡가·곡은 지난 학기와 견준다(지난 학기가 없으면 previous 는 null).
 	// 지난 학기는 previousExtra 로 부른다(상위 10 은 지난 학기의 상위 100, 아래 compared).
@@ -322,7 +345,8 @@
 	$: previousFirstComposers = data.firstComposers?.previous;
 	$: previousFirstWorks = data.firstWorks?.previous;
 	// 상위 10 은 이 학기의 목록 앞 10 행을 그리고, 지난 학기의 상위 100 과 견준 칸을 붙인다(rankChangeTable).
-	// 표와 이름 링크는 같은 10 행이다. 작곡가·곡은 처음 튼 목록이 오면 이 학기에 처음 튼 행을 '첫 선곡'으로 적는다.
+	// 표와 이름 링크는 같은 10 행이다. 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 학기에 처음 튼
+	// 행을 '첫 선곡'으로 적는다(독주자·지휘자·오케스트라의 목록은 firstPerformers).
 	$: composers = topOf(data.composers?.current, TOP);
 	$: soloists = topOf(data.soloists?.current, TOP);
 	$: works = topOf(data.works?.current, TOP);
@@ -442,9 +466,11 @@
 		clubComposersError = '';
 		previousClubComposers = null;
 		previousClubComposersFailed = false;
+		firstPerformers = {};
 		// 개인에서 지기를 고르지 않았으면 부르지 않는다(카드 대신 안내 문구).
 		if (scope === 'individual' && !userId) return;
 		for (const key of CARD_KEYS) loadCard(key, gen);
+		if (previous) loadFirstPerformers(gen);
 		if (scope === 'individual') {
 			// 시작 전인 학기의 빈 말은 클럽 수를 쓰지 않으므로 묻지 않는다(지난 학기와 같은 시험).
 			if (!semesterUpcoming(semester, today)) loadClubSummary(gen);
@@ -789,7 +815,13 @@
 			key: 'soloists',
 			title: '많이 튼 독주자',
 			table: soloists?.labels.length
-				? rankChangeTable(soloists, data.soloists.previous, '연주자', WORKS_LIMIT)
+				? rankChangeTable(
+						soloists,
+						data.soloists.previous,
+						'연주자',
+						WORKS_LIMIT,
+						firstIdSet(firstPerformers.soloists)
+					)
 				: null,
 			links: performerLinksOf('soloists', soloists, semesterId, member),
 			note: cutNote(data.soloists?.current, '독주자가', '명'),
@@ -815,7 +847,13 @@
 			key: 'conductors',
 			title: '많이 튼 지휘자',
 			table: conductors?.labels.length
-				? rankChangeTable(conductors, data.conductors.previous, '지휘자', WORKS_LIMIT)
+				? rankChangeTable(
+						conductors,
+						data.conductors.previous,
+						'지휘자',
+						WORKS_LIMIT,
+						firstIdSet(firstPerformers.conductors)
+					)
 				: null,
 			links: performerLinksOf('conductors', conductors, semesterId, member),
 			note: cutNote(data.conductors?.current, '지휘자가', '명'),
@@ -828,7 +866,13 @@
 			key: 'orchestras',
 			title: '많이 튼 오케스트라',
 			table: orchestras?.labels.length
-				? rankChangeTable(orchestras, data.orchestras.previous, '오케스트라', WORKS_LIMIT)
+				? rankChangeTable(
+						orchestras,
+						data.orchestras.previous,
+						'오케스트라',
+						WORKS_LIMIT,
+						firstIdSet(firstPerformers.orchestras)
+					)
 				: null,
 			links: performerLinksOf('orchestras', orchestras, semesterId, member),
 			note: cutNote(data.orchestras?.current, '오케스트라가', '곳'),
