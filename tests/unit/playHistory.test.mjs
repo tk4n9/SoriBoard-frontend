@@ -1366,6 +1366,38 @@ test('targetHistoryHref and workHistoryHref carry the member 신청곡 filter (�
 	}
 });
 
+test('targetHistoryHref and workHistoryHref carry the member 시대 filter (학기 결산)', () => {
+	assert.equal(
+		decodeURIComponent(targetHistoryHref('player_id', 7, '6', { era: '바로크' })),
+		'/stat/history?semester_id=6&era=바로크&player_id=7'
+	);
+	assert.equal(
+		decodeURIComponent(
+			workHistoryHref(20, '3', {
+				userId: 5,
+				includeMentees: true,
+				requested: 'true',
+				era: '미상'
+			})
+		),
+		'/stat/history?semester_id=3&user_id=5&include_mentees=true&requested=true&era=미상&music_id=20'
+	);
+	assert.deepEqual(read(targetHistoryHref('conductor_id', 6, '2', { era: '낭만' }).split('?')[1]), {
+		...DEFAULT,
+		period: '2',
+		era: '낭만',
+		targets: [{ param: 'conductor_id', id: '6' }]
+	});
+	// 모든 시대('')나 ERAS 밖의 값은 오늘의 링크 그대로다.
+	for (const era of ['', undefined, 'baroque', '시대 미상', ' 바로크']) {
+		assert.equal(
+			targetHistoryHref('player_id', 7, '6', { era }),
+			'/stat/history?semester_id=6&player_id=7'
+		);
+		assert.equal(workHistoryHref(20, '3', { era }), '/stat/history?semester_id=3&music_id=20');
+	}
+});
+
 test('historyFileTags names the id filters, 신청곡 and the search word', () => {
 	const filter = {
 		...DEFAULT,

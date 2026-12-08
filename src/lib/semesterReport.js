@@ -155,19 +155,27 @@ export function semesterOptionLabel(semester, today) {
 // 작곡가 페이지의 composerEmptyText 와 같은 말)라 하고, '신청곡 포함해 보기'(widenRequested)를 다른 단추보다 먼저
 // 보인다. 시작 전 학기면 보이지 않는다. 견습·클럽의 수는 페이지가 같은 신청곡 필터로 센 것이다.
 // 신청곡 포함('' 이나 그 밖의 값)이면 위의 말 그대로이고 widenRequested 가 없다.
+// 시대 하나로 좁힌 결산(era, 그 시대의 이름: '바로크', '시대 미상')이면 말이 그 시대를 말하고(통계의 emptyPeriodText 와
+// 같은 말: '이 학기에는 바로크 선곡이 없습니다.', 신청곡만 '… 바로크 신청곡이 …', 개인 '… 이 지기가 튼 바로크 곡이 …'),
+// '모든 시대에서 보기'(widenEra)를 '신청곡 포함해 보기'보다도 먼저 보인다(통계와 같은 차례). 시작 전 학기면 보이지
+// 않는다. 견습·클럽의 수는 페이지가 같은 시대로 센 것이다. era 가 없거나 ''이면 위의 말 그대로이고 widenEra 가 없다.
 /**
- * @param {{ upcoming: boolean, userId?: number | string | null, includeMentees?: boolean, requested?: string }} view
+ * @param {{ upcoming: boolean, userId?: number | string | null, includeMentees?: boolean, requested?: string, era?: string }} view
  * @param {number | null | undefined} clubCount 같은 학기(지기 파라미터 없이) 클럽의 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 학기 이 지기의 견습 포함 선곡 수
- * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenRequested?: boolean }}
+ * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenEra?: boolean, widenRequested?: boolean }}
  */
 export function reportEmptyText(
-	{ upcoming, userId = null, includeMentees = false, requested = '' },
+	{ upcoming, userId = null, includeMentees = false, requested = '', era = '' },
 	clubCount,
 	menteeCount
 ) {
 	const narrowed = requested === 'true' || requested === 'false';
-	const widen = narrowed ? { widenRequested: !upcoming } : {};
+	const widen = {
+		...(era ? { widenEra: !upcoming } : {}),
+		...(narrowed ? { widenRequested: !upcoming } : {})
+	};
+	const what = era ? `${era} ` : '';
 	if (upcoming)
 		return {
 			text: '아직 시작하지 않은 학기입니다.',
@@ -179,24 +187,24 @@ export function reportEmptyText(
 		return {
 			text:
 				requested === 'true'
-					? '이 학기에는 신청곡이 없습니다.'
+					? `이 학기에는 ${what}신청곡이 없습니다.`
 					: requested === 'false'
-						? '이 학기에는 신청곡 말고는 선곡이 없습니다.'
-						: '이 학기에는 선곡이 없습니다.',
+						? `이 학기에는 신청곡 말고는 ${what}선곡이 없습니다.`
+						: `이 학기에는 ${what}선곡이 없습니다.`,
 			widenMember: false,
 			widenMentees: false,
 			...widen
 		};
 	const widenMentees = !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
 	const how = includeMentees ? '지기·견습으로 ' : '';
-	const what =
+	const played =
 		requested === 'true'
-			? `${how}튼 신청곡이`
+			? `${how}튼 ${what}신청곡이`
 			: requested === 'false'
-				? `${how}신청곡 말고는 튼 곡이`
-				: `${how}튼 곡이`;
+				? `${how}신청곡 말고는 튼 ${what}곡이`
+				: `${how}튼 ${what}곡이`;
 	const text =
-		`이 학기에 이 지기가 ${what} 없습니다` +
+		`이 학기에 이 지기가 ${played} 없습니다` +
 		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '');
 	const widenMember = clubCount !== 0;
 	if (widenMember && typeof clubCount === 'number')

@@ -17,6 +17,8 @@
 	import {
 		readStatQuery,
 		statQueryHref,
+		readStatEra,
+		writeStatEra,
 		readStatRequested,
 		writeStatRequested,
 		REQUESTED_LABEL,
@@ -96,7 +98,13 @@
 		genrePair,
 		monthlyTable
 	} from '$lib/semesterReport.js';
-	import { catalogEraHref, ERAS, eraCatalogLinks, UNKNOWN_ERA } from '$lib/composerCatalog.js';
+	import {
+		catalogEraHref,
+		ERAS,
+		eraCatalogLinks,
+		eraLabel,
+		UNKNOWN_ERA
+	} from '$lib/composerCatalog.js';
 	import {
 		tasteComposers,
 		tasteTable,
@@ -123,6 +131,9 @@
 	// 신청곡만('true')·신청곡 제외('false')로 좁힌 결산(통계와 같은 키 requested). 이 학기·지난 학기의 모든 카드,
 	// 클럽 몫·견습 포함 요약·취향의 클럽 작곡가가 그것만 센다(cachedJson 이 붙인다). '' 이면 신청곡 포함.
 	let requested = readStatRequested($page.url.searchParams);
+	// 시대 하나로 좁힌 결산(통계와 같은 키 era: 바로크, 시대 미상은 미상). 신청곡 필터처럼 모든 카드가 그 시대만 센다
+	// (cachedJson 이 붙인다). '' 이면 모든 시대, ERAS 밖의 값도 모든 시대로 읽는다.
+	let era = readStatEra($page.url.searchParams);
 	// 고른 지기의 이름(MemberSelect 가 채운다. 목록을 받기 전에는 '').
 	let userName = '';
 	// 카드의 요청과 링크가 거르는 지기: 개인이면 그 지기(와 견습 포함), 전체면 없음(userId null).
@@ -150,10 +161,11 @@
 	// 2025-2 의 이 학기 쪽을, 전체의 요약이 개인의 클럽 줄을 그린다. 실패·취소된 요청은 넣지 않으므로
 	// '다시 시도'는 늘 서버에 묻는다. 통계의 레이아웃이 건네는 기억이라(stat/+layout.svelte) 통계에 갔다가
 	// 돌아와도 남아 있다.
-	// 신청곡 필터는 여기서 붙인다: 이 페이지의 모든 stats/ 요청이 이것을 거치므로 빠지는 요청이 없다. 열쇠가
+	// 시대·신청곡 필터는 여기서 붙인다: 이 페이지의 모든 stats/ 요청이 이것을 거치므로 빠지는 요청이 없다. 열쇠가
 	// 주소이므로 거른 응답과 거르지 않은 응답은 섞이지 않는다.
 	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
 	const cachedJson = async (endpoint, params, signal) => {
+		writeStatEra(params, era);
 		writeStatRequested(params, requested);
 		const url = `/api/stats/${endpoint}?${params}`;
 		const kept = answers.get(url);
@@ -388,6 +400,7 @@
 		? statViewHref(
 				firstsByCountHref(tableViewHref(`/stat?semester_id=${semester.id}`, true), statFirsts),
 				view,
+				era,
 				requested
 			)
 		: '';
@@ -403,6 +416,7 @@
 					statFirsts
 				),
 				view,
+				era,
 				requested
 			)
 		: '';
@@ -508,13 +522,18 @@
 		includeMentees = e.detail.includeMentees;
 		onViewChange();
 	}
-	// 신청곡만·신청곡 제외를 고르면 범위·지기처럼 URL 을 고치고 모든 카드를 다시 부른다(통계와 같다).
+	// 신청곡만·신청곡 제외나 시대를 고르면 범위·지기처럼 URL 을 고치고 모든 카드를 다시 부른다(통계와 같다).
 	function onRequestedChange(e) {
 		requested = e.currentTarget.value;
 		onViewChange();
 	}
+	function onEraChange(e) {
+		era = e.currentTarget.value;
+		onViewChange();
+	}
 	function onViewChange() {
 		const url = new URL($page.url);
+		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
 		goto(statQueryHref(url, { scope, userId, includeMentees }), {
 			replaceState: true,
@@ -720,6 +739,12 @@
 		requested = '';
 		onViewChange();
 	}
+	// 시대 필터로 빈 결산에 두는 '모든 시대에서 보기': 시대 select 로 모든 시대를 고른 것과 같다(시대만 푼다).
+	function showAllEras() {
+		kpiRow?.focus();
+		era = '';
+		onViewChange();
+	}
 
 	// 순위 표(상위 10). 작곡가 이름은 이 학기를 고른 작곡가 페이지로, 독주자·지휘자·오케스트라·곡
 	// 이름은 이 학기에 그 대상·곡을 튼 선곡 기록으로 간다. 작곡가 페이지에는 처음 튼 작곡가·곡의
@@ -749,11 +774,13 @@
 	// 보기(범위·지기·견습 포함)와, 카드의 링크가 거르는 지기(요청과 같다).
 	$: view = { scope, userId, includeMentees };
 	$: member = memberOf(scope, userId, includeMentees);
-	// 순위 표의 이름 링크(작곡가 페이지·선곡 기록)는 지기와 신청곡 필터를 함께 잇는다.
-	$: linkMember = { ...member, requested };
-	// 통계로 가는 링크(머리의 통계, 통계에서 모두 보기, 지난 학기 칸)는 개인 보기의 지기와 신청곡 필터를 잇는다.
-	const statViewHref = (href, state, requested) => {
+	// 순위 표의 이름 링크(작곡가 페이지·선곡 기록)는 지기와 신청곡 필터를 함께 잇는다. 시대는 선곡 기록
+	// (곡·연주자)만 잇는다: 작곡가 페이지에는 시대 필터가 없다(composerHref 는 era 를 쓰지 않는다).
+	$: linkMember = { ...member, requested, era };
+	// 통계로 가는 링크(머리의 통계, 통계에서 모두 보기, 지난 학기 칸)는 개인 보기의 지기와 시대·신청곡 필터를 잇는다.
+	const statViewHref = (href, state, era, requested) => {
 		const url = new URL(href, 'http://localhost');
+		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
 		return statQueryHref(url, state);
 	};
@@ -762,7 +789,7 @@
 		scope === 'individual' ? memberFileText({ userId, name: userName, includeMentees }) : '';
 	// 머리말의 '선곡 기록' 링크와 총 선곡 칸의 숫자: 이 학기의(개인이면 그 지기의) 선곡 목록(통계와 같은 링크).
 	// 신청곡 칸의 숫자는 같은 목록에서 신청곡만. 학기가 없으면(목록을 불러오는 중·실패) 링크도 없다.
-	// 신청곡 필터로 좁힌 결산이면 목록도 그렇게 연다(월별·시대의 링크도 이것을 쓴다).
+	// 시대·신청곡 필터로 좁힌 결산이면 목록도 그렇게 연다(월별·시대의 링크도 이것을 쓴다. 시대 카드의 행은 제 시대).
 	$: historyFilter = semester && {
 		period: String(semester.id),
 		start: '',
@@ -770,7 +797,8 @@
 		q: '',
 		userId: member.userId,
 		includeMentees: member.includeMentees,
-		requested
+		requested,
+		era
 	};
 	$: kpiLinks = historyFilter
 		? {
@@ -1144,10 +1172,11 @@
 			composers: firstsByCount.firstComposers,
 			works: firstsByCount.firstWorks
 		});
-	// 학기의 URL(reportHref 는 semester_id 만 쓴다)에 by_count, 신청곡 필터와 보기(범위·지기·견습 포함)를 잇는다.
+	// 학기의 URL(reportHref 는 semester_id 만 쓴다)에 by_count, 시대·신청곡 필터와 보기(범위·지기·견습 포함)를 잇는다.
 	function reportUrl(id) {
 		const url = new URL(reportHref(id), $page.url);
 		writeFirsts(url.searchParams);
+		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
 		return statQueryHref(url, { scope, userId, includeMentees });
 	}
@@ -1228,7 +1257,10 @@
 		// 취향은 통계처럼 수치 그대로(tasteCsv), 다른 카드는 보이는 표 그대로.
 		const { headers, rows } = card.csv ?? tableCsv(card.table);
 		downloadCsvTable(
-			downloadName(['학기결산', label, memberText, requestedName, card.title, todayStamp()], 'csv'),
+			downloadName(
+				['학기결산', label, memberText, eraName, requestedName, card.title, todayStamp()],
+				'csv'
+			),
 			headers,
 			rows
 		);
@@ -1247,18 +1279,22 @@
 	$: kpis = requested ? KPIS.filter(([key]) => key !== 'requested') : KPIS;
 	// 신청곡 필터의 이름('신청곡만'): 머리말(인쇄에도 남는다), 탭 제목, CSV 이름에 둔다. 신청곡 포함이면 ''.
 	$: requestedName = REQUESTED_LABEL[requested] ?? '';
+	// 고른 시대의 이름(시대 미상은 '시대 미상'): 머리말, 탭 제목, CSV 이름, 빈 결산의 말에 둔다. 모든 시대면 ''.
+	$: eraName = era ? eraLabel(era) : '';
 
 	// 선곡이 없는 학기에 카드 대신 보이는 말. 화면 낭독기의 로드 상태도 같은 말을 한다.
 	// 개인에서는 그 지기의 선곡만 센 요약이므로, 학기가 아니라 이 지기가 튼 곡이 없다고 한다(통계와 같은 말).
 	// 같은 학기 클럽의 선곡 수(clubSummary)를 알면 덧붙이고, 클럽도 0 이면 '전체 결산 보기'를 숨긴다.
 	// 견습으로 들어간 타임에서 튼 곡이 있으면(menteeSummary) 그 수와 '견습 포함해 보기'를 먼저 둔다.
 	// 신청곡 필터로 좁힌 결산이면 그렇다고 말하고 '신청곡 포함해 보기'를 먼저 둔다(수는 같은 필터로 센 것이다).
+	// 시대로 좁힌 결산이면 그 시대를 말하고 '모든 시대에서 보기'를 그보다도 먼저 둔다(통계와 같은 차례).
 	$: emptyState = reportEmptyText(
 		{
 			upcoming: !!upcoming,
 			userId: scope === 'individual' ? userId : null,
 			includeMentees,
-			requested
+			requested,
+			era: eraName
 		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays
@@ -1314,7 +1350,7 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(memberText, requestedName, label, '학기 결산')}</title>
+	<title>{pageTitle(memberText, eraName, requestedName, label, '학기 결산')}</title>
 </svelte:head>
 
 <div class="report-page">
@@ -1325,6 +1361,7 @@
 			{#if semester}
 				<span class="semester">{label}</span>
 				{#if memberText}<span class="semester">{memberText}</span>{/if}
+				{#if eraName}<span class="semester">{eraName}</span>{/if}
 				{#if requestedName}<span class="semester">{requestedName}</span>{/if}
 				<span class="range">{rangeText}</span>
 				{#if ongoing}<span class="range">{ongoing}</span>{/if}
@@ -1338,6 +1375,7 @@
 					href={statViewHref(
 						firstsByCountHref(`/stat?semester_id=${semester.id}`, statFirsts),
 						view,
+						era,
 						requested
 					)}>통계</a
 				>
@@ -1362,7 +1400,13 @@
 			{#if scope === 'individual'}
 				<MemberSelect bind:userId bind:includeMentees bind:userName on:change={onMemberChange} />
 			{/if}
-			<!-- 학기 select 와 같은 모양(아래 select 규칙). 통계의 신청곡 select 와 같은 말 -->
+			<!-- 학기 select 와 같은 모양(아래 select 규칙). 통계의 시대·신청곡 select 와 같은 말 -->
+			<select aria-label="시대" value={era} on:change={onEraChange}>
+				<option value="">모든 시대</option>
+				{#each ERAS as value}
+					<option {value}>{eraLabel(value)}</option>
+				{/each}
+			</select>
 			<select aria-label="신청곡" value={requested} on:change={onRequestedChange}>
 				<option value="">신청곡 포함</option>
 				<option value="true">신청곡만</option>
@@ -1507,6 +1551,9 @@
 						{semesterLabel(started)} 결산 보기
 					</button>
 				{:else}
+					{#if emptyState.widenEra}
+						<button class="tool-btn" on:click={showAllEras}>모든 시대에서 보기</button>
+					{/if}
 					{#if emptyState.widenRequested}
 						<button class="tool-btn" on:click={showWithRequested}>신청곡 포함해 보기</button>
 					{/if}

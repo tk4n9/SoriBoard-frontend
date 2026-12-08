@@ -1508,6 +1508,120 @@ test('reportEmptyText: 신청곡 포함(그 밖의 값도)이면 widenRequested 
 	}
 });
 
+test('reportEmptyText: 시대로 좁히면 그 시대의 선곡이 없다고 하고 모든 시대에서 보기를 보인다', () => {
+	for (const clubCount of [342, 0, null]) {
+		assert.deepEqual(reportEmptyText({ upcoming: false, userId: null, era: '바로크' }, clubCount), {
+			text: '이 학기에는 바로크 선곡이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenEra: true
+		});
+	}
+	// 시대 미상은 페이지가 '시대 미상'이라는 이름으로 건넨다.
+	assert.equal(
+		reportEmptyText({ upcoming: false, userId: null, era: '시대 미상' }, 342).text,
+		'이 학기에는 시대 미상 선곡이 없습니다.'
+	);
+	assert.deepEqual(reportEmptyText({ upcoming: false, userId: 7, era: '바로크' }, 12, 3), {
+		text: '이 학기에 이 지기가 튼 바로크 곡이 없습니다 · 견습으로 3곡 · 클럽 전체 12곡',
+		widenMember: true,
+		widenMentees: true,
+		widenEra: true
+	});
+	assert.deepEqual(reportEmptyText({ upcoming: false, userId: '7', era: '바로크' }, 0), {
+		text: '이 학기에 이 지기가 튼 바로크 곡이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenEra: true
+	});
+	assert.deepEqual(
+		reportEmptyText({ upcoming: false, userId: 7, includeMentees: true, era: '낭만' }, null, 5),
+		{
+			text: '이 학기에 이 지기가 지기·견습으로 튼 낭만 곡이 없습니다.',
+			widenMember: true,
+			widenMentees: false,
+			widenEra: true
+		}
+	);
+});
+
+test('reportEmptyText: 시대와 신청곡 필터를 함께 말하고 두 단추를 모두 보인다', () => {
+	assert.deepEqual(
+		reportEmptyText({ upcoming: false, userId: null, era: '바로크', requested: 'true' }, 342),
+		{
+			text: '이 학기에는 바로크 신청곡이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenEra: true,
+			widenRequested: true
+		}
+	);
+	assert.equal(
+		reportEmptyText({ upcoming: false, userId: null, era: '바로크', requested: 'false' }, 342).text,
+		'이 학기에는 신청곡 말고는 바로크 선곡이 없습니다.'
+	);
+	assert.deepEqual(
+		reportEmptyText({ upcoming: false, userId: 7, era: '고전', requested: 'true' }, 12, 3),
+		{
+			text: '이 학기에 이 지기가 튼 고전 신청곡이 없습니다 · 견습으로 3곡 · 클럽 전체 12곡',
+			widenMember: true,
+			widenMentees: true,
+			widenEra: true,
+			widenRequested: true
+		}
+	);
+	assert.equal(
+		reportEmptyText(
+			{ upcoming: false, userId: 7, includeMentees: true, era: '근현대', requested: 'false' },
+			0
+		).text,
+		'이 학기에 이 지기가 지기·견습으로 신청곡 말고는 튼 근현대 곡이 없습니다.'
+	);
+});
+
+test('reportEmptyText: 시작 전 학기는 시대가 있어도 단추 없이 오늘의 말', () => {
+	for (const userId of [null, 7]) {
+		assert.deepEqual(reportEmptyText({ upcoming: true, userId, era: '바로크' }, 342, 5), {
+			text: '아직 시작하지 않은 학기입니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenEra: false
+		});
+		assert.deepEqual(
+			reportEmptyText({ upcoming: true, userId, era: '바로크', requested: 'true' }, 342),
+			{
+				text: '아직 시작하지 않은 학기입니다.',
+				widenMember: false,
+				widenMentees: false,
+				widenEra: false,
+				widenRequested: false
+			}
+		);
+	}
+});
+
+test("reportEmptyText: 모든 시대(era 없음, '')면 widenEra 없이 오늘의 말 그대로", () => {
+	for (const era of ['', undefined]) {
+		assert.deepEqual(reportEmptyText({ upcoming: false, userId: null, era }, 342), {
+			text: '이 학기에는 선곡이 없습니다.',
+			widenMember: false,
+			widenMentees: false
+		});
+		assert.deepEqual(reportEmptyText({ upcoming: false, userId: 4, era }, 2887, 177), {
+			text: '이 학기에 이 지기가 튼 곡이 없습니다 · 견습으로 177곡 · 클럽 전체 2,887곡',
+			widenMember: true,
+			widenMentees: true
+		});
+		assert.deepEqual(reportEmptyText({ upcoming: false, userId: 4, era, requested: 'true' }, 0), {
+			text: '이 학기에 이 지기가 튼 신청곡이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenRequested: true
+		});
+		assert.ok(!('widenEra' in reportEmptyText({ upcoming: true, userId: null, era }, 0)));
+	}
+});
+
 test('reportEmptyText: 전체 보기와 시작 전 학기는 견습 수가 있어도 오늘의 말', () => {
 	assert.deepEqual(reportEmptyText({ upcoming: false, userId: null }, 2887, 177), {
 		text: '이 학기에는 선곡이 없습니다.',
