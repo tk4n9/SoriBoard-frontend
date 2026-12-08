@@ -704,6 +704,7 @@
 			{#if ongoing}<span class="period">{ongoing}</span>{/if}
 			{#if upcoming}<span class="period">{upcoming}</span>{/if}
 			<a class="stat-link" href={statLink}>통계</a>
+			<a class="stat-link" href="/stat/composers">작곡가 정리</a>
 			<a class="stat-link" href={reportLink}>학기 결산</a>
 			<!-- 작곡가 페이지의 '선곡 기록'이 이 목록을 연다(#38): 거꾸로 가는 링크 -->
 			{#if composerLink}

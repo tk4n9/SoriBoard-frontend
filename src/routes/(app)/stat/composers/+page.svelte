@@ -399,6 +399,8 @@
 		<div class="title-group">
 			<h1>작곡가 정리</h1>
 			<a class="page-link" href="/stat">통계</a>
+			<a class="page-link" href="/stat/history">선곡 기록</a>
+			<a class="page-link" href="/stat/report">학기 결산</a>
 		</div>
 		<div class="view-toggle" role="group" aria-label="보기">
 			<button

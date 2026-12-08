@@ -1205,8 +1205,10 @@
 					)}>통계</a
 				>
 				<a class="page-link" href={kpiLinks.total_plays}>선곡 기록</a>
+				<a class="page-link" href="/stat/composers">작곡가 정리</a>
 			{:else}
 				<a class="page-link" href="/stat">통계</a>
+				<a class="page-link" href="/stat/composers">작곡가 정리</a>
 			{/if}
 			<select
 				aria-label="학기"
