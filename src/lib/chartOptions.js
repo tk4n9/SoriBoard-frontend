@@ -422,7 +422,8 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 }
 
 // 시대 분포 도넛 (eras) — 장르 분포도 같은 형태라 공용으로 쓴다.
-export function eraPieOption({ labels, values }, title, subtitle) {
+// clickable: 조각이 무언가를 연다(통계의 시대 도넛 → 그 시대의 선곡 기록).
+export function eraPieOption({ labels, values }, title, subtitle, { clickable = false } = {}) {
 	const data = labels.map((name, i) => ({ name, value: values[i] }));
 	return {
 		title: titleBlock(title, subtitle),
@@ -453,11 +454,12 @@ export function eraPieOption({ labels, values }, title, subtitle) {
 				percentPrecision: SHARE_PRECISION,
 				itemStyle: { borderColor: OUTLINE, borderWidth: 1 },
 				emphasis: NO_EMPHASIS,
-				// 조각을 눌러도 열리는 것이 없어 손가락 커서를 쓰지 않는다(조각·이름표).
-				// 조각이 무언가를 열게 되면(예: 백엔드 ?era=) 그 차트에서는 둘 다 뺀다.
-				cursor: 'default',
+				// 조각을 눌러도 열리는 것이 없으면(장르, 작곡가 페이지, 학기 결산) 손가락 커서를 쓰지 않는다
+				// (조각·이름표). clickable 이면(통계의 시대 → ?era= 선곡 기록) 둘 다 빼서, 조각과 이름표 모두
+				// 손가락 커서로 누를 수 있다.
+				...(clickable ? {} : { cursor: 'default' }),
 				label: {
-					silent: true,
+					...(clickable ? {} : { silent: true }),
 					fontFamily: FONT,
 					color: TEXT,
 					formatter: (p) => `${p.name}\n${formatShare(p.percent)}`

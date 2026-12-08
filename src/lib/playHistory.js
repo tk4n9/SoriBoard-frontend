@@ -147,6 +147,24 @@ export function workHistoryHref(musicId, period = ALL, member = {}) {
 	return targetHistoryHref('music_id', musicId, period, member);
 }
 
+// 시대별 분포(stats/eras)의 시대마다 → filter 의 기간·지기에서 그 시대(?era=)의 선곡 기록. 백엔드는
+// plays/?era= 를 시대 카드와 같이 세므로 선곡 기록의 '총 N곡'이 조각의 수와 같다. labels 는 링크의
+// 순서다: 차트의 조각은 eras.labels(dataIndex), 표로 보기는 지난 학기의 시대까지 합친 표의 행(mixTable).
+// 이 기간에 선곡이 없는 시대(지난 학기에만 있는 행)와 ERAS 가 아닌 라벨은 null.
+/**
+ * @param {HistoryFilter} filter
+ * @param {{ labels: string[], values: number[] } | null | undefined} eras
+ * @param {string[]} [labels]
+ * @returns {(string | null)[]}
+ */
+export function eraHistoryLinks(filter, eras, labels = eras?.labels ?? []) {
+	if (!eras) return [];
+	const counts = new Map(eras.labels.map((label, i) => [label, eras.values[i]]));
+	return labels.map((label) =>
+		ERAS.includes(label) && counts.get(label) > 0 ? historyHref({ ...filter, era: label }) : null
+	);
+}
+
 // 시계열 카드(선곡 추이, 선곡 수, 학기별 선곡)의 버킷마다 → 그 주·월·학기의 선곡 기록. filter 의
 // 지기·id 필터는 그대로 두고, 기간은 버킷의 날짜를 응답이 적용한 기간(filters)으로 줄인 직접 지정이다.
 // 그래서 선곡 기록의 '총 N곡'이 차트의 수와 같다. 라벨을 날짜로 읽을 수 없으면 null.

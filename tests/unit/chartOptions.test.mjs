@@ -173,6 +173,24 @@ test('pie slices and their labels show the arrow (they open nothing); bars keep 
 	assert.equal(bar.yAxis.triggerEvent, true);
 });
 
+test('a clickable 시대 donut shows the hand on its slices and labels; the default keeps the arrow', () => {
+	const data = { labels: ['바로크', '고전'], values: [3, 1] };
+	const [slices] = eraPieOption(data, '시대별 분포', '', { clickable: true }).series;
+	// 통계의 시대 조각과 이름표는 그 시대의 선곡 기록을 연다: zrender 의 기본(pointer) 커서, 누를 수 있는 이름표.
+	assert.equal('cursor' in slices, false);
+	assert.equal('silent' in slices.label, false);
+	assert.equal(slices.label.formatter({ name: '바로크', percent: 75 }), '바로크\n75.0%');
+	// 장르 도넛·작곡가 페이지·학기 결산(옵션 없이)은 그대로 화살표다.
+	for (const pie of [
+		eraPieOption(data, '장르별 분포', ''),
+		eraPieOption(data, '장르별 분포', '', {}),
+		eraPieOption(data, '장르별 분포', '', { clickable: false })
+	]) {
+		assert.equal(pie.series[0].cursor, 'default');
+		assert.equal(pie.series[0].label.silent, true);
+	}
+});
+
 test('time charts open a bucket from its date too, as a bar opens from its name', () => {
 	// 날짜 이름의 클릭은 그 점·막대와 같은 dataIndex(카테고리 순서)로 itemclick 이 된다.
 	for (const option of [

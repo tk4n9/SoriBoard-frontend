@@ -35,6 +35,7 @@ import {
 	playCsvRow,
 	historyPeriod,
 	bucketHistoryLinks,
+	eraHistoryLinks,
 	SHOW_ALL_LIMIT,
 	partialPrintText,
 	emptyListText
@@ -151,6 +152,41 @@ test('the 시대 is sent to plays/ and kept by every count beside the list', () 
 		era: '바로크',
 		limit: '1'
 	});
+});
+
+test('each 시대 of 시대별 분포 links to its plays in the same period and 지기', () => {
+	const filter = { ...DEFAULT, period: '12', userId: '2', includeMentees: true };
+	const eras = { labels: ['바로크', '고전', '미상'], values: [142, 30, 9] };
+	const links = eraHistoryLinks(filter, eras);
+	assert.equal(links.length, 3);
+	assert.equal(
+		links[0],
+		`/stat/history?semester_id=12&user_id=2&include_mentees=true&era=${encodeURIComponent('바로크')}`
+	);
+	// 링크는 선곡 기록이 읽는 그대로다: 같은 기간·지기에 그 시대 하나.
+	eras.labels.forEach((era, i) =>
+		assert.deepEqual(read(new URL(links[i], 'http://x').search), { ...filter, era })
+	);
+	assert.deepEqual(eraHistoryLinks({ ...DEFAULT, period: 'all' }, eras), [
+		`/stat/history?period=all&era=${encodeURIComponent('바로크')}`,
+		`/stat/history?period=all&era=${encodeURIComponent('고전')}`,
+		`/stat/history?period=all&era=${encodeURIComponent('미상')}`
+	]);
+});
+
+test('the 표로 보기 links follow the rows, and a 시대 not played in the period has none', () => {
+	const eras = { labels: ['고전', '바로크'], values: [5, 0] };
+	// 표의 행(mixTable): 지난 학기에만 있는 낭만이 끼어 차트와 순서가 다르다.
+	const links = eraHistoryLinks({ ...DEFAULT, period: '4' }, eras, ['낭만', '고전', '바로크']);
+	assert.deepEqual(links, [
+		null,
+		`/stat/history?semester_id=4&era=${encodeURIComponent('고전')}`,
+		null
+	]);
+	// 선곡 기록이 모든 시대로 읽을 라벨은 링크하지 않는다(총 N곡이 달라진다).
+	assert.deepEqual(eraHistoryLinks(DEFAULT, { labels: ['기타'], values: [3] }), [null]);
+	assert.deepEqual(eraHistoryLinks(DEFAULT, null), []);
+	assert.deepEqual(eraHistoryLinks(DEFAULT, undefined, ['바로크']), []);
 });
 
 test('a target link opens without a 시대', () => {

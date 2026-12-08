@@ -93,7 +93,12 @@
 		currentSemesterRange,
 		semesterLabel
 	} from '$lib/statPeriod.js';
-	import { historyHref, drillWorkTargets, bucketHistoryLinks } from '$lib/playHistory.js';
+	import {
+		historyHref,
+		drillWorkTargets,
+		bucketHistoryLinks,
+		eraHistoryLinks
+	} from '$lib/playHistory.js';
 	import { gapNote } from '$lib/bucketGaps.js';
 	import { composerHref } from '$lib/composerStats.js';
 	import {
@@ -1257,7 +1262,8 @@
 	// 선곡이 없어 빠진 주·월·학기 수(bucketGaps.js). '(진행 중)'이 붙기 전의 원래 라벨로 센다.
 	$: timelineGapNote =
 		timeline && gapNote(timeline.filters?.bucket ?? timelineBucket, timeline.labels);
-	$: eraOpt = eras && eraPieOption(eras, '시대별 분포', subtitleFor(eras));
+	// 시대의 조각(과 이름표)은 그 시대의 선곡 기록을 열므로 손가락 커서다(장르 도넛은 그대로 화살표).
+	$: eraOpt = eras && eraPieOption(eras, '시대별 분포', subtitleFor(eras), { clickable: true });
 	$: eraNote = unknownEraNote(eras);
 	$: genreOpt = genres && eraPieOption(genres, '장르별 분포', subtitleFor(genres));
 	// 표로 보기와 CSV 저장은 같은 표다(앞 학기가 있으면 지난 학기·변화 열까지, 학기 결산과 같다).
@@ -1265,6 +1271,16 @@
 		eras && (previousEras ? mixTable(eras, previousEras, '시대') : shareTable(eras, '시대'));
 	// 표로 보기의 시대 이름은 작곡가 정리의 그 시대로 간다(지난 학기에만 있는 행도).
 	$: eraLinks = eraTable ? eraCatalogLinks(eraTable.rows.map((row) => row[0])) : [];
+	// 시대의 조각과 표로 보기의 횟수: 같은 기간·지기에서 그 시대의 선곡 기록(?era=). 조각은 eras 의 순서,
+	// 표는 그 행의 순서(지난 학기에만 있는 시대가 끼면 다르다). 0곡인 행은 링크가 없다.
+	$: eraSliceLinks = eraHistoryLinks(historyFilter, eras);
+	$: eraRowLinks = eraTable
+		? eraHistoryLinks(
+				historyFilter,
+				eras,
+				eraTable.rows.map((row) => row[0])
+			)
+		: [];
 	$: genreTable =
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
@@ -1967,6 +1983,8 @@
 					table={eraTable}
 					links={eraLinks}
 					linkTitle="작곡가 정리에서 이 시대의 작곡가 보기 (모든 기간)"
+					on:itemclick={(e) => openBucket(eraSliceLinks, e)}
+					cellLinks={{ 1: { hrefs: eraRowLinks, title: '이 시대의 선곡 보기' } }}
 					csv={eraTable && tableCsv(eraTable)}
 					csvHeaders={['시대', '횟수']}
 				/>
