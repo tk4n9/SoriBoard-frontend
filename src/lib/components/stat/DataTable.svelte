@@ -191,6 +191,11 @@
 		.table-view.fit {
 			max-height: none;
 		}
+		/* 표가 다음 쪽으로 넘어가면 브라우저가 머리줄을 다시 싣는데, Chrome 은 그 줄의 단추를
+		   그리지 않아 열 이름(과 ▲/▼)이 빈 띠가 된다: 종이에서는 단추 상자를 없애고 글자만 싣는다 */
+		.sort-btn {
+			display: contents;
+		}
 	}
 	/* 차트 제목·부제(chartOptions.js 의 titleBlock)와 같은 글꼴·색 */
 	.table-title {
