@@ -250,14 +250,16 @@ export const composerStatHref = (filter = WHOLE) =>
 	statHref(composerHistoryFilter(null, [], filter));
 
 // 머리말의 학기 결산: 학기면 그 학기의, 아니면(이번 학기·전체 기간·직접 지정) 가장 최근의 시작한 학기의 결산.
-// 지기를 고르면 그 지기(와 견습 포함)의 개인 결산. 처음 튼 '많이 튼 순'(by_count)을 이어 간다.
-// 통계의 reportLink 와 같은 순서로 만들어 같은 보기에서 같은 링크가 된다.
+// 지기를 고르면 그 지기(와 견습 포함)의 개인 결산. 처음 튼 '많이 튼 순'(by_count)과 신청곡만·신청곡 제외
+// (requested, 결산에도 그 select 가 있다)를 이어 간다. 통계의 reportLink 와 같은 순서로 만들어 같은 보기에서
+// 같은 링크가 된다.
 /**
  * @param {ComposerPeriod} filter
  * @param {{ composers: boolean, works: boolean }} byCount
  */
 export function composerReportHref(filter, byCount) {
 	const url = new URL(firstsByCountHref(reportHref(filter.period), byCount), 'http://localhost');
+	writeStatRequested(url.searchParams, filter.requested);
 	return statQueryHref(
 		url,
 		filter.userId

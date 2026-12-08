@@ -13,7 +13,7 @@
 	import { pageTitle, periodTitle } from '$lib/statTitle.js';
 	import { semesterRangeOf } from '$lib/statBucket.js';
 	import { ongoingText, upcomingText, reportHref } from '$lib/semesterReport.js';
-	import { REQUESTED_LABEL, statQueryHref } from '$lib/statQuery.js';
+	import { REQUESTED_LABEL, statQueryHref, writeStatRequested } from '$lib/statQuery.js';
 	import { clubShareText } from '$lib/statShare.js';
 	import { keepFocusBelowHeader } from '$lib/stickyFocus.js';
 	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
@@ -686,10 +686,17 @@
 		requested,
 		era
 	});
+	/** @param {string} period @param {string} requested */
+	const reportUrl = (period, requested) => {
+		const url = new URL(reportHref(period), 'http://localhost');
+		writeStatRequested(url.searchParams, requested);
+		return url;
+	};
 	// '학기 결산' 링크(통계의 것과 같다): 기간이 학기면 그 학기의, 아니면 가장 최근의 시작한 학기의 결산.
-	// 지기를 골랐으면 그 지기(와 견습 포함)의 개인 결산. 검색어·id 필터·신청곡·시대는 결산에 없으므로 잇지 않는다.
+	// 지기를 골랐으면 그 지기(와 견습 포함)의 개인 결산. 신청곡만·신청곡 제외도 잇는다(결산에도 그 select 가 있다).
+	// 검색어·id 필터·시대는 결산에 없으므로 잇지 않는다.
 	$: reportLink = statQueryHref(
-		new URL(reportHref(period), 'http://localhost'),
+		reportUrl(period, requested),
 		userId
 			? { scope: 'individual', userId, includeMentees }
 			: { scope: 'all', userId: null, includeMentees: false }

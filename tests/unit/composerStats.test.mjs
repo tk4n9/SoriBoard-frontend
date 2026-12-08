@@ -38,7 +38,12 @@ import { toCsvTable, tableCsv } from '../../src/lib/csvTable.js';
 import { WORKS_LIMIT } from '../../src/lib/statDrill.js';
 import { byCount } from '../../src/lib/statFirsts.js';
 import { reportHref } from '../../src/lib/semesterReport.js';
-import { statQueryHref, firstsByCountHref, readStatRequested } from '../../src/lib/statQuery.js';
+import {
+	statQueryHref,
+	firstsByCountHref,
+	readStatRequested,
+	writeStatRequested
+} from '../../src/lib/statQuery.js';
 
 test('the route id must be a positive integer', () => {
 	assert.equal(readComposerId('12'), '12');
@@ -1601,6 +1606,71 @@ test('composerReportHref: by_count 를 이어 가고, 통계의 reportLink 와 �
 		composerReportHref({ period: '3', userId: '7', includeMentees: true }, both),
 		'/stat/report?semester_id=3&by_count=composers%2Cworks&scope=individual&user_id=7&include_mentees=true'
 	);
+});
+
+test('composerReportHref: 신청곡만·신청곡 제외를 이어 간다(#362)', () => {
+	assert.equal(
+		composerReportHref({ period: '3', requested: 'true' }, NO_BY_COUNT),
+		'/stat/report?semester_id=3&requested=true'
+	);
+	assert.equal(
+		composerReportHref({ period: '3', requested: 'false' }, NO_BY_COUNT),
+		'/stat/report?semester_id=3&requested=false'
+	);
+	assert.equal(
+		composerReportHref({ period: 'all', requested: 'true' }, NO_BY_COUNT),
+		'/stat/report?requested=true'
+	);
+});
+
+test('composerReportHref: 지기·by_count 와 함께여도 신청곡을 잇고, 통계의 reportLink 와 같은 링크다(#362)', () => {
+	const member = { period: '3', userId: '7', includeMentees: true, requested: 'false' };
+	const href = composerReportHref(member, { composers: false, works: true });
+	const params = new URL(href, 'http://localhost').searchParams;
+	assert.equal(params.get('requested'), 'false');
+	assert.equal(params.get('scope'), 'individual');
+	assert.equal(params.get('user_id'), '7');
+	assert.equal(params.get('include_mentees'), 'true');
+	assert.equal(params.get('by_count'), 'works');
+	assert.equal(params.get('semester_id'), '3');
+	// 통계(stat/+page.svelte)의 reportLink: withStatFilters(…, '', requested) 다음에 statQueryHref
+	const statReportLink = (period, firsts, requested, scope) => {
+		const url = new URL(firstsByCountHref(reportHref(period), firsts), 'http://localhost');
+		writeStatRequested(url.searchParams, requested);
+		return statQueryHref(url, scope);
+	};
+	assert.equal(
+		href,
+		statReportLink('3', { composers: false, works: true }, 'false', {
+			scope: 'individual',
+			userId: '7',
+			includeMentees: true
+		})
+	);
+	assert.equal(
+		composerReportHref({ period: 'current', userId: null, requested: 'true' }, NO_BY_COUNT),
+		statReportLink('current', NO_BY_COUNT, 'true', {
+			scope: 'all',
+			userId: null,
+			includeMentees: false
+		})
+	);
+});
+
+test("composerReportHref: 신청곡 포함('')이나 모르는 값이면 지금과 같은 링크다(#362)", () => {
+	for (const stray of ['', 'yes', 'TRUE', '1', null, undefined]) {
+		assert.equal(
+			composerReportHref({ period: '3', requested: stray }, NO_BY_COUNT),
+			'/stat/report?semester_id=3'
+		);
+		assert.equal(
+			composerReportHref(
+				{ period: '3', userId: '7', includeMentees: true, requested: stray },
+				{ composers: true, works: true }
+			),
+			'/stat/report?semester_id=3&by_count=composers%2Cworks&scope=individual&user_id=7&include_mentees=true'
+		);
+	}
 });
 
 // 신청곡만·신청곡 제외(requested, 통계와 같은 키)로 좁힌 작곡가 페이지(#352).
