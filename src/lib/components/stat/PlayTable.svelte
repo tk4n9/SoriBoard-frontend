@@ -3,7 +3,7 @@
 		sessionText,
 		workText,
 		workParts,
-		performersText,
+		performerEntries,
 		recordingParts,
 		jigiEntries,
 		jigiHistoryHref,
@@ -13,7 +13,8 @@
 	import MarkedText from './MarkedText.svelte';
 
 	// 선곡 기록의 결과 표. 음반 칸은 음반 번호 아래에 음원 종류를 작게 둔다. 날짜·타임은 그 타임 화면으로, 작곡가는 그 작곡가 페이지로,
-	// 곡 제목은 그 곡의 선곡 기록으로, 지기 이름은 그 지기만 고른 선곡 기록으로 가는 링크다.
+	// 곡 제목은 그 곡의 선곡 기록으로, 연주자·오케스트라·지휘자 이름은 그 대상만 고른 선곡 기록으로('피아노: '·'지휘: '
+	// 같은 앞말은 글자로 둔다), 지기 이름은 그 지기만 고른 선곡 기록으로 가는 링크다.
 	/** @type {import('$lib/playHistory.js').Play[]} */
 	export let rows = [];
 	export let label = '선곡 기록';
@@ -21,8 +22,8 @@
 	// 없으면 전체 기간·전체 지기.
 	/** @type {import('$lib/composerStats.js').ComposerPeriod | undefined} */
 	export let composerPeriod = undefined;
-	// 목록의 조건(기간·검색어·지기·신청곡·id 필터), 곡 제목과 지기 이름 링크에 쓴다. 곡 제목 링크는 검색어와
-	// 신청곡을 뺀다. 없으면 전체 기간·전체 지기, 필터 없음.
+	// 목록의 조건(기간·검색어·지기·신청곡·id 필터), 곡 제목·연주자와 지기 이름 링크에 쓴다. 곡 제목과 연주자 링크는
+	// 기간·지기만 두고 검색어·신청곡·시대·다른 id 필터를 뺀다. 없으면 전체 기간·전체 지기, 필터 없음.
 	/** @type {import('$lib/playHistory.js').HistoryFilter} */
 	export let listView = {
 		period: 'all',
@@ -85,7 +86,18 @@
 						<div class="semi"><MarkedText text={play.music_semi_title} {q} /></div>
 					{/if}
 				</td>
-				<td><MarkedText text={performersText(play)} {q} /></td>
+				<td>
+					<!-- 연주자 링크도 선곡 기록 자신으로 간다(새로 불러오지 않는다). 낱말 사이에만 줄을 바꾸도록 공백을 더하지 않는다 -->
+					{#each performerEntries(play, listView) as performer, i}{#if i}{' · '}{/if}{#if performer.lead}<MarkedText
+								text={performer.lead}
+								{q}
+							/>{/if}{#if performer.href}<a
+								class="performer"
+								href={performer.href}
+								title={`이 ${performer.noun}의 선곡 기록 보기`}
+								><MarkedText text={performer.name} {q} /></a
+							>{:else}<MarkedText text={performer.name} {q} />{/if}{/each}
+				</td>
 				<td>
 					{#if recording.number}<div class="recording">{recording.number}</div>{/if}
 					{#if recording.source}<div class="semi recording">{recording.source}</div>{/if}
@@ -149,6 +161,7 @@
 	.session a,
 	.composer,
 	.work,
+	.performer,
 	a.jigi {
 		color: inherit;
 		text-decoration-color: var(--gray-gray-500, #656667);
@@ -157,6 +170,7 @@
 	.session a:hover,
 	.composer:hover,
 	.work:hover,
+	.performer:hover,
 	a.jigi:hover {
 		text-decoration-thickness: 2px;
 	}

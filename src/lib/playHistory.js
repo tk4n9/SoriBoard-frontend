@@ -453,6 +453,7 @@ export async function fetchAllPlays(fetchPage, onProgress = () => {}) {
  *   composer_id?: number | null, composer_name?: string, music_id?: number | null,
  *   music_title?: string, music_semi_title?: string, source?: string, cd_id?: string | null,
  *   conductor_name?: string, orchestra_name?: string, player_names?: string[],
+ *   conductor_id?: number | null, orchestra_id?: number | null, player_ids?: number[],
  *   jigi_names?: string[], mentee_names?: string[] }} Play */
 
 /** @param {Play} play */
@@ -483,10 +484,24 @@ export function workParts(play) {
  *   includeMentees: boolean, targets?: HistoryTarget[] }} view
  */
 export function playWorkHref(play, view) {
-	const id = play.music_id;
-	const known = typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
-	if (!play.music_title || !known) return null;
-	const target = { param: 'music_id', id: String(id) };
+	if (!play.music_title) return null;
+	return narrowedHref('music_id', play.music_id, view);
+}
+
+/** @param {unknown} id */
+const isRowId = (id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
+
+// 표의 한 이름 → 목록과 같은 기간·지기·견습 포함에서 그 대상(id 필터 하나)만 고른 선곡 기록. 검색어·신청곡·
+// 시대와 다른 id 필터는 버린다. id 가 양의 정수가 아니거나 목록이 이미 그 대상이면 null(링크하지 않는다).
+/**
+ * @param {string} param
+ * @param {unknown} id
+ * @param {{ period: string, start: string, end: string, userId: string | null,
+ *   includeMentees: boolean, targets?: HistoryTarget[] }} view
+ */
+function narrowedHref(param, id, view) {
+	if (!isRowId(id)) return null;
+	const target = { param, id: String(id) };
 	if ((view.targets ?? []).some((t) => t.param === target.param && t.id === target.id)) return null;
 	const { period, start, end, userId, includeMentees } = view;
 	return historyHref({
@@ -501,15 +516,70 @@ export function playWorkHref(play, view) {
 	});
 }
 
+// 선곡의 연주자('악기: 이름'), 오케스트라, 지휘자, 하나씩 performersText 의 순서로: 앞말(lead, '피아노: '·'지휘: '
+// 또는 ''), 이름, 그 대상의 id 필터(param)와 행의 id, 대상을 부르는 말(noun). 빈 이름은 건너뛴다.
+// player_ids 가 player_names 와 길이가 다르면 이름과 id 를 짝짓지 않는다(연주자 id 없음).
+/**
+ * @param {Play} play
+ * @returns {{ lead: string, name: string, param: string, id: unknown, noun: string }[]}
+ */
+function performerParts(play) {
+	const names = play.player_names ?? [];
+	const ids =
+		Array.isArray(play.player_ids) && play.player_ids.length === names.length
+			? play.player_ids
+			: [];
+	const parts = names.flatMap((text, i) => {
+		if (!text) return [];
+		const at = text.indexOf(': ');
+		const lead = at < 0 ? '' : text.slice(0, at + 2);
+		const name = at < 0 ? text : text.slice(at + 2);
+		return [{ lead, name, param: 'player_id', id: ids[i], noun: '연주자' }];
+	});
+	if (play.orchestra_name) {
+		parts.push({
+			lead: '',
+			name: play.orchestra_name,
+			param: 'orchestra_id',
+			id: play.orchestra_id,
+			noun: '오케스트라'
+		});
+	}
+	if (play.conductor_name) {
+		parts.push({
+			lead: '지휘: ',
+			name: play.conductor_name,
+			param: 'conductor_id',
+			id: play.conductor_id,
+			noun: '지휘자'
+		});
+	}
+	return parts;
+}
+
+// 표의 연주 칸: 연주자·오케스트라·지휘자마다 앞말(lead), 이름, 그 대상만 고른 선곡 기록(href, 곡 제목 링크처럼
+// 목록의 기간·지기·견습 포함만 둔다), 대상을 부르는 말(noun). 표는 이름만 링크한다. 행에 그 id 가 없으면(이전
+// 백엔드의 답, null, player_ids 가 player_names 와 길이가 다름) 또는 목록이 이미 그 대상이면 href 는 null 이다.
+/**
+ * @param {Play} play
+ * @param {{ period: string, start: string, end: string, userId: string | null,
+ *   includeMentees: boolean, targets?: HistoryTarget[] }} view
+ * @returns {{ lead: string, name: string, href: string | null, noun: string }[]}
+ */
+export function performerEntries(play, view) {
+	return performerParts(play).map(({ lead, name, param, id, noun }) => ({
+		lead,
+		name,
+		href: narrowedHref(param, id, view),
+		noun
+	}));
+}
+
 // 연주자('악기: 이름'), 오케스트라, '지휘: 이름'. 없으면 ''.
 /** @param {Play} play */
 export function performersText(play) {
-	return [
-		...(play.player_names ?? []),
-		play.orchestra_name,
-		play.conductor_name && `지휘: ${play.conductor_name}`
-	]
-		.filter(Boolean)
+	return performerParts(play)
+		.map((part) => part.lead + part.name)
 		.join(' · ');
 }
 

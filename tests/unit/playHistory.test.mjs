@@ -25,6 +25,7 @@ import {
 	workParts,
 	playWorkHref,
 	performersText,
+	performerEntries,
 	recordingParts,
 	jigiNames,
 	jigiEntries,
@@ -863,6 +864,184 @@ test("playWorkHref opens a play's piece in the list's 기간 and 지기, and not
 	assert.equal(
 		playWorkHref(play, { ...view, targets: [{ param: 'music_id', id: '21' }] }),
 		'/stat/history?period=all&music_id=20'
+	);
+});
+
+const PERFORMED = {
+	id: 3,
+	time_id: 2,
+	date: '2024-03-06',
+	time: 2,
+	is_requested: false,
+	player_names: ['피아노: 가상 피아니스트', '첼로: 가상 첼리스트'],
+	player_ids: [41, 40],
+	orchestra_name: '가상 오케스트라',
+	orchestra_id: 5,
+	conductor_name: '가상 지휘자',
+	conductor_id: 8
+};
+const ALL_VIEW = {
+	period: 'all',
+	start: '',
+	end: '',
+	userId: null,
+	includeMentees: false,
+	targets: []
+};
+const hrefs = (play, view = ALL_VIEW) => performerEntries(play, view).map((entry) => entry.href);
+
+test('performerEntries links each player, in order, and keeps the instrument as plain text', () => {
+	const [piano, cello, ...rest] = performerEntries(PERFORMED, ALL_VIEW);
+	assert.deepEqual(piano, {
+		lead: '피아노: ',
+		name: '가상 피아니스트',
+		href: '/stat/history?period=all&player_id=41',
+		noun: '연주자'
+	});
+	assert.deepEqual(cello, {
+		lead: '첼로: ',
+		name: '가상 첼리스트',
+		href: '/stat/history?period=all&player_id=40',
+		noun: '연주자'
+	});
+	assert.deepEqual(read(piano.href.split('?')[1]), {
+		...DEFAULT,
+		period: 'all',
+		targets: [{ param: 'player_id', id: '41' }]
+	});
+	assert.equal(rest.length, 2);
+});
+
+test('performerEntries links the orchestra and the conductor, after the players', () => {
+	const [, , orchestra, conductor] = performerEntries(PERFORMED, ALL_VIEW);
+	assert.deepEqual(orchestra, {
+		lead: '',
+		name: '가상 오케스트라',
+		href: '/stat/history?period=all&orchestra_id=5',
+		noun: '오케스트라'
+	});
+	assert.deepEqual(conductor, {
+		lead: '지휘: ',
+		name: '가상 지휘자',
+		href: '/stat/history?period=all&conductor_id=8',
+		noun: '지휘자'
+	});
+	assert.deepEqual(read(conductor.href.split('?')[1]).targets, [
+		{ param: 'conductor_id', id: '8' }
+	]);
+});
+
+test("performerEntries' links keep the list's 기간 and 지기, and nothing else", () => {
+	const cases = [
+		[
+			{ ...ALL_VIEW, period: '3', userId: '12', includeMentees: true },
+			'semester_id=3&user_id=12&include_mentees=true&'
+		],
+		[
+			{ ...ALL_VIEW, period: 'custom', start: '2026-03-01', end: '2026-03-31' },
+			'start=2026-03-01&end=2026-03-31&'
+		],
+		[{ ...ALL_VIEW, period: 'current' }, ''],
+		[{ ...ALL_VIEW, userId: '12' }, 'period=all&user_id=12&']
+	];
+	for (const [view, kept] of cases) {
+		assert.deepEqual(hrefs(PERFORMED, view), [
+			`/stat/history?${kept}player_id=41`,
+			`/stat/history?${kept}player_id=40`,
+			`/stat/history?${kept}orchestra_id=5`,
+			`/stat/history?${kept}conductor_id=8`
+		]);
+	}
+	// 검색어·신청곡·시대와 다른 id 필터는 버린다.
+	const narrowed = {
+		...ALL_VIEW,
+		q: '가상',
+		requested: 'true',
+		era: '바로크',
+		targets: [
+			{ param: 'composer_id', id: '7' },
+			{ param: 'music_id', id: '20' }
+		]
+	};
+	assert.deepEqual(hrefs(PERFORMED, narrowed), hrefs(PERFORMED));
+	assert.deepEqual(hrefs(PERFORMED, { ...ALL_VIEW, targets: undefined }), hrefs(PERFORMED));
+});
+
+test('performerEntries links no name without a usable id, or the list’s own performer', () => {
+	const linked = hrefs(PERFORMED);
+	// 이전 백엔드의 답: id 가 없다.
+	const older = { ...PERFORMED };
+	delete older.player_ids;
+	delete older.orchestra_id;
+	delete older.conductor_id;
+	assert.deepEqual(hrefs(older), [null, null, null, null]);
+	assert.deepEqual(hrefs({ ...PERFORMED, orchestra_id: null, conductor_id: null }), [
+		linked[0],
+		linked[1],
+		null,
+		null
+	]);
+	// player_ids 가 player_names 와 길이가 다르면 어느 연주자도 짝짓지 않는다.
+	for (const ids of [[41], [], [41, 40, 39], null, '41,40']) {
+		assert.deepEqual(hrefs({ ...PERFORMED, player_ids: ids }), [null, null, linked[2], linked[3]]);
+	}
+	for (const id of [0, -1, 1.5, '41', Number.MAX_SAFE_INTEGER + 1, NaN]) {
+		assert.deepEqual(
+			hrefs({ ...PERFORMED, player_ids: [id, 40], orchestra_id: id, conductor_id: id }),
+			[null, linked[1], null, null],
+			String(id)
+		);
+	}
+	// 목록이 이미 그 연주자면 그 이름만 링크하지 않는다.
+	const own = (param, id) => ({ ...ALL_VIEW, targets: [{ param, id }] });
+	assert.deepEqual(hrefs(PERFORMED, own('player_id', '41')), [
+		null,
+		'/stat/history?period=all&player_id=40',
+		'/stat/history?period=all&orchestra_id=5',
+		'/stat/history?period=all&conductor_id=8'
+	]);
+	assert.equal(hrefs(PERFORMED, own('orchestra_id', '5'))[2], null);
+	assert.equal(hrefs(PERFORMED, own('conductor_id', '8'))[3], null);
+	// 같은 id 라도 다른 종류의 대상이면 링크한다.
+	assert.equal(
+		hrefs(PERFORMED, own('conductor_id', '41'))[0],
+		'/stat/history?period=all&player_id=41'
+	);
+});
+
+test('performerEntries joined read exactly as performersText', () => {
+	const joined = (play) =>
+		performerEntries(play, ALL_VIEW)
+			.map((entry) => entry.lead + entry.name)
+			.join(' · ');
+	const bare = { id: 1, time_id: 1, date: '2026-10-23', time: 3, is_requested: false };
+	const plays = [
+		PERFORMED,
+		bare,
+		{ ...bare, player_names: [] },
+		{ ...bare, conductor_name: '가상 지휘자' },
+		{ ...bare, orchestra_name: '가상 오케스트라' },
+		{ ...bare, player_names: ['가상 이름만', '', '하프: 가상: 하피스트'], player_ids: [1, 2, 3] },
+		{ ...PERFORMED, orchestra_name: '', conductor_name: undefined }
+	];
+	for (const play of plays) assert.equal(joined(play), performersText(play));
+	assert.deepEqual(performerEntries(bare, ALL_VIEW), []);
+	assert.equal(
+		performersText(PERFORMED),
+		'피아노: 가상 피아니스트 · 첼로: 가상 첼리스트 · 가상 오케스트라 · 지휘: 가상 지휘자'
+	);
+	// 앞말은 첫 ': ' 까지, ': ' 가 없으면 모두 이름이다.
+	const odd = performerEntries(plays[5], ALL_VIEW);
+	assert.deepEqual(
+		odd.map((entry) => [entry.lead, entry.name]),
+		[
+			['', '가상 이름만'],
+			['하프: ', '가상: 하피스트']
+		]
+	);
+	assert.deepEqual(
+		odd.map((entry) => entry.href),
+		['/stat/history?period=all&player_id=1', '/stat/history?period=all&player_id=3']
 	);
 });
 
