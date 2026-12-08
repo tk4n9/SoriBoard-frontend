@@ -18,6 +18,7 @@ import {
 	targetName,
 	targetText,
 	historyFileTags,
+	eraText,
 	drillWorkTargets,
 	sessionText,
 	workText,
@@ -103,6 +104,66 @@ test('what is written reads back the same', () => {
 		assert.ok(href.startsWith('/stat/history?'), href);
 		assert.deepEqual(read(new URL(href, 'http://x').search), filter);
 	}
+});
+
+test('a 시대 is read only when it is one of the six', () => {
+	assert.equal(read('era=%EB%B0%94%EB%A1%9C%ED%81%AC').era, '바로크');
+	assert.equal(read('era=미상').era, '미상');
+	for (const era of ['중세', '고전', '낭만', '근현대']) assert.equal(read(`era=${era}`).era, era);
+	// 틀린 값은 모든 시대로 읽는다: 백엔드는 그런 era 에 400 을 준다.
+	for (const bad of ['era=baroque', 'era=20세기', 'era=%20바로크', 'era=바로크%20', 'era=', ''])
+		assert.equal(read(bad).era, undefined, bad);
+	assert.deepEqual(read('era=baroque&semester_id=4'), { ...DEFAULT, period: '4' });
+});
+
+test('historyHref writes the 시대 only when one is chosen, and reads it back', () => {
+	assert.equal(historyHref({ ...DEFAULT, era: '' }), '/stat/history');
+	assert.equal(historyHref({ ...DEFAULT, era: undefined }), '/stat/history');
+	const filter = {
+		...DEFAULT,
+		period: '4',
+		userId: '2',
+		requested: 'true',
+		era: '미상',
+		targets: [{ param: 'player_id', id: '5' }]
+	};
+	const href = historyHref(filter);
+	assert.equal(new URL(href, 'http://x').searchParams.get('era'), '미상');
+	assert.deepEqual(read(new URL(href, 'http://x').search), filter);
+	assert.equal(
+		historyHref({ ...DEFAULT, period: 'all', era: '바로크' }),
+		`/stat/history?period=all&era=${encodeURIComponent('바로크')}`
+	);
+});
+
+test('the 시대 is sent to plays/ and kept by every count beside the list', () => {
+	const filter = { ...DEFAULT, period: '3', userId: '7', era: '바로크' };
+	assert.equal(params(filter).era, '바로크');
+	assert.equal(params(filter, 50).era, '바로크');
+	assert.equal('era' in params({ ...filter, era: '' }), false);
+	assert.equal('era' in params({ ...filter, era: undefined }), false);
+	assert.equal(Object.fromEntries(clubPlaysParams(filter, CURRENT_RANGE)).era, '바로크');
+	assert.equal(Object.fromEntries(menteePlaysParams(filter, CURRENT_RANGE)).era, '바로크');
+	assert.equal(Object.fromEntries(wholePeriodPlaysParams(filter, CURRENT_RANGE)).era, '바로크');
+	assert.deepEqual(Object.fromEntries(wholePeriodPlaysParams(filter, CURRENT_RANGE)), {
+		user_id: '7',
+		era: '바로크',
+		limit: '1'
+	});
+});
+
+test('a target link opens without a 시대', () => {
+	assert.equal(
+		targetHistoryHref('composer_id', 4, 'all'),
+		'/stat/history?period=all&composer_id=4'
+	);
+	assert.equal(read(new URL(workHistoryHref(20), 'http://x').search).era, undefined);
+});
+
+test('eraText names 미상 as 시대 미상 and the others by their name', () => {
+	assert.equal(eraText('미상'), '시대 미상');
+	assert.equal(eraText('바로크'), '바로크');
+	assert.equal(eraText('근현대'), '근현대');
 });
 
 test('the written URL trims the search and drops mentees without a 지기', () => {
@@ -893,6 +954,23 @@ test('historyFileTags names the id filters, 신청곡 and the search word', () =
 		'검색 서곡'
 	]);
 	assert.deepEqual(historyFileTags({ ...DEFAULT, requested: 'false' }), ['신청곡 제외', '']);
+});
+
+test('historyFileTags names the 시대 after the id filters, before 신청곡', () => {
+	const filter = {
+		...DEFAULT,
+		q: '서곡',
+		requested: 'false',
+		era: '바로크',
+		targets: [{ param: 'composer_id', id: '4' }]
+	};
+	assert.deepEqual(historyFileTags(filter, { composer_id: '가상 작곡가 A' }), [
+		'가상 작곡가 A',
+		'바로크',
+		'신청곡 제외',
+		'검색 서곡'
+	]);
+	assert.deepEqual(historyFileTags({ ...DEFAULT, era: '미상' }), ['시대 미상', '', '']);
 });
 
 test('historyFileTags is empty without filters, so the file name stays as before', () => {

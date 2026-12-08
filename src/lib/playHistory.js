@@ -1,8 +1,9 @@
 // 선곡 기록(/stat/history): 필터와 URL 쿼리스트링, plays/ 요청 파라미터, 표의 문구 사이의 변환.
 // 기간은 통계 페이지와 같은 키(statPeriod.js)를 쓰므로, 통계의 링크가 그대로 같은 기간을 연다.
 // 그 밖에 q(검색어), user_id·include_mentees(지기, 없으면 전체), requested(true = 신청곡만,
-// false = 신청곡 제외), 그리고 id 필터(통계 drill-down 의 composer_id, player_id, conductor_id,
-// orchestra_id 와 곡 하나의 music_id, 함께 주면 모두 맞는 선곡)를 둔다. 기본값은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로 읽는다.
+// false = 신청곡 제외), era(시대 하나: 중세·바로크·고전·낭만·근현대·미상, 없으면 모든 시대), 그리고 id 필터(통계
+// drill-down 의 composer_id, player_id, conductor_id, orchestra_id 와 곡 하나의 music_id, 함께 주면 모두 맞는 선곡)를
+// 둔다. 기본값은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로 읽는다(그래서 틀린 링크가 백엔드의 400 을 부르지 않는다).
 import {
 	CURRENT,
 	ALL,
@@ -14,6 +15,7 @@ import {
 } from './statPeriod.js';
 import { DRILL_CARDS } from './statDrill.js';
 import { bucketRange, clipRange, semesterIdOf, semesterRangeOf } from './statBucket.js';
+import { ERAS, UNKNOWN_ERA } from './composerCatalog.js';
 
 // 한 번에 불러오는 선곡 수(plays/ 의 기본값).
 export const PAGE_SIZE = 50;
@@ -28,9 +30,15 @@ const LOOKUP_LIMIT = 100;
 
 /** @typedef {{ param: string, id: string }} HistoryTarget */
 /**
+ * era 는 ERAS 중 하나, 없거나 '' 이면 모든 시대.
  * @typedef {{ period: string, start: string, end: string, q: string, userId: string | null,
- *   includeMentees: boolean, requested: '' | 'true' | 'false', targets?: HistoryTarget[] }} HistoryFilter
+ *   includeMentees: boolean, requested: '' | 'true' | 'false', era?: string,
+ *   targets?: HistoryTarget[] }} HistoryFilter
  */
+
+// 시대 select 와 CSV 파일 이름의 시대 문구: 미상은 '시대 미상', 나머지는 그 이름.
+/** @param {string} era */
+export const eraText = (era) => (era === UNKNOWN_ERA ? '시대 미상' : era);
 
 /** @param {string | null} raw */
 const readId = (raw) => (raw && ID.test(raw) && Number.isSafeInteger(Number(raw)) ? raw : null);
@@ -73,6 +81,7 @@ export function readHistoryQuery(params) {
 	const { start, end } = period === CUSTOM ? readStatRange(params) : { start: '', end: '' };
 	const userId = readId(params.get('user_id'));
 	const requested = params.get('requested');
+	const era = params.get('era') ?? '';
 	return {
 		period,
 		start,
@@ -82,6 +91,8 @@ export function readHistoryQuery(params) {
 		// 견습 포함은 지기를 고른 때만 뜻이 있다.
 		includeMentees: userId !== null && params.get('include_mentees') === 'true',
 		requested: requested === 'true' || requested === 'false' ? requested : '',
+		// 시대는 고른 때만 둔다(없으면 모든 시대).
+		...(ERAS.includes(era) ? { era } : {}),
 		targets: readTargets(params)
 	};
 }
@@ -97,6 +108,7 @@ export function historyHref(filter, pathname = '/stat/history') {
 		if (filter.includeMentees) params.set('include_mentees', 'true');
 	}
 	if (filter.requested) params.set('requested', filter.requested);
+	if (filter.era) params.set('era', filter.era);
 	writeTargets(params, filter.targets);
 	const search = params.toString();
 	return `${pathname}${search ? `?${search}` : ''}`;
@@ -120,6 +132,7 @@ export function targetHistoryHref(param, id, period = ALL, member = {}) {
 		userId,
 		includeMentees: Boolean(userId && member.includeMentees),
 		requested: '',
+		era: '',
 		targets: [{ param, id: String(id) }]
 	});
 }
@@ -177,7 +190,7 @@ export function drillWorkTargets(drill, musicId) {
 		: [{ param: drill.param, id: String(drill.id) }, work];
 }
 
-// 필터 → 같은 기간·지기의 통계 보기 경로(검색어, 신청곡과 id 필터는 통계에 없다).
+// 필터 → 같은 기간·지기의 통계 보기 경로(검색어, 신청곡, 시대와 id 필터는 통계에 없다).
 /** @param {HistoryFilter} filter */
 export function statHref(filter) {
 	const params = new URLSearchParams();
@@ -211,13 +224,14 @@ export function playsParams(filter, current, offset = 0, limit = PAGE_SIZE) {
 		if (filter.includeMentees) params.set('include_mentees', 'true');
 	}
 	if (filter.requested) params.set('requested', filter.requested);
+	if (filter.era) params.set('era', filter.era);
 	writeTargets(params, filter.targets);
 	params.set('limit', String(limit));
 	if (offset > 0) params.set('offset', String(offset));
 	return params;
 }
 
-// 지기를 고른 목록과 같은 조건(기간·검색·신청곡·id 필터)에서 클럽 전체가 튼 선곡 수를 묻는 쿼리.
+// 지기를 고른 목록과 같은 조건(기간·검색·신청곡·시대·id 필터)에서 클럽 전체가 튼 선곡 수를 묻는 쿼리.
 // 수(count)만 쓰므로 한 행(limit=1)만 받는다. 지기를 고르지 않았으면(전체 지기) null 이다.
 /**
  * @param {HistoryFilter} filter
@@ -228,7 +242,7 @@ export function clubPlaysParams(filter, current) {
 	return playsParams({ ...filter, userId: null, includeMentees: false }, current, 0, 1);
 }
 
-// 지기를 고른 목록과 같은 조건(기간·검색·신청곡·id 필터)에서 그 지기가 견습으로 들어간 타임까지 센 선곡 수를
+// 지기를 고른 목록과 같은 조건(기간·검색·신청곡·시대·id 필터)에서 그 지기가 견습으로 들어간 타임까지 센 선곡 수를
 // 묻는 쿼리(견습 포함을 켠 목록과 같다). 수만 쓰므로 한 행(limit=1)만 받는다. 전체 지기이거나 견습 포함이
 // 이미 켜져 있으면 null 이다.
 /**
@@ -240,7 +254,7 @@ export function menteePlaysParams(filter, current) {
 	return playsParams({ ...filter, includeMentees: true }, current, 0, 1);
 }
 
-// 빈 목록과 같은 조건(검색·지기·견습 포함·신청곡·id 필터)에서 기간만 전체 기간으로 바꾼 선곡 수를 묻는 쿼리.
+// 빈 목록과 같은 조건(검색·지기·견습 포함·신청곡·시대·id 필터)에서 기간만 전체 기간으로 바꾼 선곡 수를 묻는 쿼리.
 // 수만 쓰므로 한 행(limit=1)만 받는다. 이미 전체 기간이면 null 이다.
 /**
  * @param {HistoryFilter} filter
@@ -281,8 +295,8 @@ export function targetText(target, name) {
 	return name ? `${noun}: ${name}` : `${noun} #${target.id}`;
 }
 
-// CSV 파일 이름에 넣을 기간·지기 밖의 조건: id 필터마다 그 이름(모르면 '작곡가 #12'), 신청곡,
-// 검색어('검색 베토벤'). 긴 이름과 검색어는 앞의 FILE_TEXT_LENGTH 자에 '…' 를 붙인다.
+// CSV 파일 이름에 넣을 기간·지기 밖의 조건: id 필터마다 그 이름(모르면 '작곡가 #12'), 시대(고른 때만,
+// '바로크'·'시대 미상'), 신청곡, 검색어('검색 베토벤'). 긴 이름과 검색어는 앞의 FILE_TEXT_LENGTH 자에 '…' 를 붙인다.
 const FILE_TEXT_LENGTH = 40;
 /** @type {Record<string, string>} */
 const REQUESTED_FILE_TEXT = { true: '신청곡만', false: '신청곡 제외' };
@@ -301,6 +315,7 @@ export function historyFileTags(filter, names = {}) {
 		...(filter.targets ?? []).map((target) =>
 			clipFileText(names[target.param] || targetText(target, null))
 		),
+		...(filter.era ? [eraText(filter.era)] : []),
 		REQUESTED_FILE_TEXT[filter.requested] ?? '',
 		filter.q ? `검색 ${clipFileText(filter.q)}` : ''
 	];

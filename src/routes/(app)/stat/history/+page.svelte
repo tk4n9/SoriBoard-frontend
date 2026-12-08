@@ -36,6 +36,7 @@
 		targetName,
 		targetText,
 		historyFileTags,
+		eraText,
 		historyPeriod,
 		partialPrintText,
 		emptyListText
@@ -54,8 +55,9 @@
 		searchCatalogName,
 		variantHistoryHref
 	} from '$lib/catalogSpelling.js';
+	import { ERAS } from '$lib/composerCatalog.js';
 
-	// 검색어·기간·지기·신청곡과 통계 drill-down 의 id 필터는 URL에 둔다(링크로 같은 목록을 연다).
+	// 검색어·기간·지기·신청곡·시대와 통계 drill-down 의 id 필터는 URL에 둔다(링크로 같은 목록을 연다).
 	// 페이지가 시작될 때 읽고, 이 페이지 안의 링크(곡·지기·표기만 다른 이름)와 뒤로·앞으로 때 다시 읽는다(afterNavigate).
 	const initial = readHistoryQuery($page.url.searchParams);
 	let period = initial.period; // 'current' | 'all' | 'custom' | 학기 id
@@ -66,6 +68,7 @@
 	let userId = initial.userId;
 	let includeMentees = initial.includeMentees;
 	let requested = initial.requested; // '' | 'true' | 'false'
+	let era = initial.era ?? ''; // '' (모든 시대) | ERAS 중 하나
 	let targets = initial.targets; // 작곡가·연주자·지휘자·오케스트라·곡의 id 필터, 없으면 []
 	// 필터마다(param) 보일 문구. 이름을 찾으면 바꾼다.
 	let targetLabels = Object.fromEntries(targets.map((t) => [t.param, targetText(t, null)]));
@@ -82,6 +85,7 @@
 		userId,
 		includeMentees,
 		requested,
+		era,
 		targets
 	});
 
@@ -411,6 +415,7 @@
 		userId,
 		includeMentees,
 		requested,
+		era,
 		targets
 	};
 	$: variantLines = targets
@@ -482,6 +487,7 @@
 		userId = next.userId;
 		includeMentees = next.includeMentees;
 		requested = next.requested;
+		era = next.era ?? '';
 		targets = next.targets;
 		targetLabels = Object.fromEntries(targets.map((t) => [t.param, targetText(t, null)]));
 		targetNames = {};
@@ -553,6 +559,10 @@
 		requested = e.target.value;
 		apply();
 	}
+	function onEraChange(e) {
+		era = e.target.value;
+		apply();
+	}
 	// CSV 저장: 누른 때의 조건에 맞는 선곡을 모두(불러온 행만이 아니라) 받아 한 파일로 내려받는다.
 	let exporting = false;
 	let exported = 0; // 받은 선곡 수
@@ -570,7 +580,7 @@
 		// 저장하는 동안 단추는 포커스를 지키도록 aria-disabled 로 끈다. 그 사이 필터를 바꾸면(replacing) 진짜
 		// disabled 가 되어 포커스를 잃으므로, 단추에 있었으면 끝난 뒤 돌려준다.
 		const hadFocus = document.activeElement === exportButton;
-		// 파일 이름에 누른 때의 기간·지기와 그 밖의 조건(id 필터, 신청곡, 검색어)을 넣는다(statFileName.js).
+		// 파일 이름에 누른 때의 기간·지기와 그 밖의 조건(id 필터, 시대, 신청곡, 검색어)을 넣는다(statFileName.js).
 		const filename = downloadName(
 			[
 				'선곡기록',
@@ -649,7 +659,7 @@
 		requested
 	});
 	// '학기 결산' 링크(통계의 것과 같다): 기간이 학기면 그 학기의, 아니면 가장 최근의 시작한 학기의 결산.
-	// 지기를 골랐으면 그 지기(와 견습 포함)의 개인 결산. 검색어·id 필터·신청곡은 결산에 없으므로 잇지 않는다.
+	// 지기를 골랐으면 그 지기(와 견습 포함)의 개인 결산. 검색어·id 필터·신청곡·시대는 결산에 없으므로 잇지 않는다.
 	$: reportLink = statQueryHref(
 		new URL(reportHref(period), 'http://localhost'),
 		userId
@@ -759,6 +769,12 @@
 				<option value="">신청곡 포함</option>
 				<option value="true">신청곡만</option>
 				<option value="false">신청곡 제외</option>
+			</select>
+			<select value={era} on:change={onEraChange} aria-label="시대">
+				<option value="">모든 시대</option>
+				{#each ERAS as value (value)}
+					<option {value}>{eraText(value)}</option>
+				{/each}
 			</select>
 		</div>
 	</div>
