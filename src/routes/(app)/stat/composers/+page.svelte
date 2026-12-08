@@ -839,10 +839,12 @@
 	tr.editing > * {
 		background: var(--secondary-secondary-100, #fef9f3);
 	}
+	/* 표기의 차이(겹친 띄어쓰기 등)가 그대로 보이도록(표기 정리와 같다) */
 	tbody th a {
 		color: inherit;
 		text-decoration-color: var(--gray-gray-500, #656667);
 		text-underline-offset: 3px;
+		white-space: pre-wrap;
 	}
 	tbody th a:hover {
 		text-decoration-thickness: 2px;
