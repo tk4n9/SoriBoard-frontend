@@ -34,14 +34,11 @@
 	import { todayStamp } from '$lib/csv.js';
 	import {
 		readSpellingKind,
-		catalogViewHref,
 		catalogStateHref,
 		catalogPageTitle,
-		duplicatesSearch,
-		searchVariants,
 		DEFAULT_KIND
 	} from '$lib/catalogSpelling.js';
-	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
+	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
 	import SpellingVariants from '$lib/components/stat/SpellingVariants.svelte';
 	import MarkedText from '$lib/components/stat/MarkedText.svelte';
 	import { keepFocusBelowHeader } from '$lib/stickyFocus.js';
@@ -133,7 +130,7 @@
 		if (!spellingKind) load();
 	});
 
-	// 이 페이지 안의 링크(표기만 다른 작곡가, 표기 정리)와 뒤로/앞으로 가기: 페이지를 새로 부르지 않고 URL을 다시
+	// 이 페이지 안의 링크(표기 정리의 이름들)와 뒤로/앞으로 가기: 페이지를 새로 부르지 않고 URL을 다시
 	// 읽는다. 이 페이지가 URL을 고친 goto(replaceState)와 처음 열 때는 건너뛴다(onMount·각 동작이 이미 했다).
 	// 새 검색처럼 수정 칸을 닫고, 아직 오는 답은 버린다(다른 검색어의 답이 이 목록을 덮지 못하게).
 	afterNavigate(({ type, from, to }) => {
@@ -341,13 +338,9 @@
 		downloadCsvTable(name, csv.headers, csv.rows);
 	}
 
-	// 검색어와 표기만 다른 작곡가: 목록의 검색(composers/ 의 q, icontains)은 이름만 글자 그대로 찾으므로,
-	// 띄어쓰기·마침표·줄표만 다른 표기는 그 검색에 들지 않는다(searchVariants, 선곡 기록과 같다). 묶음
-	// (catalog/duplicates/, 전체 기간)은 첫 검색이 답한 뒤 이 페이지에서 한 번만 부르고, 못 받으면 줄을 두지 않는다.
-	// 통계의 다른 페이지가 방금 받은 묶음이면 응답 기억(answers)에서 꺼내 묻지 않는다.
-	// 줄은 개수 줄처럼 보이는 목록이 답한 검색어(shownQ)를 따른다.
-	// 받은 묶음은 표기 정리와 나눠 쓴다(spellingAnswers: 종류 → 답, 받은 것만). 표기 정리가 먼저 받았으면
-	// 묻지 않고, 표기 정리를 보는 동안에는 그쪽이 묻게 둔다(줄은 작곡가 목록에만 있다).
+	// 표기 정리가 받은 묶음(catalog/duplicates/, 종류 → 답, 받은 것만). 작곡가 목록으로 갔다가 표기 정리로 돌아와도
+	// 다시 묻지 않는다. 목록의 검색은 띄어쓰기·마침표·줄표만 다른 표기도 찾으므로(composersSearch 의 loose)
+	// 목록은 이 묶음을 쓰지 않는다.
 	/** @type {Record<string, any>} */
 	let spellingAnswers = {};
 	/**
@@ -355,39 +348,6 @@
 	 * @param {any} result
 	 */
 	const keepSpelling = (kind, result) => (spellingAnswers = { ...spellingAnswers, [kind]: result });
-	let duplicatesAsked = false;
-	async function loadDuplicates() {
-		if (duplicatesAsked || spellingAnswers[DEFAULT_KIND]) return;
-		duplicatesAsked = true;
-		try {
-			const url = `/api/catalog/duplicates${duplicatesSearch(DEFAULT_KIND)}`;
-			keepSpelling(DEFAULT_KIND, await keptJson(answers, url));
-		} catch (e) {
-			console.error('표기만 다른 이름 로딩 실패', e);
-		}
-	}
-	$: if (shownQ && loaded && !spellingKind) loadDuplicates();
-	const SEARCH_LINE_MAX = 5;
-	$: missed =
-		shownQ && loaded && !error ? searchVariants(spellingAnswers[DEFAULT_KIND], shownQ) : [];
-	// 다섯 개까지, 가장 많이 튼 것부터. 링크는 그 표기로 검색한 작곡가 목록(그 줄을 바로 고칠 수 있다).
-	// 시대와 순서는 담지 않는다: 다른 표기는 흔히 시대 미상인 따로 된 줄이라, 고른 시대로 열면 고칠 그 줄이
-	// 걸러져 '맞는 작곡가가 없습니다'가 된다.
-	$: missedRows = missed.slice(0, SEARCH_LINE_MAX).map((row) => ({
-		...row,
-		plays: (row.count ?? 0).toLocaleString('ko-KR'),
-		href: catalogViewHref(row.name, null)
-	}));
-	$: missedMore = Math.max(missed.length - SEARCH_LINE_MAX, 0);
-
-	// '표기 정리'는 같은 검색어로 이 페이지의 표기 정리 보기를 연다. 새 검색을 부르는 중이면(q 가 이미
-	// 다르면) 링크대로 가게 두어 afterNavigate 가 줄이 말한 검색어로 연다. 새 탭으로 열기는 브라우저에 맡긴다.
-	/** @param {MouseEvent} e */
-	function openSpelling(e) {
-		if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || q !== shownQ) return;
-		e.preventDefault();
-		showView(DEFAULT_KIND);
-	}
 </script>
 
 <svelte:head>
@@ -494,21 +454,6 @@
 				{/if}
 			</p>
 		</div>
-		<!-- 이름 링크는 페이지를 새로 부르지 않고 그 표기로 검색한다(afterNavigate 가 URL을 다시 읽는다).
-		     이름은 띄어쓰기가 달라도 보이도록 그대로 둔다 -->
-		{#if missedRows.length}
-			<p class="variants-note">
-				검색어와 표기만 다른 작곡가: {#each missedRows as row, i (row.id)}{i ? ', ' : ''}‘<a
-						class="variant"
-						href={row.href}>{row.name}</a
-					>’ 선곡 {row.plays}회{/each}{#if missedMore}&nbsp;외
-					{missedMore.toLocaleString('ko-KR')}개{/if}
-				(전체 기간). 이 검색에는 들지 않습니다. ·
-				<a href={catalogStateHref(shownQ, DEFAULT_KIND, era, sort)} on:click={openSpelling}
-					>표기 정리</a
-				>
-			</p>
-		{/if}
 		<p class="status" aria-live="polite">{status}</p>
 
 		<section class="card" aria-label="작곡가 목록" tabindex="-1" bind:this={listCard}>
@@ -556,7 +501,7 @@
 								<tr class:editing={editingId === composer.id}>
 									<th scope="row">
 										<a href={composerHref(composer.id)} title="이 작곡가 페이지 열기"
-											><MarkedText text={composer.name} q={shownQ} /></a
+											><MarkedText text={composer.name} q={shownQ} loose /></a
 										>
 									</th>
 									{#if editingId === composer.id}
@@ -733,7 +678,6 @@
 	}
 	.hint,
 	.result-count,
-	.variants-note,
 	.status {
 		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
 		font-size: var(--small-medium-font-size, 13px);
@@ -763,18 +707,6 @@
 	.result-count a {
 		color: var(--primary-primary-800, #6a5134);
 		text-underline-offset: 3px;
-	}
-	/* 선곡 기록의 '검색어와 표기만 다른' 줄과 같은 모양 */
-	.variants-note {
-		margin: 8px 0 0;
-	}
-	.variants-note a {
-		color: var(--primary-primary-800, #6a5134);
-		text-underline-offset: 3px;
-	}
-	/* 띄어쓰기가 다른 표기도 그대로 보이도록(표기 정리, 선곡 기록과 같다) */
-	.variants-note .variant {
-		white-space: pre-wrap;
 	}
 	.status {
 		min-height: 1.5em;

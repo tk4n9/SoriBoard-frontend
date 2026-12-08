@@ -53,6 +53,16 @@ test('the search term is read from and written to the URL, empty left out', () =
 	assert.equal(new URLSearchParams(composersSearch('a&b')).get('q'), 'a&b');
 });
 
+test('a search asks composers/ for every spelling (loose), never the page URL', () => {
+	assert.equal(composersSearch(''), '');
+	assert.equal(composersSearch('  '), '');
+	const params = new URLSearchParams(composersSearch(' a&b '));
+	assert.equal(params.get('q'), 'a&b');
+	assert.equal(params.get('loose'), 'true');
+	assert.equal(new URL(catalogHref(' a&b '), 'http://x').searchParams.has('loose'), false);
+	assert.equal(catalogHref('림스키코르사코프').includes('loose'), false);
+});
+
 test('시대 미상 comes first; each group keeps the backend order', () => {
 	const list = [composer(1, '낭만'), composer(2, '미상'), composer(3, '고전'), composer(4, '미상')];
 	assert.deepEqual(

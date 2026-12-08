@@ -28,11 +28,12 @@ export function catalogHref(q) {
 	return term ? `/stat/composers?${new URLSearchParams({ q: term })}` : '/stat/composers';
 }
 
-// composers/ 의 쿼리스트링('?q=…' 또는 '').
+// composers/ 의 쿼리스트링('?q=…&loose=true' 또는 ''). loose: 띄어쓰기·마침표·줄표만 다른 표기도 찾는다
+// ('JS Bach' → 'J.S. Bach', 'J. S. Bach'; 백엔드 normalize_name). 이 페이지의 URL(catalogHref)에는 넣지 않는다.
 /** @param {string} q */
 export function composersSearch(q) {
 	const term = q.trim();
-	return term ? `?${new URLSearchParams({ q: term })}` : '';
+	return term ? `?${new URLSearchParams({ q: term, loose: 'true' })}` : '';
 }
 
 // 시대 미상을 앞에, 나머지는 받은 순서(많이 튼 순) 그대로.
