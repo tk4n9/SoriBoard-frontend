@@ -330,7 +330,7 @@ test('the written URL trims the search and drops mentees without a 지기', () =
 	);
 });
 
-test('the 통계 link keeps the period and the 지기, not the search', () => {
+test('the 통계 link keeps the period, the 지기, the 시대 and 신청곡, not the search', () => {
 	assert.equal(statHref(DEFAULT), '/stat');
 	assert.equal(
 		statHref({
@@ -341,9 +341,29 @@ test('the 통계 link keeps the period and the 지기, not the search', () => {
 			userId: '7',
 			includeMentees: true
 		}),
-		'/stat?semester_id=3&scope=individual&user_id=7&include_mentees=true'
+		'/stat?semester_id=3&scope=individual&user_id=7&include_mentees=true&requested=true'
 	);
 	assert.equal(statHref({ ...DEFAULT, period: 'all' }), '/stat?period=all');
+});
+
+test("the 통계 link keeps the list's 시대 and 신청곡, and drops a wrong one", () => {
+	const statParams = (filter) => {
+		const href = statHref({ ...DEFAULT, ...filter });
+		return Object.fromEntries(new URL(href, 'http://x').searchParams);
+	};
+	assert.deepEqual(statParams({ era: '바로크' }), { era: '바로크' });
+	assert.equal(statHref({ ...DEFAULT, era: '바로크' }), '/stat?era=%EB%B0%94%EB%A1%9C%ED%81%AC');
+	assert.deepEqual(statParams({ era: '미상' }), { era: '미상' });
+	assert.deepEqual(statParams({ requested: 'false' }), { requested: 'false' });
+	// 시대·신청곡은 기간과 지기 뒤에 온다.
+	assert.equal(
+		statHref({ ...DEFAULT, period: 'all', userId: '7', era: '고전', requested: 'false' }),
+		'/stat?period=all&scope=individual&user_id=7&era=%EA%B3%A0%EC%A0%84&requested=false'
+	);
+	// 모든 시대('')와 신청곡 포함('')은 URL에 남기지 않고, 틀린 값은 통계에 넘기지 않는다.
+	assert.deepEqual(statParams({ era: '', requested: '' }), {});
+	assert.deepEqual(statParams({ era: 'nope', requested: 'maybe' }), {});
+	assert.deepEqual(statParams({ era: 'nope', requested: 'true' }), { requested: 'true' });
 });
 
 test('plays/ gets the period as dates or a 학기', () => {
