@@ -15,6 +15,7 @@ import {
 	mixSubtitle,
 	rankChangeTable,
 	previousRankHrefs,
+	rankedWithin,
 	rankNotes,
 	tieNote,
 	moreRowsText,
@@ -576,6 +577,63 @@ test('previousRankHrefs links only the 지난 학기 cells that are a rank', () 
 	// 지난 학기에 선곡이 없으면 칸이 없다: 링크 없음.
 	const empty = rankChangeTable(now, ranking([], 0), '작곡가');
 	assert.deepEqual(previousRankHrefs(empty, href), []);
+});
+
+// 통계의 앞 학기 목록(limit=all): 1-60 은 2회(공동 1위), 61-200 은 1회(공동 61위). 백엔드는 동점을 이름순으로
+// 놓으므로 100 에서 자른 목록에는 61-100 만 들고, 101-200 은 같은 61위인데 빠진다.
+const fullPrevious = ranking(
+	Array.from({ length: 200 }, (_, k) => [k + 1, `가상 곡 ${k + 1}`, k < 60 ? 2 : 1])
+);
+const tiedNow = ranking([
+	[80, '가상 곡 80', 3],
+	[150, '가상 곡 150', 3],
+	[10, '가상 곡 10', 2],
+	[201, '새 가상 곡', 2]
+]);
+
+test('rankChangeTable with the full previous list and Infinity gives every tied row its rank', () => {
+	// 100 행에서 잘린 목록(오늘): 150 은 80 과 동점인데 '100위 밖', 틀지 않은 곡도 '100위 밖'.
+	const cut = { ...fullPrevious, values: fullPrevious.values.slice(0, 100) };
+	cut.items = fullPrevious.items.slice(0, 100);
+	assert.deepEqual(
+		rankChangeTable(tiedNow, cut, '곡', 100).rows.map((row) => row[3]),
+		['61위', '100위 밖', '1위', '100위 밖']
+	);
+	// 모든 행과 Infinity: 동점은 100번째 행 앞뒤 모두 61위, 없는 곡은 '없음'.
+	assert.deepEqual(
+		rankChangeTable(tiedNow, fullPrevious, '곡', Infinity).rows.map((row) => row[3]),
+		['61위', '61위', '1위', '없음']
+	);
+	// 처음 튼 곡이면 '첫 선곡'.
+	const table = rankChangeTable(tiedNow, fullPrevious, '곡', Infinity, new Set([201]));
+	assert.deepEqual(
+		table.rows.map((row) => row[3]),
+		['61위', '61위', '1위', '첫 선곡']
+	);
+	assert.deepEqual(rankNotes(table), [
+		'지난 학기 61위',
+		'지난 학기 61위',
+		'지난 학기 1위',
+		'지난 학기 첫 선곡'
+	]);
+});
+
+test('rankedWithin says which rows are among the first cap rows of the previous list', () => {
+	assert.deepEqual(rankedWithin(tiedNow, fullPrevious, 100), [true, false, true, false]);
+	assert.deepEqual(rankedWithin(tiedNow, fullPrevious, Infinity), [true, true, true, false]);
+	assert.deepEqual(rankedWithin(tiedNow, null, 100), []);
+	assert.deepEqual(rankedWithin(null, fullPrevious, 100), []);
+});
+
+test('previousRankHrefs links a rank only for a row the previous table shows', () => {
+	const href = '/stat?semester_id=11&view=table#works';
+	const table = rankChangeTable(tiedNow, fullPrevious, '곡', Infinity);
+	const shown = rankedWithin(tiedNow, fullPrevious, 100);
+	// 150 의 61위는 지난 학기 표(100 행)에 없다: 글자. '없음'은 여전히 글자.
+	assert.deepEqual(previousRankHrefs(table, href, shown), [href, null, href, null]);
+	// 셋째 인자가 없으면 지금처럼 순위인 칸 모두.
+	assert.deepEqual(previousRankHrefs(table, href), [href, href, href, null]);
+	assert.deepEqual(previousRankHrefs(table, href, null), [href, href, href, null]);
 });
 
 test('previousRankHrefs is empty without a 지난 학기 column', () => {

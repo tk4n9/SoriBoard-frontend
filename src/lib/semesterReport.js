@@ -393,7 +393,8 @@ export function mixTable(current, previous, nameHeader) {
 // 상위 10 표(순위, 이름, 횟수)에 지난 학기 칸: 그 행의 지난 학기 목록에서의 순위(순위 칸처럼
 // 같은 횟수는 같은 순위). limit 은 지난 학기 목록을 부른 길이다(학기 결산·통계는 WORKS_LIMIT 100,
 // 작곡가 페이지는 10). 목록에 없는 행은, 목록이 limit 보다 짧으면(잘리지 않았으면) 그 학기에
-// 틀지 않은 것이므로 '없음', limit 에서 잘렸으면 '10위 밖'처럼 '<limit>위 밖'.
+// 틀지 않은 것이므로 '없음', limit 에서 잘렸으면 '10위 밖'처럼 '<limit>위 밖'. 앞 학기의 목록을 모두 받았으면
+// (통계는 limit=all) limit 을 Infinity 로 준다: 동점인 행은 모두 같은 순위이고, 없는 행은 늘 '없음'이다.
 // firstIds(이 기간에 클럽에서 처음 튼 대상의 id)에 들면 둘 대신 '첫 선곡'.
 // 지난 학기에 선곡은 있었는데 이 목록이 비었으면(예: 지휘자가 있는 곡을 틀지 않음) '—'.
 // 이름이 아니라 id 로 맞춘다(이름이 같은 다른 대상). 지난 학기가 없거나 받지 못하면(null), 또는
@@ -426,17 +427,36 @@ export function rankChangeTable(current, previous, nameHeader, limit = 10, first
 }
 
 // rankChangeTable 의 지난 학기 칸 링크: 행마다, 그 칸이 순위('3위', '23위')면 href(통계의 지난 학기 표),
-// 아니면('없음', '100위 밖', '첫 선곡', '—') null. 마지막 열이 '지난 학기'가 아니면(지난 학기 없음) [].
+// 아니면('없음', '10위 밖', '첫 선곡', '—') null. 마지막 열이 '지난 학기'가 아니면(지난 학기 없음) [].
+// shown(행마다 참·거짓, rankedWithin)을 주면 참인 행의 순위만 링크다: 지난 학기 표가 싣는 행(상위 100)에
+// 든 대상만 링크가 그 행에 닿는다. '140위'처럼 그 밖의 순위는 글자.
 /**
  * @param {import('./statTable.js').Table | null} table
  * @param {string} href
+ * @param {boolean[] | null} [shown]
  * @returns {(string | null)[]}
  */
-export function previousRankHrefs(table, href) {
+export function previousRankHrefs(table, href, shown = null) {
 	if (!table) return [];
 	const last = table.columns.length - 1;
 	if (table.columns[last]?.name !== '지난 학기') return [];
-	return table.rows.map((row) => (/^\d+위$/.test(String(row[last])) ? href : null));
+	return table.rows.map((row, i) =>
+		/^\d+위$/.test(String(row[last])) && (!shown || shown[i]) ? href : null
+	);
+}
+
+// 이번 목록(current)의 행마다, 그 대상(id)이 앞 학기 목록(previous)의 처음 cap 행에 드는지. 통계의 지난 학기
+// 표는 cap(WORKS_LIMIT)행까지 싣는다(previousRankHrefs 의 shown). 앞 학기 목록이 없으면 [].
+/**
+ * @param {{ items: { id: number }[] } | null | undefined} current
+ * @param {{ items: { id: number }[] } | null | undefined} previous
+ * @param {number} cap
+ * @returns {boolean[]}
+ */
+export function rankedWithin(current, previous, cap) {
+	if (!current || !previous) return [];
+	const shown = new Set(previous.items.slice(0, cap).map((item) => item.id));
+	return current.items.map((item) => shown.has(item.id));
 }
 
 // 상위 10 표가 동점을 자르면 표 아래에 적는 말: 보인 마지막 행(shown 번째)과 횟수가 같은데 표에

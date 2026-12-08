@@ -116,6 +116,7 @@
 		mixTable,
 		rankChangeTable,
 		previousRankHrefs,
+		rankedWithin,
 		rankNotes,
 		chartTieNote,
 		firstIdSet,
@@ -307,7 +308,7 @@
 	}
 
 	// 순위 카드의 차트 길이. 이번 기간은 표로 보기·CSV에 모두 싣도록 백엔드의 상한(WORKS_LIMIT, 100)까지
-	// 부르고, 앞 학기도 그만큼 불러 표의 지난 학기 칸에 상위 100 안의 순위를 그대로 적는다('23위').
+	// 부르고, 앞 학기는 모두(limit=all) 불러 표의 지난 학기 칸에 참 순위를 적는다('23위', '140위').
 	const LIMITS = { composers: 12, soloists: 12, conductors: 10, orchestras: 10, works: 10 };
 	// 카드는 따로 불러오고, 실패하면 그 카드에만 오류를 띄운다. 요청 하나가 여러 카드를 그릴 수 있다:
 	// 시대·장르별 분포와 선곡 다양성의 칸은 따로 부르지 않고 다양성 응답으로 그린다(statCards.js).
@@ -479,7 +480,8 @@
 	// 앞 학기의 요청이 하나라도 실패하면 KPI 칸 아래에 그 학기를 밝히고, 실패한 요청만 다시 부르게 한다.
 	// 시대·장르의 표도 앞 학기의 비율과 견준다(학기 결산의 mixTable). 실패하면 그 표만 지금과 같다.
 	// 선곡 다양성의 칸도 앞 학기의 다양성 응답과 견준다(summary 는 버킷과 무관하므로 월별로 부른다).
-	// 많이 튼 표에는 앞 학기 상위 100(WORKS_LIMIT)에서의 순위를 붙인다(학기 결산의 rankChangeTable).
+	// 많이 튼 표에는 앞 학기의 모든 행(limit=all)에서의 순위를 붙인다(학기 결산의 rankChangeTable): 동점은 같은
+	// 순위이고, 목록에 없으면 '없음'이다.
 	// 처음 튼 작곡가·곡의 부제에는 앞 학기에 처음 튼 수를 붙인다(같은 firsts 를 kind 별로 부른다).
 	// 많이 튼 독주자·지휘자·오케스트라의 지난 학기 칸은 이 기간에 클럽에서 처음 튼 행을 '첫 선곡'으로 적는다:
 	// 그 목록(firsts 의 kind=player·conductor·orchestra)은 앞 학기가 아닌 이 보기의 기간으로, 지난 학기 칸이 있을
@@ -544,7 +546,7 @@
 		clubComposers: {
 			endpoint: 'composers',
 			withMember: false,
-			extra: { limit: WORKS_LIMIT },
+			extra: { limit: 'all' },
 			apply: (result) => (previousClubComposers = result)
 		},
 		diversity: {
@@ -570,7 +572,7 @@
 				key,
 				{
 					apply: (result) => (previousRanks = { ...previousRanks, [key]: result }),
-					extra: { limit: WORKS_LIMIT }
+					extra: { limit: 'all' }
 				}
 			])
 		)
@@ -1261,9 +1263,10 @@
 	// 취향: 지기의 작곡가 가운데 같은 기간 클럽보다 비중이 큰 작곡가와 그 배율(statTaste.js, 개인 범위만).
 	$: taste = composers && data.clubComposers ? tasteComposers(composers, data.clubComposers) : null;
 	// 앞 학기가 있으면 같은 작곡가의 지난 학기 배율(표의 '지난 학기' 열, 툴팁, CSV). 둘 중 하나라도 없으면 null.
+	// 앞 학기의 목록은 모두 받으므로(limit=all) 잘리지 않는다(Infinity): 지기가 틀지 않은 작곡가는 '없음'.
 	$: tastePrev =
 		scope === 'individual'
-			? tastePrevious(taste, previousRanks.composers, previousClubComposers)
+			? tastePrevious(taste, previousRanks.composers, previousClubComposers, Infinity)
 			: null;
 	$: tasteOpt =
 		taste &&
@@ -1362,7 +1365,8 @@
 	$: genreTable =
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
-	// 많이 튼 표도 같다: 순위·이름·횟수(앞 학기가 있으면 지난 학기 열까지).
+	// 많이 튼 표도 같다: 순위·이름·횟수(앞 학기가 있으면 지난 학기 열까지). 앞 학기의 목록은 모두 받으므로
+	// limit 은 Infinity: 목록에 없는 행은 '100위 밖'이 아니라 '없음'이다.
 	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 기간에 처음 튼 행을 '첫 선곡'으로 적는다
 	// (독주자·지휘자·오케스트라의 목록은 firstPerformers).
 	$: composerTable =
@@ -1371,7 +1375,7 @@
 			composers,
 			previousRanks.composers,
 			'작곡가',
-			WORKS_LIMIT,
+			Infinity,
 			firstIdSet(firstComposers)
 		);
 	$: soloistTable =
@@ -1380,7 +1384,7 @@
 			soloists,
 			previousRanks.soloists,
 			'연주자',
-			WORKS_LIMIT,
+			Infinity,
 			firstIdSet(firstPerformers.soloists)
 		);
 	$: conductorTable =
@@ -1389,7 +1393,7 @@
 			conductors,
 			previousRanks.conductors,
 			'지휘자',
-			WORKS_LIMIT,
+			Infinity,
 			firstIdSet(firstPerformers.conductors)
 		);
 	$: orchestraTable =
@@ -1398,11 +1402,11 @@
 			orchestras,
 			previousRanks.orchestras,
 			'오케스트라',
-			WORKS_LIMIT,
+			Infinity,
 			firstIdSet(firstPerformers.orchestras)
 		);
 	$: worksTable =
-		works && rankChangeTable(works, previousRanks.works, '곡', WORKS_LIMIT, firstIdSet(firstWorks));
+		works && rankChangeTable(works, previousRanks.works, '곡', Infinity, firstIdSet(firstWorks));
 	// 많이 튼 표의 지난 학기 칸('23위')은 그 순위를 센 앞 학기(previousTarget)를 같은 보기(범위·지기·견습,
 	// 처음 튼 '많이 튼 순')와 모든 차트 표로 보기로 연다. 같은 기간(previousSpan)으로 셌으면 그 날짜의 직접 지정으로
 	// 연다. previousTarget 은 $: 가 부르는 loadPreviousSummary 가 바꾸므로, 순위(previousRanks)가 올 때 다시 만든다.
@@ -1429,12 +1433,20 @@
 						: `지난 학기(${semesterLabel(previousTarget)})`
 				}
 			: null;
-	// 순위인 칸만 같은 카드의 표(#composers)로 가는 링크다(없음·100위 밖·첫 선곡은 글자). 같은 페이지 안에서 연다(afterNavigate).
-	const previousCellLinks = (table, key, title, link) =>
+	// 순위인 칸만 같은 카드의 표(#composers)로 가는 링크다(없음·첫 선곡은 글자). 같은 페이지 안에서 연다(afterNavigate).
+	// 지난 학기의 표는 WORKS_LIMIT 행까지 실으므로, 그 안에 든 행(previousShown)의 순위만 링크다('140위'는 글자).
+	$: previousShown = {
+		composers: rankedWithin(composers, previousRanks.composers, WORKS_LIMIT),
+		soloists: rankedWithin(soloists, previousRanks.soloists, WORKS_LIMIT),
+		conductors: rankedWithin(conductors, previousRanks.conductors, WORKS_LIMIT),
+		orchestras: rankedWithin(orchestras, previousRanks.orchestras, WORKS_LIMIT),
+		works: rankedWithin(works, previousRanks.works, WORKS_LIMIT)
+	};
+	const previousCellLinks = (table, key, title, link, shown) =>
 		table && link
 			? {
 					[table.columns.length - 1]: {
-						hrefs: previousRankHrefs(table, cardHref(link.href, key)),
+						hrefs: previousRankHrefs(table, cardHref(link.href, key), shown[key]),
 						title: `${link.label}의 ${title} 표 보기`
 					}
 				}
@@ -1995,7 +2007,13 @@
 					on:itemclick={(e) => openBar('composers', e)}
 					on:rowselect={(e) => openDrill('composers', e.detail)}
 					table={composerTable}
-					cellLinks={previousCellLinks(composerTable, 'composers', '많이 튼 작곡가', previousLink)}
+					cellLinks={previousCellLinks(
+						composerTable,
+						'composers',
+						'많이 튼 작곡가',
+						previousLink,
+						previousShown
+					)}
 					csv={composerTable && tableCsv(composerTable)}
 					csvHeaders={['작곡가', '횟수']}
 				/>
@@ -2021,7 +2039,13 @@
 					on:itemclick={(e) => openBar('soloists', e)}
 					on:rowselect={(e) => openDrill('soloists', e.detail)}
 					table={soloistTable}
-					cellLinks={previousCellLinks(soloistTable, 'soloists', '많이 튼 독주자', previousLink)}
+					cellLinks={previousCellLinks(
+						soloistTable,
+						'soloists',
+						'많이 튼 독주자',
+						previousLink,
+						previousShown
+					)}
 					csv={soloistTable && tableCsv(soloistTable)}
 					csvHeaders={['연주자', '횟수']}
 				/>
@@ -2054,7 +2078,8 @@
 						conductorTable,
 						'conductors',
 						'많이 튼 지휘자',
-						previousLink
+						previousLink,
+						previousShown
 					)}
 					csv={conductorTable && tableCsv(conductorTable)}
 					csvHeaders={['지휘자', '횟수']}
@@ -2088,7 +2113,8 @@
 						orchestraTable,
 						'orchestras',
 						'많이 튼 오케스트라',
-						previousLink
+						previousLink,
+						previousShown
 					)}
 					csv={orchestraTable && tableCsv(orchestraTable)}
 					csvHeaders={['오케스트라', '횟수']}
@@ -2168,7 +2194,13 @@
 					links={worksLinks}
 					on:itemclick={openWork}
 					table={worksTable}
-					cellLinks={previousCellLinks(worksTable, 'works', '많이 튼 곡', previousLink)}
+					cellLinks={previousCellLinks(
+						worksTable,
+						'works',
+						'많이 튼 곡',
+						previousLink,
+						previousShown
+					)}
 					csv={worksTable && tableCsv(worksTable)}
 					csvHeaders={['곡', '횟수']}
 				/>

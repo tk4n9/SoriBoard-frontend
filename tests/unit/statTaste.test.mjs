@@ -285,6 +285,17 @@ test('없음 when the 지기 did not play the composer and the list is complete'
 	assert.deepEqual(previous, [{ cell: '없음', ratio: null }]);
 });
 
+test('없음 for a composer missing from a full previous list of 100 rows or more (Infinity)', () => {
+	// 통계는 지난 학기의 지기 목록을 모두(limit=all) 받는다: 120 명이어도 잘리지 않았다.
+	const full = envelope(
+		1000,
+		Array.from({ length: 120 }, (_, i) => [/** @type {number} */ (100 + i), `가상 ${i}`, 5])
+	);
+	assert.deepEqual(tastePrevious(thisTaste, full, club, Infinity), [{ cell: '없음', ratio: null }]);
+	// limit 을 주지 않으면(WORKS_LIMIT) 120 행은 잘린 목록으로 읽는다.
+	assert.deepEqual(tastePrevious(thisTaste, full, club), [{ cell: '—', ratio: null }]);
+});
+
 test('— when the ratio cannot be computed', () => {
 	// 지기의 목록이 WORKS_LIMIT 에서 잘렸는데 없다.
 	const capped = envelope(
