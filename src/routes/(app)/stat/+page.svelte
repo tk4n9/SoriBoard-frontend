@@ -914,21 +914,26 @@
 			if (requests.isLatest(key, id)) console.error(`통계 로딩 실패 (drill ${key})`, e);
 		}
 	}
+	// 시대·신청곡 필터도 통계의 빈 보기처럼 말에 넣고 '모든 시대에서 보기'·'신청곡 포함해 보기'를 보인다.
 	$: drillEmpty = emptyPeriodState(
 		{
 			wholePeriod: period === ALL,
 			wholeRecord,
 			individual: scope === 'individual',
-			includeMentees
+			includeMentees,
+			era: eraName,
+			requested
 		},
 		drillEmptyClub,
 		drillEmptyMentee,
 		drillEmptyWhole
 	);
-	// 패널의 넓히는 단추: 통계의 빈 보기의 단추(widenMentees·widenPeriod·widenScope)와 같은 보기로 바꾼다.
-	// 패널은 같은 대상으로 다시 불러온다(drill 은 그대로). 포커스는 패널이 먼저 자기로 옮긴다.
+	// 패널의 넓히는 단추: 통계의 빈 보기의 단추(widenEra·widenRequested·widenMentees·widenPeriod·widenScope)와
+	// 같은 보기로 바꾼다. 패널은 같은 대상으로 다시 불러온다(drill 은 그대로). 포커스는 패널이 먼저 자기로 옮긴다.
 	function onDrillWiden(e) {
-		if (e.detail === 'mentees') onMemberChange({ detail: { userId, includeMentees: true } });
+		if (e.detail === 'era') onEraChange({ currentTarget: { value: '' } });
+		else if (e.detail === 'requested') onRequestedChange({ currentTarget: { value: '' } });
+		else if (e.detail === 'mentees') onMemberChange({ detail: { userId, includeMentees: true } });
 		else if (e.detail === 'period') onPeriodChange({ detail: ALL });
 		else if (e.detail === 'scope') onScopeChange({ detail: 'all' });
 	}
@@ -2278,6 +2283,8 @@
 						workLink={drillWorkLink}
 						emptyText={drillEmpty.text.replace(/\.$/, '')}
 						widen={{
+							era: drillEmpty.widenEra,
+							requested: drillEmpty.widenRequested,
 							mentees: drillEmpty.widenMentees,
 							period: drillEmpty.widenPeriod,
 							scope: drillEmpty.widenScope
