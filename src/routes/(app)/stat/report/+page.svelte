@@ -92,7 +92,7 @@
 		genrePair,
 		monthlyTable
 	} from '$lib/semesterReport.js';
-	import { catalogEraHref, eraCatalogLinks, UNKNOWN_ERA } from '$lib/composerCatalog.js';
+	import { catalogEraHref, ERAS, eraCatalogLinks, UNKNOWN_ERA } from '$lib/composerCatalog.js';
 	import {
 		tasteComposers,
 		tasteTable,
@@ -916,18 +916,50 @@
 		// 통계의 시대별 분포 카드와 같은 경고: 이번 학기의 시대 미상이 20%를 넘으면 그 비율(표의 '미상' 칸과 같은 수)
 		note: key === 'eras' ? unknownEraNote(pair?.current) : '',
 		links: [],
-		linkTitle: ''
+		linkTitle: '',
+		cellLinks: {}
 	});
 	// 통계처럼 시대 표의 이름은 작곡가 정리의 그 시대로 간다(지난 학기에만 있는 행도). ERAS 밖의 이름은 글자 그대로.
-	const withEraLinks = (card) => ({
-		...card,
-		links: card.table ? eraCatalogLinks(card.table.rows.map((row) => row[0])) : [],
-		linkTitle: '작곡가 정리에서 이 시대의 작곡가 보기 (모든 기간)'
-	});
+	// 횟수는 총 선곡 칸처럼 이 학기(개인이면 그 지기·견습 포함)의 선곡 기록에서 그 시대만(?era=)으로 간다.
+	// 행은 지난 학기의 이름도 합친 표의 것: 이 학기에 0곡(지난 학기에만 있는 행)이거나 ERAS 밖이면 글자 그대로.
+	// filter 는 historyFilter: 학기 목록을 불러오는 중(null)이면 링크가 없다.
+	const withEraLinks = (card, filter) => {
+		const counts = new Map(
+			card.pair?.current.labels.map((label, i) => [label, card.pair.current.values[i]])
+		);
+		return {
+			...card,
+			links: card.table ? eraCatalogLinks(card.table.rows.map((row) => row[0])) : [],
+			linkTitle: '작곡가 정리에서 이 시대의 작곡가 보기 (모든 기간)',
+			cellLinks:
+				card.table && filter
+					? {
+							1: {
+								hrefs: card.table.rows.map(([label]) =>
+									counts.get(label) > 0 && ERAS.includes(label)
+										? historyHref({ ...filter, era: label })
+										: null
+								),
+								title: '이 시대의 선곡 보기'
+							}
+						}
+					: {}
+		};
+	};
 	// 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 부제에 '지난 학기 총 0곡'을 쓰지 않는다.
 	$: mixCards = [
 		withEraLinks(
-			mixCard('eras', 'diversity', '시대별 분포', eras, '시대', label, previousLabel, previousEmpty)
+			mixCard(
+				'eras',
+				'diversity',
+				'시대별 분포',
+				eras,
+				'시대',
+				label,
+				previousLabel,
+				previousEmpty
+			),
+			historyFilter
 		),
 		mixCard(
 			'genres',
@@ -1525,6 +1557,7 @@
 										table={card.table}
 										links={card.links}
 										linkTitle={card.linkTitle}
+										cellLinks={card.cellLinks}
 										labelledby={`report-${card.key}`}
 										describedby={`report-${card.key}-sub`}
 									/>
