@@ -41,6 +41,7 @@
 		comparesWithPrevious,
 		noPreviousPlaysText,
 		rankChangeTable,
+		firstIdSet,
 		rankNotes,
 		chartTieNote,
 		mixTable,
@@ -687,6 +688,16 @@
 	let previousClubSummary = null; // 지기를 고르면: 앞 학기 클럽 전체의 이 작곡가 요약(지난 학기의 몫)
 	/** @type {Record<string, any>} 앞 학기의 독주자·지휘자·오케스트라 목록(LIMITS 의 키) */
 	let previousRanks = {};
+	// 독주자·지휘자·오케스트라 표의 지난 학기 칸은 이 기간에 클럽에서 처음 튼 행을 '첫 선곡'으로 적는다(통계와
+	// 같다). 그 목록(firsts 의 kind)은 앞 학기가 아닌 이 보기의 기간·지기로, 지난 학기를 부를 때만 묻는다.
+	// 실패하면 조용히 둔다: 표는 '없음' 그대로이고 오류 줄도 없다(previousFailed 에 넣지 않는다).
+	const FIRST_PERFORMER_KINDS = {
+		soloists: 'player',
+		conductors: 'conductor',
+		orchestras: 'orchestra'
+	};
+	/** @type {Record<string, any>} 순위 카드(LIMITS 의 키)별 이 기간에 처음 튼 목록 */
+	let firstPerformers = {};
 	let previousWorks = null; // 앞 학기의 곡 목록
 	let previousGenres = null; // 앞 학기의 장르별 분포
 	let previousFirstWorks = null; // 앞 학기에 처음 튼 곡
@@ -801,6 +812,23 @@
 			previousRankFailed = true;
 		}
 	}
+	// 이 보기의 기간에 처음 튼 연주자·지휘자·오케스트라(askPrevious 와 달리 기간을 바꾸지 않는다).
+	async function askFirstPerformers(key) {
+		const gen = previousGeneration;
+		const kind = FIRST_PERFORMER_KINDS[key];
+		try {
+			const result = await getJson(
+				'firsts',
+				previousComposerId,
+				{ kind },
+				true,
+				previousAbort.signal
+			);
+			if (gen === previousGeneration) firstPerformers = { ...firstPerformers, [key]: result };
+		} catch (e) {
+			if (gen === previousGeneration) console.error(`작곡가 통계 로딩 실패 (처음 튼 ${kind})`, e);
+		}
+	}
 	async function loadPreviousSummary() {
 		const id = readComposerId($page.params.id);
 		++previousGeneration;
@@ -820,6 +848,7 @@
 		previousSummary = null;
 		previousClubSummary = null;
 		previousRanks = {};
+		firstPerformers = {};
 		previousWorks = null;
 		previousGenres = null;
 		previousFirstWorks = null;
@@ -831,6 +860,7 @@
 			...Object.keys(previousRequests)
 				.filter((key) => key !== 'clubSummary' || userId)
 				.map(askPrevious),
+			...Object.keys(FIRST_PERFORMER_KINDS).map(askFirstPerformers),
 			loadPreviousRank(previousGeneration)
 		]);
 	}
@@ -990,12 +1020,34 @@
 		);
 	$: genreOpt = genres && eraPieOption(genres, '장르별 분포', subtitleFor(genres));
 	// 표로 보기와 CSV 저장은 같은 표다(순위·이름·횟수, 학기를 고르면 지난 학기).
+	// 이 기간에 클럽에서 처음 튼 행은 지난 학기 칸에 '첫 선곡'(firstPerformers, 통계와 같다).
 	$: soloistTable =
-		soloists && rankChangeTable(soloists, previousRanks.soloists, '연주자', WORKS_LIMIT);
+		soloists &&
+		rankChangeTable(
+			soloists,
+			previousRanks.soloists,
+			'연주자',
+			WORKS_LIMIT,
+			firstIdSet(firstPerformers.soloists)
+		);
 	$: conductorTable =
-		conductors && rankChangeTable(conductors, previousRanks.conductors, '지휘자', WORKS_LIMIT);
+		conductors &&
+		rankChangeTable(
+			conductors,
+			previousRanks.conductors,
+			'지휘자',
+			WORKS_LIMIT,
+			firstIdSet(firstPerformers.conductors)
+		);
 	$: orchestraTable =
-		orchestras && rankChangeTable(orchestras, previousRanks.orchestras, '오케스트라', WORKS_LIMIT);
+		orchestras &&
+		rankChangeTable(
+			orchestras,
+			previousRanks.orchestras,
+			'오케스트라',
+			WORKS_LIMIT,
+			firstIdSet(firstPerformers.orchestras)
+		);
 	// 장르는 장르·횟수·비율(학기를 고르면 지난 학기·변화까지, 통계와 같다).
 	$: genreTable =
 		genres &&
