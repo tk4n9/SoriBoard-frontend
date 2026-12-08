@@ -550,6 +550,12 @@
 		requested = '';
 		apply();
 	}
+	// 빈 목록에서 시대 필터만 푼다. 시대 select 로 모든 시대를 고른 것과 같다(URL 에서 era 가 빠진다).
+	function widenEra(e) {
+		if (document.activeElement === e.currentTarget) listCard?.focus();
+		era = '';
+		apply();
+	}
 	function onMemberChange(e) {
 		userId = e.detail.userId;
 		includeMentees = e.detail.includeMentees;
@@ -690,12 +696,15 @@
 		menteeCount,
 		wholeCount
 	);
+	// '모든 시대에서 찾기': 시대를 골랐으면 보인다. 시작하지 않은 학기면 '신청곡 포함해 찾기'처럼 보이지 않는다.
+	$: showWidenEra = !!era && !(upcoming && period !== ALL);
 	// 인쇄본에만: 불러온 행만 실린다는 말('n / N'과 더 보기·모두 보기가 보일 때와 같은 조건).
 	$: printNote = hasMore ? partialPrintText(rows.length, count) : '';
-	// 탭 제목: id 필터(이름을 찾기 전에는 '작곡가 #12'), 지기, 기간(이번 학기는 빼고).
-	// 검색어와 신청곡은 넣지 않는다: '가상 작곡가 D · 전체 기간 · 선곡 기록'.
+	// 탭 제목: id 필터(이름을 찾기 전에는 '작곡가 #12'), 시대(모든 시대는 빼고), 지기, 기간(이번 학기는 빼고).
+	// 검색어와 신청곡은 넣지 않는다: '가상 작곡가 D · 시대 미상 · 전체 기간 · 선곡 기록'.
 	$: tabTitle = pageTitle(
 		...targets.map((t) => targetNames[t.param] || targetText(t, null)),
+		eraText(era),
 		memberFileText({ userId, name: userName, includeMentees }),
 		periodTitle({ period, start: customStart, end: customEnd }, semesters),
 		'선곡 기록'
@@ -905,6 +914,11 @@
 				{#if emptyList.widenRequested}
 					<button class="tool-btn" on:click={widenRequested} title="신청곡 필터만 풀어 다시 찾기"
 						>신청곡 포함해 찾기</button
+					>
+				{/if}
+				{#if showWidenEra}
+					<button class="tool-btn" on:click={widenEra} title="시대 필터만 풀어 다시 찾기"
+						>모든 시대에서 찾기</button
 					>
 				{/if}
 			</div>
