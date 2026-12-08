@@ -131,20 +131,24 @@ export function withPreviousFailure(status, label) {
 // 개인에서는 그 지기의 선곡만 센 요약이므로 이 지기가 튼 곡이 없다고 한다. 견습 포함은 그 지기가 견습으로 든
 // 타임도 세므로 '지기·견습으로'라고 한다(학기 결산의 reportEmptyText 와 같은 말).
 // 아직 시작하지 않은 학기(upcoming)면 전체·개인 모두 그렇다고만 한다(선곡 기록의 emptyListText 와 같은 말).
+// 시대 하나로 좁힌 보기(era, 그 시대의 이름: '중세', '시대 미상')면 그 시대의 선곡이 없다고 한다:
+// '이 기간에는 중세 선곡이 없습니다.', 개인 '이 기간에는 이 지기가 튼 중세 곡이 없습니다.'. '' 이면 위의 말 그대로다.
 /**
- * @param {{ wholePeriod: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean }} view
+ * @param {{ wholePeriod: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string }} view
  * @returns {string}
  */
 export function emptyPeriodText({
 	wholePeriod,
 	individual,
 	includeMentees = false,
-	upcoming = false
+	upcoming = false,
+	era = ''
 }) {
 	if (upcoming) return '아직 시작하지 않은 학기입니다.';
 	const when = wholePeriod ? '아직' : '이 기간에는';
-	if (!individual) return `${when} 선곡이 없습니다.`;
-	return `${when} 이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}튼 곡이 없습니다.`;
+	const what = era ? `${era} ` : '';
+	if (!individual) return `${when} ${what}선곡이 없습니다.`;
+	return `${when} 이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}튼 ${what}곡이 없습니다.`;
 }
 
 // 선곡이 없는 기간의 말과, 그 옆에 보일 넓히는 단추(작곡가 페이지의 composerEmptyText 와 같다).
@@ -159,20 +163,25 @@ export function emptyPeriodText({
 // 모르면(불러오는 중·실패) 위의 말과 단추 그대로이고, 기간이 이미 전체 기록이면 그 수는 쓰지 않는다.
 // 아직 시작하지 않은 학기(upcoming)면 아무도 틀 수 없었으므로 '아직 시작하지 않은 학기입니다'에
 // '· 전체 기간 N곡'만 위의 규칙대로 붙이고, '전체 통계 보기'·'견습 포함해 보기'는 보이지 않는다.
+// 시대 하나로 좁힌 보기(era)면 말이 그 시대를 말하고(emptyPeriodText), '모든 시대에서 보기'(widenEra)를 다른
+// 단추보다 먼저 보인다: 그 시대만 없는 것이 가장 흔한 까닭이다. 수는 붙이지 않고(선곡 기록의 '모든 시대에서
+// 찾기'와 같다), 다른 단추가 없어도(전체 기간, 그 시대를 아무도 틀지 않았을 때) 보인다. 아직 시작하지 않은
+// 학기면 아무것도 틀 수 없었으므로 보이지 않는다. 견습·전체 기간·클럽의 수는 페이지가 같은 시대로 센 것이다.
 /**
- * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean }} view
+ * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string }} view
  * @param {number | null | undefined} clubCount 같은 기간(지기 없이) 클럽의 총 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 이 지기의 견습 포함 총 선곡 수
  * @param {number | null | undefined} [wholeCount] 기간 없이 같은 보기의 총 선곡 수
- * @returns {{ text: string, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
+ * @returns {{ text: string, widenEra: boolean, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
  */
 export function emptyPeriodState(
-	{ wholePeriod, wholeRecord, individual, includeMentees, upcoming = false },
+	{ wholePeriod, wholeRecord, individual, includeMentees, upcoming = false, era = '' },
 	clubCount,
 	menteeCount,
 	wholeCount
 ) {
-	const plain = emptyPeriodText({ wholePeriod, individual, includeMentees, upcoming });
+	const plain = emptyPeriodText({ wholePeriod, individual, includeMentees, upcoming, era });
+	const widenEra = !!era && !upcoming;
 	const widenPeriod = !wholeRecord && wholeCount !== 0;
 	const widenScope = !upcoming && individual && clubCount !== 0;
 	const widenMentees =
@@ -191,11 +200,12 @@ export function emptyPeriodState(
 	if (widenScope && typeof clubCount === 'number')
 		return {
 			text: `${text.replace(/\.$/, '')} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
+			widenEra,
 			widenPeriod,
 			widenScope,
 			widenMentees
 		};
-	return { text, widenPeriod, widenScope, widenMentees };
+	return { text, widenEra, widenPeriod, widenScope, widenMentees };
 }
 
 // 선곡이 없는 기간이면 로드 상태 대신 카드 대신 보이는 말을 한다(카드는 보이지 않으므로 그 실패도 말하지 않는다).

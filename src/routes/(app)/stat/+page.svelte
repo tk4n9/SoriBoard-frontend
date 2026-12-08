@@ -357,13 +357,15 @@
 	// 기간이 전체 기록이 아니면 기간 없이 같은 보기의 총 선곡(wholeSummary)도 붙인다.
 	$: wholeRecord = period === ALL || (period === CUSTOM && !customStart && !customEnd);
 	// 아직 시작하지 않은 학기(머리말의 '시작 전', upcoming)면 전체·개인 모두 그렇다고만 한다.
+	// 시대를 골랐으면 말이 그 시대를 말하고 '모든 시대에서 보기'를 먼저 보인다(eraName, 시대 미상은 '시대 미상').
 	$: emptyState = emptyPeriodState(
 		{
 			wholePeriod: period === ALL,
 			wholeRecord,
 			individual: scope === 'individual',
 			includeMentees,
-			upcoming: !!upcoming
+			upcoming: !!upcoming,
+			era: eraName
 		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays,
@@ -1087,6 +1089,14 @@
 	// 시대를 고르면 기간을 바꿀 때처럼 모든 카드를 그 시대로 다시 부른다.
 	function onEraChange(e) {
 		era = e.currentTarget.value;
+		syncUrl();
+		loadAll();
+	}
+	// 빈 보기에서 시대 필터만 푼다. 시대 select 로 모든 시대를 고른 것과 같다(URL 에서 era 가 빠진다.
+	// 단추가 사라지므로 포커스는 KPI 칸으로).
+	function widenEra(e) {
+		if (document.activeElement === e.currentTarget) summaryRow?.focus();
+		era = '';
 		syncUrl();
 		loadAll();
 	}
@@ -1864,6 +1874,11 @@
 		{#if empty}
 			<div class="empty-hint">
 				{emptyState.text}
+				{#if emptyState.widenEra}
+					<button class="tool-btn" on:click={widenEra} title="시대 필터만 풀어 다시 보기"
+						>모든 시대에서 보기</button
+					>
+				{/if}
 				{#if emptyState.widenMentees}
 					<button class="tool-btn" on:click={widenMentees} title="견습 포함을 켜고 다시 보기"
 						>견습 포함해 보기</button
