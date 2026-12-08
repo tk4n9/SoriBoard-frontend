@@ -70,6 +70,7 @@
 		mixSubtitle,
 		rankChangeTable,
 		previousRankHrefs,
+		rankedWithin,
 		tieNote,
 		moreRowsText,
 		firstIdSet,
@@ -244,7 +245,7 @@
 				clubComposersError = '불러오지 못했습니다';
 			});
 	}
-	// 취향의 지난 학기 배율(통계와 같다): 지기를 뺀 지난 학기 클럽 전체의 작곡가 상위 100. 지기의 것은 많이 튼
+	// 취향의 지난 학기 배율(통계와 같다): 지기를 뺀 지난 학기 클럽 전체의 작곡가 모두(limit=all). 지기의 것은 많이 튼
 	// 작곡가의 지난 학기 쪽(data.composers.previous, 같은 학기·같은 limit)이다. 이 학기의 클럽을 부를 때 함께
 	// 부르고(지난 학기가 있을 때만), 실패하면 KPI 칸 아래 지난 학기 줄(previousFailed)에 들어 그 줄의 '다시 시도'가
 	// 다시 부른다. 받기 전·실패한 동안 취향 표는 지난 학기 열 없이 그대로다(tastePrevious 가 null).
@@ -252,7 +253,7 @@
 	let previousClubComposersFailed = false;
 	function loadPreviousClubComposers(gen) {
 		previousClubComposersFailed = false;
-		const params = new URLSearchParams({ ...previousPeriodParams(span, previous), ...top100 });
+		const params = new URLSearchParams({ ...previousPeriodParams(span, previous), ...allRows });
 		cachedJson('composers', params, abort.signal)
 			.then((result) => {
 				if (gen === generation) previousClubComposers = result;
@@ -266,7 +267,7 @@
 	// 독주자·지휘자·오케스트라 상위 10 의 '첫 선곡'(작곡가·곡과 같다): 이 학기에 클럽에서 처음 튼 연주자·지휘자·
 	// 오케스트라(stats/firsts 의 kind=player·conductor·orchestra, 이 보기의 지기·견습 포함). 지난 학기 칸이 있을 때만
 	// (previous) 이 학기 것만 부른다(compared 에 넣으면 쓰지 않을 지난 학기 것까지 부른다). 실패하면 조용히 둔다:
-	// 표는 '없음'·'100위 밖' 그대로이고 오류 줄도 지난 학기 줄(previousFailed)도 없다.
+	// 표는 '없음' 그대로이고 오류 줄도 지난 학기 줄(previousFailed)도 없다.
 	const FIRST_PERFORMER_KINDS = {
 		soloists: 'player',
 		conductors: 'conductor',
@@ -288,7 +289,7 @@
 	}
 	const CLUB_UNITS = { total_plays: '곡', sessions: '타임', requested: '곡' };
 	// 요약·상위 10·시대·장르·처음 튼 작곡가·곡은 지난 학기와 견준다(지난 학기가 없으면 previous 는 null).
-	// 지난 학기는 previousExtra 로 부른다(상위 10 은 지난 학기의 상위 100, 아래 compared).
+	// 지난 학기는 previousExtra 로 부른다(상위 10 은 지난 학기의 목록 모두, 아래 compared).
 	// 지난 학기만 실패하면 이 학기만으로 그리고, KPI 칸 아래 줄(previousFailed)이 그렇다고 알린다.
 	// 그 줄의 '다시 시도'(retryPrevious)는 실패한 카드의 지난 학기 쪽만 다시 부른다.
 	// 보기가 바뀌어 끊긴 지난 학기 요청(signal.aborted)은 실패로 적지 않는다(그 짝은 loadCard 가 버린다).
@@ -307,20 +308,21 @@
 		return pair;
 	};
 	// 지난 학기와 견주는 카드의 요청: [엔드포인트, 덧붙일 인자, 지난 학기에 덧붙일 인자(없으면 같은 것)].
-	// 상위 10 은 이 학기와 지난 학기 모두 상위 100(WORKS_LIMIT, 통계와 같은 길이)을 부른다.
-	// 표는 이 학기의 앞 10 행만 싣고, 그 뒤에 10 번째와 같은 횟수가 있으면 표 아래에 적는다(tieNote).
-	// 지난 학기 칸은 그래서 '10위 밖' 대신 '23위'·'없음'을 적는다(rankChangeTable).
+	// 상위 10 은 이 학기의 상위 100(WORKS_LIMIT, 통계와 같은 길이)과 지난 학기의 목록 모두(limit=all, 통계와 같다)를
+	// 부른다. 표는 이 학기의 앞 10 행만 싣고, 그 뒤에 10 번째와 같은 횟수가 있으면 표 아래에 적는다(tieNote).
+	// 지난 학기 칸은 그래서 참 순위를 적는다(rankChangeTable): 동점은 같은 순위('61위'), 목록에 없으면 '없음'.
 	// 시대·장르별 분포는 따로 부르지 않고 다양성 응답의 summary.era·genre 로 그린다(통계처럼).
 	const TOP = 10;
 	const top100 = { limit: String(WORKS_LIMIT) };
+	const allRows = { limit: 'all' };
 	/** @type {Record<string, [string, Record<string, string>?, Record<string, string>?]>} */
 	const compared = {
 		summary: ['summary'],
-		composers: ['composers', top100],
-		soloists: ['soloists', top100],
-		works: ['works', top100],
-		conductors: ['conductors', top100],
-		orchestras: ['orchestras', top100],
+		composers: ['composers', top100, allRows],
+		soloists: ['soloists', top100, allRows],
+		works: ['works', top100, allRows],
+		conductors: ['conductors', top100, allRows],
+		orchestras: ['orchestras', top100, allRows],
 		// 선곡 다양성·시대·장르별 분포는 summary 를, 월별 선곡은 달마다 센 timeline 을 쓴다.
 		diversity: ['diversity', { bucket: 'month' }],
 		firstComposers: ['firsts', { kind: 'composer' }],
@@ -344,9 +346,10 @@
 	$: firstWorks = data.firstWorks?.current;
 	$: previousFirstComposers = data.firstComposers?.previous;
 	$: previousFirstWorks = data.firstWorks?.previous;
-	// 상위 10 은 이 학기의 목록 앞 10 행을 그리고, 지난 학기의 상위 100 과 견준 칸을 붙인다(rankChangeTable).
-	// 표와 이름 링크는 같은 10 행이다. 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 학기에 처음 튼
-	// 행을 '첫 선곡'으로 적는다(독주자·지휘자·오케스트라의 목록은 firstPerformers).
+	// 상위 10 은 이 학기의 목록 앞 10 행을 그리고, 지난 학기의 목록 모두와 견준 칸을 붙인다(rankChangeTable 의
+	// limit 은 Infinity: 목록에 없는 행은 '100위 밖'이 아니라 '없음'이다). 표와 이름 링크는 같은 10 행이다.
+	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 학기에 처음 튼 행을 '첫 선곡'으로 적는다
+	// (독주자·지휘자·오케스트라의 목록은 firstPerformers).
 	$: composers = topOf(data.composers?.current, TOP);
 	$: soloists = topOf(data.soloists?.current, TOP);
 	$: works = topOf(data.works?.current, TOP);
@@ -800,7 +803,7 @@
 						composers,
 						data.composers.previous,
 						'작곡가',
-						WORKS_LIMIT,
+						Infinity,
 						firstIdSet(firstComposers)
 					)
 				: null,
@@ -824,7 +827,7 @@
 						soloists,
 						data.soloists.previous,
 						'연주자',
-						WORKS_LIMIT,
+						Infinity,
 						firstIdSet(firstPerformers.soloists)
 					)
 				: null,
@@ -839,7 +842,7 @@
 			key: 'works',
 			title: '많이 튼 곡',
 			table: works?.labels.length
-				? rankChangeTable(works, data.works.previous, '곡', WORKS_LIMIT, firstIdSet(firstWorks))
+				? rankChangeTable(works, data.works.previous, '곡', Infinity, firstIdSet(firstWorks))
 				: null,
 			links: workLinksOf(works, semesterId, member),
 			note: cutNote(data.works?.current, '곡이', '곡', summary?.works),
@@ -856,7 +859,7 @@
 						conductors,
 						data.conductors.previous,
 						'지휘자',
-						WORKS_LIMIT,
+						Infinity,
 						firstIdSet(firstPerformers.conductors)
 					)
 				: null,
@@ -875,7 +878,7 @@
 						orchestras,
 						data.orchestras.previous,
 						'오케스트라',
-						WORKS_LIMIT,
+						Infinity,
 						firstIdSet(firstPerformers.orchestras)
 					)
 				: null,
@@ -888,18 +891,26 @@
 		}
 	].map((card) => ({
 		...card,
-		cellLinks: previousCellLinks(card, previousListHref, previousListName)
+		cellLinks: previousCellLinks(card, previousListHref, previousListName, previousShown)
 	}));
 	// 지난 학기 칸 링크의 제목에 쓰는 이름: 같은 기간이면 '지난 학기 같은 기간(2026-03-01 ~ 2026-05-09)'.
 	$: previousListName = span
 		? `지난 학기 같은 기간(${periodRangeText(span)})`
 		: `지난 학기(${previousLabel})`;
 	// 상위 10 표의 지난 학기 칸: 순위('23위')인 칸만 통계의 지난 학기, 같은 카드의 표로 가는 링크(없음·첫 선곡은 글자).
-	const previousCellLinks = (card, listHref, listName) =>
+	// 통계의 지난 학기 표는 WORKS_LIMIT 행까지 실으므로, 그 안에 든 행(previousShown)의 순위만 링크다('140위'는 글자).
+	$: previousShown = {
+		composers: rankedWithin(composers, data.composers?.previous, WORKS_LIMIT),
+		soloists: rankedWithin(soloists, data.soloists?.previous, WORKS_LIMIT),
+		works: rankedWithin(works, data.works?.previous, WORKS_LIMIT),
+		conductors: rankedWithin(conductors, data.conductors?.previous, WORKS_LIMIT),
+		orchestras: rankedWithin(orchestras, data.orchestras?.previous, WORKS_LIMIT)
+	};
+	const previousCellLinks = (card, listHref, listName, shown) =>
 		card.table && listHref
 			? {
 					[card.table.columns.length - 1]: {
-						hrefs: previousRankHrefs(card.table, cardHref(listHref, card.key)),
+						hrefs: previousRankHrefs(card.table, cardHref(listHref, card.key), shown[card.key]),
 						title: `통계에서 ${listName}의 ${card.title} 표 보기`
 					}
 				}
@@ -909,7 +920,8 @@
 	// 작곡가 페이지로 간다. 부제는 학기와 규칙(statTaste.js 의 기준).
 	// 지난 학기가 있으면 표·CSV 끝에 그 학기의 배율('1.2배'·'없음'·'—', 통계와 같다). 지기의 지난 학기 작곡가나
 	// 클럽의 것이 없으면(지난 학기가 없거나, 불러오는 중·실패) null 이고 표는 여섯 열 그대로다.
-	$: tastePrev = tastePrevious(taste, data.composers?.previous, previousClubComposers);
+	// 지난 학기의 두 목록은 모두 받으므로(limit=all) 잘리지 않는다(Infinity): 지기가 틀지 않은 작곡가는 '없음'.
+	$: tastePrev = tastePrevious(taste, data.composers?.previous, previousClubComposers, Infinity);
 	$: tasteCard = {
 		key: 'taste',
 		title: '취향',
