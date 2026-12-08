@@ -196,6 +196,13 @@
 		.sort-btn {
 			display: contents;
 		}
+		/* 표가 든 카드는 쪽 사이에서 잘릴 수 있으므로, 제목·부제만 쪽 끝에 남고 표가 다음 쪽에서 제목 없이
+		   시작하지 않게 제목·부제를 머리줄과, 머리줄을 첫 행과 같은 쪽에 둔다 */
+		.table-title,
+		.table-subtitle,
+		thead {
+			break-after: avoid;
+		}
 	}
 	/* 차트 제목·부제(chartOptions.js 의 titleBlock)와 같은 글꼴·색 */
 	.table-title {
