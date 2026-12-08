@@ -275,6 +275,9 @@ test('a capped ranking table says out of how many, from the summary total', () =
 		rankCapNote(envelope(100), 100, 118, ['오케스트라', '곳']),
 		`${cap} (오케스트라 118곳 중)`
 	);
+	// 많이 튼 독주자: 요약의 players, 표의 열 이름 '연주자'.
+	assert.equal(rankCapNote(envelope(100), 100, 131, ['연주자', '명']), `${cap} (연주자 131명 중)`);
+	assert.equal(rankCapNote(envelope(100), 100, 100, ['연주자', '명']), '');
 	// 표에 모두 있으면(전체가 줄 수보다 많지 않으면) 적지 않는다.
 	assert.equal(rankCapNote(envelope(100), 100, 100, ['작곡가', '명']), '');
 	assert.equal(rankCapNote(envelope(100), 100, 99, ['작곡가', '명']), '');

@@ -1705,7 +1705,10 @@
 					bind:tableSort={tableSorts.soloists}
 					title="많이 튼 독주자"
 					emptyText={PERFORMER_EMPTY.soloists}
-					note={withSplit(rankCapNote(soloists, WORKS_LIMIT), soloistSplit)}
+					note={withSplit(
+						rankCapNote(soloists, WORKS_LIMIT, summary?.players, ['연주자', '명']),
+						soloistSplit
+					)}
 					noteLink={splitLink(soloistSplit, 'player')}
 					chartNote={chartTieNote(soloists, LIMITS.soloists, WORKS_LIMIT, '독주자가', '명')}
 					option={soloistOpt}
