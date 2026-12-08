@@ -2,7 +2,7 @@
 // `/stat?scope=individual&user_id=12` 처럼 링크로 같은 보기를 열 수 있게 한다.
 // 기본값(전체 범위)은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로 읽는다.
 // user_id·include_mentees 는 개인 범위에서만 보기를 바꾸므로 그때만 읽고 쓴다.
-// 시대 하나로 좁힌 보기는 era(readStatEra·writeStatEra, 아래)에 둔다.
+// 시대 하나로 좁힌 보기는 era(readStatEra·writeStatEra, 아래)에, 신청곡만·신청곡 제외는 requested 에 둔다.
 
 import { ERAS } from './composerCatalog.js';
 
@@ -63,6 +63,26 @@ export function readStatEra(params) {
 export function writeStatEra(params, era) {
 	if (ERAS.includes(era)) params.set('era', era);
 	else params.delete('era');
+}
+
+// 통계를 신청곡만(requested=true) 또는 신청곡 제외(requested=false)로 좁힌 보기도 URL에 둔다(선곡 기록과 같은 키).
+// 백엔드는 모든 stats/ 카드를 그렇게 센다. 기본값(신청곡 포함, '')은 URL에 남기지 않고, 그 밖의 값(1, TRUE)은
+// 신청곡 포함으로 읽는다: 백엔드는 모르는 값에 400 을 답한다. 이름은 파일 이름·제목에 쓴다(선곡 기록과 같은 말).
+export const REQUESTED_LABEL = { true: '신청곡만', false: '신청곡 제외' };
+
+/** @param {URLSearchParams} params */
+export function readStatRequested(params) {
+	const requested = params.get('requested');
+	return requested === 'true' || requested === 'false' ? requested : '';
+}
+
+/**
+ * @param {URLSearchParams} params
+ * @param {string} requested '' 이면 신청곡 포함
+ */
+export function writeStatRequested(params, requested) {
+	if (requested === 'true' || requested === 'false') params.set('requested', requested);
+	else params.delete('requested');
 }
 
 // 통계의 '모든 차트 표로 보기'는 URL의 view=table 에 둔다(링크로 표만 보는 통계를 연다).

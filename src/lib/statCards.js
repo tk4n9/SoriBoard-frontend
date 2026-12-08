@@ -133,8 +133,10 @@ export function withPreviousFailure(status, label) {
 // 아직 시작하지 않은 학기(upcoming)면 전체·개인 모두 그렇다고만 한다(선곡 기록의 emptyListText 와 같은 말).
 // 시대 하나로 좁힌 보기(era, 그 시대의 이름: '중세', '시대 미상')면 그 시대의 선곡이 없다고 한다:
 // '이 기간에는 중세 선곡이 없습니다.', 개인 '이 기간에는 이 지기가 튼 중세 곡이 없습니다.'. '' 이면 위의 말 그대로다.
+// 신청곡만(requested 'true')이면 '선곡'·'곡'이 '신청곡'이다(선곡 기록의 emptyListText 와 같다): '이 기간에는 바로크
+// 신청곡이 없습니다.', 개인 '이 기간에는 이 지기가 튼 신청곡이 없습니다.'. 신청곡 제외('false')는 말이 그대로다.
 /**
- * @param {{ wholePeriod: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string }} view
+ * @param {{ wholePeriod: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string, requested?: string }} view
  * @returns {string}
  */
 export function emptyPeriodText({
@@ -142,13 +144,15 @@ export function emptyPeriodText({
 	individual,
 	includeMentees = false,
 	upcoming = false,
-	era = ''
+	era = '',
+	requested = ''
 }) {
 	if (upcoming) return '아직 시작하지 않은 학기입니다.';
 	const when = wholePeriod ? '아직' : '이 기간에는';
 	const what = era ? `${era} ` : '';
-	if (!individual) return `${when} ${what}선곡이 없습니다.`;
-	return `${when} 이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}튼 ${what}곡이 없습니다.`;
+	const onlyRequested = requested === 'true';
+	if (!individual) return `${when} ${what}${onlyRequested ? '신청곡' : '선곡'}이 없습니다.`;
+	return `${when} 이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}튼 ${what}${onlyRequested ? '신청곡' : '곡'}이 없습니다.`;
 }
 
 // 선곡이 없는 기간의 말과, 그 옆에 보일 넓히는 단추(작곡가 페이지의 composerEmptyText 와 같다).
@@ -167,21 +171,39 @@ export function emptyPeriodText({
 // 단추보다 먼저 보인다: 그 시대만 없는 것이 가장 흔한 까닭이다. 수는 붙이지 않고(선곡 기록의 '모든 시대에서
 // 찾기'와 같다), 다른 단추가 없어도(전체 기간, 그 시대를 아무도 틀지 않았을 때) 보인다. 아직 시작하지 않은
 // 학기면 아무것도 틀 수 없었으므로 보이지 않는다. 견습·전체 기간·클럽의 수는 페이지가 같은 시대로 센 것이다.
+// 신청곡만·신청곡 제외(requested 'true'·'false')면 '신청곡 포함해 보기'(widenRequested)를 '모든 시대에서 보기'
+// 다음에 보인다(선곡 기록의 '신청곡 포함해 찾기'와 같다). 규칙은 widenEra 와 같고, 수도 같은 신청곡 필터로 센 것이다.
 /**
- * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string }} view
+ * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string, requested?: string }} view
  * @param {number | null | undefined} clubCount 같은 기간(지기 없이) 클럽의 총 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 이 지기의 견습 포함 총 선곡 수
  * @param {number | null | undefined} [wholeCount] 기간 없이 같은 보기의 총 선곡 수
- * @returns {{ text: string, widenEra: boolean, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
+ * @returns {{ text: string, widenEra: boolean, widenRequested: boolean, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
  */
 export function emptyPeriodState(
-	{ wholePeriod, wholeRecord, individual, includeMentees, upcoming = false, era = '' },
+	{
+		wholePeriod,
+		wholeRecord,
+		individual,
+		includeMentees,
+		upcoming = false,
+		era = '',
+		requested = ''
+	},
 	clubCount,
 	menteeCount,
 	wholeCount
 ) {
-	const plain = emptyPeriodText({ wholePeriod, individual, includeMentees, upcoming, era });
+	const plain = emptyPeriodText({
+		wholePeriod,
+		individual,
+		includeMentees,
+		upcoming,
+		era,
+		requested
+	});
 	const widenEra = !!era && !upcoming;
+	const widenRequested = (requested === 'true' || requested === 'false') && !upcoming;
 	const widenPeriod = !wholeRecord && wholeCount !== 0;
 	const widenScope = !upcoming && individual && clubCount !== 0;
 	const widenMentees =
@@ -201,11 +223,12 @@ export function emptyPeriodState(
 		return {
 			text: `${text.replace(/\.$/, '')} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
 			widenEra,
+			widenRequested,
 			widenPeriod,
 			widenScope,
 			widenMentees
 		};
-	return { text, widenEra, widenPeriod, widenScope, widenMentees };
+	return { text, widenEra, widenRequested, widenPeriod, widenScope, widenMentees };
 }
 
 // 선곡이 없는 기간이면 로드 상태 대신 카드 대신 보이는 말을 한다(카드는 보이지 않으므로 그 실패도 말하지 않는다).

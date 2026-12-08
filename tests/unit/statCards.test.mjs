@@ -520,6 +520,7 @@ test('emptyPeriodState: 전체 view in a 학기 offers 전체 기간 only and ig
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887), {
 		text: '이 기간에는 선곡이 없습니다.',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: true,
 		widenScope: false,
 		widenMentees: false
@@ -530,6 +531,7 @@ test('emptyPeriodState: 전체 view over the whole record offers nothing', () =>
 	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: false }, undefined), {
 		text: '아직 선곡이 없습니다.',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: false,
 		widenScope: false,
 		widenMentees: false
@@ -540,6 +542,7 @@ test("emptyPeriodState: 개인 view names the club's count and offers both", () 
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887), {
 		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 클럽 전체 2,887곡',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: true,
 		widenScope: true,
 		widenMentees: false
@@ -547,6 +550,7 @@ test("emptyPeriodState: 개인 view names the club's count and offers both", () 
 	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: true }, 5486), {
 		text: '아직 이 지기가 튼 곡이 없습니다 · 클럽 전체 5,486곡',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: false,
 		widenScope: true,
 		widenMentees: false
@@ -565,6 +569,7 @@ test('emptyPeriodState: 개인 view without the club count (loading or failed) s
 		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, clubCount), {
 			text: '이 기간에는 이 지기가 튼 곡이 없습니다.',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: true,
 			widenMentees: false
@@ -576,6 +581,7 @@ test('emptyPeriodState: 개인 view where the club played nothing either offers 
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 0), {
 		text: '이 기간에는 이 지기가 튼 곡이 없습니다.',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: true,
 		widenScope: false,
 		widenMentees: false
@@ -592,6 +598,7 @@ test('emptyPeriodState: 개인 view offers 견습 포함 first when the 지기 p
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 591), {
 		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 591곡 · 클럽 전체 2,887곡',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: true,
 		widenScope: true,
 		widenMentees: true
@@ -599,6 +606,7 @@ test('emptyPeriodState: 개인 view offers 견습 포함 first when the 지기 p
 	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: true }, 5486, 1204), {
 		text: '아직 이 지기가 튼 곡이 없습니다 · 견습으로 1,204곡 · 클럽 전체 5,486곡',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: false,
 		widenScope: true,
 		widenMentees: true
@@ -610,6 +618,7 @@ test('emptyPeriodState: 견습 count without the club count ends the sentence af
 		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, clubCount, 591), {
 			text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 591곡.',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: true,
 			widenMentees: true
@@ -622,6 +631,7 @@ test('emptyPeriodState: no 견습 offer when the count is 0, unknown, or 견습 
 		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887, menteeCount), {
 			text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 클럽 전체 2,887곡',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: true,
 			widenMentees: false
@@ -629,6 +639,7 @@ test('emptyPeriodState: no 견습 offer when the count is 0, unknown, or 견습 
 		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 0, menteeCount), {
 			text: '이 기간에는 이 지기가 튼 곡이 없습니다.',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: false,
 			widenMentees: false
@@ -639,6 +650,7 @@ test('emptyPeriodState: no 견습 offer when the count is 0, unknown, or 견습 
 		{
 			text: '이 기간에는 이 지기가 지기·견습으로 튼 곡이 없습니다 · 클럽 전체 12곡',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: true,
 			widenMentees: false
@@ -650,6 +662,7 @@ test('emptyPeriodState: 전체 view never offers 견습 포함', () => {
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887, 591), {
 		text: '이 기간에는 선곡이 없습니다.',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: true,
 		widenScope: false,
 		widenMentees: false
@@ -660,6 +673,7 @@ test('emptyPeriodState: 전체 view names what 전체 기간 holds', () => {
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887, undefined, 5486), {
 		text: '이 기간에는 선곡이 없습니다 · 전체 기간 5,486곡',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: true,
 		widenScope: false,
 		widenMentees: false
@@ -670,6 +684,7 @@ test('emptyPeriodState: 개인 view puts 전체 기간 between the 견습 and cl
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 12, 230), {
 		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 12곡 · 전체 기간 230곡 · 클럽 전체 2,887곡',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: true,
 		widenScope: true,
 		widenMentees: true
@@ -698,6 +713,7 @@ test('emptyPeriodState: no 전체 기간 offer when 전체 기간 holds nothing 
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, undefined, undefined, 0), {
 		text: '이 기간에는 선곡이 없습니다.',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: false,
 		widenScope: false,
 		widenMentees: false
@@ -705,6 +721,7 @@ test('emptyPeriodState: no 전체 기간 offer when 전체 기간 holds nothing 
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true }, 2887, 591, 0), {
 		text: '이 기간에는 이 지기가 튼 곡이 없습니다 · 견습으로 591곡 · 클럽 전체 2,887곡',
 		widenEra: false,
+		widenRequested: false,
 		widenPeriod: false,
 		widenScope: true,
 		widenMentees: true
@@ -720,6 +737,7 @@ test('emptyPeriodState: without the 전체 기간 count (loading or failed) the 
 		assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: false }, 2887, 591, wholeCount), {
 			text: '이 기간에는 선곡이 없습니다.',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: false,
 			widenMentees: false
@@ -732,6 +750,7 @@ test('emptyPeriodState: 전체 기간 or an empty 직접 지정 ignores the 전�
 		assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: true }, 5486, 1204, wholeCount), {
 			text: '아직 이 지기가 튼 곡이 없습니다 · 견습으로 1,204곡 · 클럽 전체 5,486곡',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: false,
 			widenScope: true,
 			widenMentees: true
@@ -746,6 +765,7 @@ test('emptyPeriodState: 전체 기간 or an empty 직접 지정 ignores the 전�
 			{
 				text: '이 기간에는 선곡이 없습니다.',
 				widenEra: false,
+				widenRequested: false,
 				widenPeriod: false,
 				widenScope: false,
 				widenMentees: false
@@ -770,6 +790,7 @@ test('emptyPeriodState: a 학기 not yet begun names 전체 기간 only, in 전�
 		assert.deepEqual(emptyPeriodState({ ...UPCOMING, individual }, 2887, 591, 5755), {
 			text: '아직 시작하지 않은 학기입니다 · 전체 기간 5,755곡',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: false,
 			widenMentees: false
@@ -779,6 +800,7 @@ test('emptyPeriodState: a 학기 not yet begun names 전체 기간 only, in 전�
 			{
 				text: '아직 시작하지 않은 학기입니다 · 전체 기간 5,755곡',
 				widenEra: false,
+				widenRequested: false,
 				widenPeriod: true,
 				widenScope: false,
 				widenMentees: false
@@ -792,6 +814,7 @@ test('emptyPeriodState: a 학기 not yet begun with 전체 기간 empty offers n
 		assert.deepEqual(emptyPeriodState({ ...UPCOMING, individual }, 0, 0, 0), {
 			text: '아직 시작하지 않은 학기입니다.',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: false,
 			widenScope: false,
 			widenMentees: false
@@ -804,6 +827,7 @@ test('emptyPeriodState: a 학기 not yet begun without the 전체 기간 count k
 			assert.deepEqual(emptyPeriodState({ ...UPCOMING, individual }, 2887, 591, wholeCount), {
 				text: '아직 시작하지 않은 학기입니다.',
 				widenEra: false,
+				widenRequested: false,
 				widenPeriod: true,
 				widenScope: false,
 				widenMentees: false
@@ -847,6 +871,7 @@ test('emptyPeriodState: a 시대 in a 학기 names it and offers 모든 시대 f
 		{
 			text: '이 기간에는 중세 선곡이 없습니다 · 전체 기간 12곡',
 			widenEra: true,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: false,
 			widenMentees: false
@@ -854,7 +879,7 @@ test('emptyPeriodState: a 시대 in a 학기 names it and offers 모든 시대 f
 	);
 	assert.deepEqual(
 		Object.keys(emptyPeriodState({ ...SEMESTER, individual: false, era: '중세' }, 1)),
-		['text', 'widenEra', 'widenPeriod', 'widenScope', 'widenMentees']
+		['text', 'widenEra', 'widenRequested', 'widenPeriod', 'widenScope', 'widenMentees']
 	);
 });
 
@@ -862,6 +887,7 @@ test('emptyPeriodState: a 시대 nobody ever played still offers 모든 시대',
 	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: false, era: '중세' }, undefined), {
 		text: '아직 중세 선곡이 없습니다.',
 		widenEra: true,
+		widenRequested: false,
 		widenPeriod: false,
 		widenScope: false,
 		widenMentees: false
@@ -871,6 +897,7 @@ test('emptyPeriodState: a 시대 nobody ever played still offers 모든 시대',
 		{
 			text: '이 기간에는 중세 선곡이 없습니다.',
 			widenEra: true,
+			widenRequested: false,
 			widenPeriod: false,
 			widenScope: false,
 			widenMentees: false
@@ -882,6 +909,7 @@ test('emptyPeriodState: a 시대 in 개인 keeps the 견습, 전체 기간 and �
 	assert.deepEqual(emptyPeriodState({ ...SEMESTER, individual: true, era: '중세' }, 3, 2, 5), {
 		text: '이 기간에는 이 지기가 튼 중세 곡이 없습니다 · 견습으로 2곡 · 전체 기간 5곡 · 클럽 전체 3곡',
 		widenEra: true,
+		widenRequested: false,
 		widenPeriod: true,
 		widenScope: true,
 		widenMentees: true
@@ -891,6 +919,7 @@ test('emptyPeriodState: a 시대 in 개인 keeps the 견습, 전체 기간 and �
 		{
 			text: '이 기간에는 이 지기가 지기·견습으로 튼 중세 곡이 없습니다 · 전체 기간 5곡 · 클럽 전체 3곡',
 			widenEra: true,
+			widenRequested: false,
 			widenPeriod: true,
 			widenScope: true,
 			widenMentees: false
@@ -899,6 +928,7 @@ test('emptyPeriodState: a 시대 in 개인 keeps the 견습, 전체 기간 and �
 	assert.deepEqual(emptyPeriodState({ ...WHOLE, individual: true, era: '중세' }, 0), {
 		text: '아직 이 지기가 튼 중세 곡이 없습니다.',
 		widenEra: true,
+		widenRequested: false,
 		widenPeriod: false,
 		widenScope: false,
 		widenMentees: false
@@ -918,6 +948,7 @@ test('emptyPeriodState: a 학기 not yet begun with a 시대 offers no 모든 �
 		assert.deepEqual(emptyPeriodState({ ...UPCOMING, individual, era: '중세' }, 2887, 591, 0), {
 			text: '아직 시작하지 않은 학기입니다.',
 			widenEra: false,
+			widenRequested: false,
 			widenPeriod: false,
 			widenScope: false,
 			widenMentees: false
@@ -931,6 +962,131 @@ test("emptyPeriodState: era '' is the same as omitting it", () => {
 			assert.deepEqual(state, emptyPeriodState({ ...view, individual }, 2887, 591, 5486));
 			assert.equal(state.widenEra, false);
 		}
+});
+
+test('emptyPeriodText: 신청곡만 says 신청곡 for 선곡, with and without a 시대, in 전체 and 개인', () => {
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, requested: 'true' }),
+		'이 기간에는 신청곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, era: '바로크', requested: 'true' }),
+		'이 기간에는 바로크 신청곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: true, individual: false, requested: 'true' }),
+		'아직 신청곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: true, requested: 'true' }),
+		'이 기간에는 이 지기가 튼 신청곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({
+			wholePeriod: true,
+			individual: true,
+			includeMentees: true,
+			era: '바로크',
+			requested: 'true'
+		}),
+		'아직 이 지기가 지기·견습으로 튼 바로크 신청곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, requested: 'true', upcoming: true }),
+		'아직 시작하지 않은 학기입니다.'
+	);
+});
+
+test('emptyPeriodText: 신청곡 제외 and 신청곡 포함 keep the 선곡 wording', () => {
+	for (const requested of ['false', '']) {
+		assert.equal(
+			emptyPeriodText({ wholePeriod: false, individual: false, era: '바로크', requested }),
+			'이 기간에는 바로크 선곡이 없습니다.'
+		);
+		assert.equal(
+			emptyPeriodText({ wholePeriod: false, individual: true, requested }),
+			'이 기간에는 이 지기가 튼 곡이 없습니다.'
+		);
+	}
+});
+
+test('emptyPeriodState: 신청곡만 in a 학기 offers 모든 시대, then 신청곡 포함, then 전체 기간', () => {
+	assert.deepEqual(
+		emptyPeriodState(
+			{ ...SEMESTER, individual: false, era: '바로크', requested: 'true' },
+			undefined,
+			undefined,
+			2
+		),
+		{
+			text: '이 기간에는 바로크 신청곡이 없습니다 · 전체 기간 2곡',
+			widenEra: true,
+			widenRequested: true,
+			widenPeriod: true,
+			widenScope: false,
+			widenMentees: false
+		}
+	);
+	assert.deepEqual(
+		emptyPeriodState({ ...SEMESTER, individual: true, requested: 'true' }, 1, undefined, 3),
+		{
+			text: '이 기간에는 이 지기가 튼 신청곡이 없습니다 · 전체 기간 3곡 · 클럽 전체 1곡',
+			widenEra: false,
+			widenRequested: true,
+			widenPeriod: true,
+			widenScope: true,
+			widenMentees: false
+		}
+	);
+});
+
+test('emptyPeriodState: 신청곡 제외 keeps the text and offers 신청곡 포함', () => {
+	assert.deepEqual(
+		emptyPeriodState({ ...SEMESTER, individual: false, requested: 'false' }, 2887, undefined, 12),
+		{
+			text: '이 기간에는 선곡이 없습니다 · 전체 기간 12곡',
+			widenEra: false,
+			widenRequested: true,
+			widenPeriod: true,
+			widenScope: false,
+			widenMentees: false
+		}
+	);
+});
+
+test('emptyPeriodState: 신청곡 nobody ever played over 전체 기간 still offers 신청곡 포함', () => {
+	for (const individual of [false, true])
+		assert.deepEqual(emptyPeriodState({ ...WHOLE, individual, requested: 'true' }, 0, 0, 0), {
+			text: individual ? '아직 이 지기가 튼 신청곡이 없습니다.' : '아직 신청곡이 없습니다.',
+			widenEra: false,
+			widenRequested: true,
+			widenPeriod: false,
+			widenScope: false,
+			widenMentees: false
+		});
+});
+
+test('emptyPeriodState: a 학기 not yet begun offers no 신청곡 포함', () => {
+	for (const individual of [false, true])
+		for (const requested of ['true', 'false'])
+			assert.deepEqual(emptyPeriodState({ ...UPCOMING, individual, requested }, 2887, 591, 0), {
+				text: '아직 시작하지 않은 학기입니다.',
+				widenEra: false,
+				widenRequested: false,
+				widenPeriod: false,
+				widenScope: false,
+				widenMentees: false
+			});
+});
+
+test("emptyPeriodState: requested '' or a bad value is the same as omitting it", () => {
+	for (const view of [SEMESTER, WHOLE, UPCOMING])
+		for (const individual of [false, true])
+			for (const requested of ['', '1', 'TRUE']) {
+				const state = emptyPeriodState({ ...view, individual, requested }, 2887, 591, 5486);
+				assert.deepEqual(state, emptyPeriodState({ ...view, individual }, 2887, 591, 5486));
+				assert.equal(state.widenRequested, false);
+			}
 });
 
 test('withEmptyPeriod: while cards load the status stays empty', () => {

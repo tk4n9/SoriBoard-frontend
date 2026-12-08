@@ -17,7 +17,10 @@ import {
 	readLinkedCard,
 	cardHref,
 	readStatEra,
-	writeStatEra
+	writeStatEra,
+	readStatRequested,
+	writeStatRequested,
+	REQUESTED_LABEL
 } from '../../src/lib/statQuery.js';
 import { ERAS } from '../../src/lib/composerCatalog.js';
 import { composerHref, composerStatHref } from '../../src/lib/composerStats.js';
@@ -565,4 +568,62 @@ test('시대 reads back what it writes and keeps the other keys', () => {
 		params.delete('era');
 		assert.equal(params.toString(), others);
 	}
+});
+
+const requestedOf = (search) => readStatRequested(new URLSearchParams(search));
+
+test('신청곡 is read from requested: true and false', () => {
+	assert.equal(requestedOf('requested=true'), 'true');
+	assert.equal(requestedOf('semester_id=3&requested=false'), 'false');
+});
+
+test('신청곡 other than true or false, blank or missing reads as 신청곡 포함', () => {
+	for (const requested of ['1', '0', 'yes', 'TRUE', 'False', ' true', 'true ', '']) {
+		assert.equal(readStatRequested(new URLSearchParams({ requested })), '', requested);
+	}
+	assert.equal(requestedOf('semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC'), '');
+	assert.equal(requestedOf(''), '');
+});
+
+test('신청곡 writes requested=true or false and removes it for 신청곡 포함 or a bad value', () => {
+	const params = new URLSearchParams('semester_id=3');
+	writeStatRequested(params, 'true');
+	assert.equal(params.toString(), 'semester_id=3&requested=true');
+	writeStatRequested(params, 'false');
+	assert.equal(params.get('requested'), 'false');
+	assert.equal(params.getAll('requested').length, 1);
+	writeStatRequested(params, '');
+	assert.equal(params.has('requested'), false);
+	assert.equal(params.toString(), 'semester_id=3');
+	for (const bad of ['1', 'yes', 'TRUE']) {
+		writeStatRequested(params, 'true');
+		writeStatRequested(params, bad);
+		assert.equal(params.has('requested'), false, bad);
+	}
+});
+
+test('신청곡 reads back what it writes and keeps the other keys', () => {
+	const others =
+		'semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC&sort=works%3A%EB%A7%88%EC%A7%80%EB%A7%89%3Aasc';
+	for (const requested of ['', 'true', 'false']) {
+		const params = new URLSearchParams(others);
+		writeStatRequested(params, requested);
+		writeStatRequested(params, requested);
+		assert.equal(params.getAll('requested').length, requested ? 1 : 0);
+		assert.equal(readStatRequested(new URLSearchParams(params.toString())), requested);
+		assert.equal(params.get('semester_id'), '3');
+		assert.equal(params.get('era'), '바로크');
+		assert.equal(params.get('sort'), 'works:마지막:asc');
+		params.delete('requested');
+		assert.equal(params.toString(), others);
+	}
+});
+
+test('신청곡 names the narrowed views as 선곡 기록 does, and nothing for 신청곡 포함', () => {
+	assert.equal(REQUESTED_LABEL.true, '신청곡만');
+	assert.equal(REQUESTED_LABEL.false, '신청곡 제외');
+	assert.equal(
+		REQUESTED_LABEL[readStatRequested(new URLSearchParams('requested=TRUE'))],
+		undefined
+	);
 });
