@@ -1338,6 +1338,33 @@ test('targetHistoryHref and workHistoryHref open one 지기 plays when given a m
 	}
 });
 
+test('targetHistoryHref and workHistoryHref carry the member 신청곡 filter (학기 결산)', () => {
+	assert.equal(
+		targetHistoryHref('player_id', 7, '6', { requested: 'true' }),
+		'/stat/history?semester_id=6&requested=true&player_id=7'
+	);
+	assert.equal(
+		workHistoryHref(20, '3', { userId: 5, includeMentees: true, requested: 'false' }),
+		'/stat/history?semester_id=3&user_id=5&include_mentees=true&requested=false&music_id=20'
+	);
+	assert.deepEqual(
+		read(targetHistoryHref('player_id', 7, '6', { requested: 'true' }).split('?')[1]),
+		{
+			...DEFAULT,
+			period: '6',
+			requested: 'true',
+			targets: [{ param: 'player_id', id: '7' }]
+		}
+	);
+	// 신청곡 포함('')이나 그 밖의 값은 오늘의 링크 그대로다.
+	for (const requested of ['', undefined, 'TRUE', '1']) {
+		assert.equal(
+			targetHistoryHref('player_id', 7, '6', { requested }),
+			'/stat/history?semester_id=6&player_id=7'
+		);
+	}
+});
+
 test('historyFileTags names the id filters, 신청곡 and the search word', () => {
 	const filter = {
 		...DEFAULT,

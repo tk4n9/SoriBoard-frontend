@@ -123,11 +123,12 @@ export function historyHref(filter, pathname = '/stat/history') {
 
 // 대상 하나(id 필터 하나, 예: player_id)의 선곡 기록. period 는 statPeriod.js 의 기간(전체 기간 또는 학기 id).
 // member 를 주면 그 지기(와 견습 포함)의 선곡만 연다(학기 결산의 개인 보기). 없으면 전체 지기.
+// member.requested('true'·'false')를 주면 신청곡만·신청곡 제외로 연다(학기 결산의 신청곡 필터). 없으면 신청곡 포함.
 /**
  * @param {string} param
  * @param {number | string} id
  * @param {string} [period]
- * @param {{ userId?: string | number | null, includeMentees?: boolean }} [member]
+ * @param {{ userId?: string | number | null, includeMentees?: boolean, requested?: string }} [member]
  */
 export function targetHistoryHref(param, id, period = ALL, member = {}) {
 	const userId = member.userId ? String(member.userId) : null;
@@ -138,7 +139,7 @@ export function targetHistoryHref(param, id, period = ALL, member = {}) {
 		q: '',
 		userId,
 		includeMentees: Boolean(userId && member.includeMentees),
-		requested: '',
+		requested: member.requested === 'true' || member.requested === 'false' ? member.requested : '',
 		era: '',
 		targets: [{ param, id: String(id) }]
 	});
@@ -148,7 +149,7 @@ export function targetHistoryHref(param, id, period = ALL, member = {}) {
 /**
  * @param {number | string} musicId
  * @param {string} [period]
- * @param {{ userId?: string | number | null, includeMentees?: boolean }} [member]
+ * @param {{ userId?: string | number | null, includeMentees?: boolean, requested?: string }} [member]
  */
 export function workHistoryHref(musicId, period = ALL, member = {}) {
 	return targetHistoryHref('music_id', musicId, period, member);

@@ -150,33 +150,63 @@ export function semesterOptionLabel(semester, today) {
 // 견습 포함이 꺼져 있고 같은 지기가 견습으로 들어간 타임까지 센 선곡 수(menteeCount)가 0 보다 크면
 // '· 견습으로 177곡'을 클럽의 수 앞에 넣고 '견습 포함해 보기'(widenMentees)를 보인다. 그 수가 0 이거나
 // 모르면(불러오지 못했으면) 오늘의 말과 같다.
+// 신청곡만(requested 'true')이면 '이 학기에는 신청곡이 없습니다.'(개인: '… 이 지기가 튼 신청곡이 없습니다'), 신청곡
+// 제외('false')면 '이 학기에는 신청곡 말고는 선곡이 없습니다.'(개인: '… 이 지기가 신청곡 말고는 튼 곡이 없습니다',
+// 작곡가 페이지의 composerEmptyText 와 같은 말)라 하고, '신청곡 포함해 보기'(widenRequested)를 다른 단추보다 먼저
+// 보인다. 시작 전 학기면 보이지 않는다. 견습·클럽의 수는 페이지가 같은 신청곡 필터로 센 것이다.
+// 신청곡 포함('' 이나 그 밖의 값)이면 위의 말 그대로이고 widenRequested 가 없다.
 /**
- * @param {{ upcoming: boolean, userId?: number | string | null, includeMentees?: boolean }} view
+ * @param {{ upcoming: boolean, userId?: number | string | null, includeMentees?: boolean, requested?: string }} view
  * @param {number | null | undefined} clubCount 같은 학기(지기 파라미터 없이) 클럽의 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 학기 이 지기의 견습 포함 선곡 수
- * @returns {{ text: string, widenMember: boolean, widenMentees: boolean }}
+ * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenRequested?: boolean }}
  */
 export function reportEmptyText(
-	{ upcoming, userId = null, includeMentees = false },
+	{ upcoming, userId = null, includeMentees = false, requested = '' },
 	clubCount,
 	menteeCount
 ) {
+	const narrowed = requested === 'true' || requested === 'false';
+	const widen = narrowed ? { widenRequested: !upcoming } : {};
 	if (upcoming)
-		return { text: '아직 시작하지 않은 학기입니다.', widenMember: false, widenMentees: false };
+		return {
+			text: '아직 시작하지 않은 학기입니다.',
+			widenMember: false,
+			widenMentees: false,
+			...widen
+		};
 	if (!userId)
-		return { text: '이 학기에는 선곡이 없습니다.', widenMember: false, widenMentees: false };
+		return {
+			text:
+				requested === 'true'
+					? '이 학기에는 신청곡이 없습니다.'
+					: requested === 'false'
+						? '이 학기에는 신청곡 말고는 선곡이 없습니다.'
+						: '이 학기에는 선곡이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			...widen
+		};
 	const widenMentees = !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
+	const how = includeMentees ? '지기·견습으로 ' : '';
+	const what =
+		requested === 'true'
+			? `${how}튼 신청곡이`
+			: requested === 'false'
+				? `${how}신청곡 말고는 튼 곡이`
+				: `${how}튼 곡이`;
 	const text =
-		`이 학기에 이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}튼 곡이 없습니다` +
+		`이 학기에 이 지기가 ${what} 없습니다` +
 		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '');
 	const widenMember = clubCount !== 0;
 	if (widenMember && typeof clubCount === 'number')
 		return {
 			text: `${text} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
 			widenMember,
-			widenMentees
+			widenMentees,
+			...widen
 		};
-	return { text: `${text}.`, widenMember, widenMentees };
+	return { text: `${text}.`, widenMember, widenMentees, ...widen };
 }
 
 // 시대·장르처럼 지난 학기와 견주는 카드의 응답 한 쌍. 두 요청은 함께 보낸다.
