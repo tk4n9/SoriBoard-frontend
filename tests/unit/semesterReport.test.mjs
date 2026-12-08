@@ -1224,6 +1224,69 @@ test('moreRowsText says 이상 when the list is cut at the cap', () => {
 	assert.equal(moreRowsText(counts(full.slice(0, 99)), 10, 100, '곡', '곡'), '곡 99곡');
 });
 
+test("moreRowsText says a full list's true size when the summary's total is known", () => {
+	const full = Array.from({ length: 100 }, (_, i) => 100 - i);
+	assert.equal(moreRowsText(counts(full), 10, 100, '곡', '곡', 212), '곡 212곡');
+	assert.equal(moreRowsText(counts(full), 10, 100, '작곡가', '명', 1268), '작곡가 1,268명');
+	// 목록이 상한에 꼭 맞으면 요약의 수도 100이다.
+	assert.equal(moreRowsText(counts(full), 10, 100, '독주자', '명', 100), '독주자 100명');
+});
+
+test('moreRowsText keeps 이상 when the total is missing, not a number, or below the list', () => {
+	const full = Array.from({ length: 100 }, (_, i) => 100 - i);
+	for (const total of [undefined, null, NaN, Infinity, '212', 99]) {
+		assert.equal(moreRowsText(counts(full), 10, 100, '곡', '곡', total), '곡 100곡 이상');
+	}
+});
+
+test('moreRowsText counts a list shorter than the cap by its rows, whatever the total', () => {
+	const thirty = Array.from({ length: 30 }, (_, i) => 30 - i);
+	assert.equal(moreRowsText(counts(thirty), 10, 100, '작곡가', '명', 30), '작곡가 30명');
+	assert.equal(moreRowsText(counts(thirty.slice(0, 10)), 10, 100, '작곡가', '명', 30), '');
+});
+
+test('tieNote counts every row past the cap when a 1회 tie reaches it and the total is known', () => {
+	const full = [5, 4, 3, ...Array(97).fill(1)];
+	assert.equal(
+		tieNote(counts(full), 10, 100, '곡이', '곡', 212),
+		'1회로 공동 4위인 곡이 202곡 더 있습니다'
+	);
+	assert.equal(
+		tieNote(counts(full), 10, 100, '작곡가가', '명', 1268),
+		'1회로 공동 4위인 작곡가가 1,258명 더 있습니다'
+	);
+	// 요약이 없거나 수가 아니거나 목록보다 작으면 지금의 말.
+	for (const total of [undefined, null, NaN, 99]) {
+		assert.equal(
+			tieNote(counts(full), 10, 100, '곡이', '곡', total),
+			'1회로 공동 4위인 곡이 90곡 이상 더 있습니다'
+		);
+	}
+});
+
+test('tieNote keeps 이상 for a tie of 2회 or more that reaches the cap, even with a total', () => {
+	const full = [20, 15, 10, 5, ...Array(96).fill(2)];
+	assert.equal(
+		tieNote(counts(full), 10, 100, '곡이', '곡', 212),
+		'2회로 공동 5위인 곡이 90곡 이상 더 있습니다'
+	);
+});
+
+test('tieNote ignores the total when the tie ends before the cap or the end of the list', () => {
+	// 동점이 상한보다 짧은 목록의 끝까지: 그것이 전부다.
+	const short = [5, 4, 3, ...Array(37).fill(1)];
+	assert.equal(
+		tieNote(counts(short), 10, 100, '곡이', '곡', 40),
+		'1회로 공동 4위인 곡이 30곡 더 있습니다'
+	);
+	// 동점이 목록 중간에서 끝난다(꽉 찬 목록).
+	const full = [...Array(12).fill(3), ...Array(88).fill(1)];
+	assert.equal(
+		tieNote(counts(full), 10, 100, '곡이', '곡', 212),
+		'3회로 공동 1위인 곡이 2곡 더 있습니다'
+	);
+});
+
 // 차트의 목록은 values 와 items 를 함께 싣는다(topOf 가 자르는 봉투).
 const envelope = (values) => ({ values, items: values.map((_, i) => ({ id: i + 1 })) });
 

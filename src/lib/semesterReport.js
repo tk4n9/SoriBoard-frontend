@@ -462,7 +462,10 @@ export function rankedWithin(current, previous, cap) {
 // 상위 10 표가 동점을 자르면 표 아래에 적는 말: 보인 마지막 행(shown 번째)과 횟수가 같은데 표에
 // 들지 못한 행의 수. 예: '9회로 공동 8위인 작곡가가 1명 더 있습니다'. 순위는 순위 칸처럼 같은 횟수는
 // 같은 순위(competitionRanks). 목록(envelope)이 cap 행까지 찼고 동점이 그 끝까지 이어지면 그 뒤가 더
-// 있을 수 있으므로 '… 90명 이상'. noun 은 조사까지('작곡가가', '곡이'), unit 은 세는 말('명', '곡', '곳').
+// 있을 수 있으므로 '… 90명 이상'. 다만 그 동점이 1회이고 목록 전체의 행 수(total, 학기 결산이 요약에서
+// 받는 '곡 212')를 알면 cap 뒤의 행도 모두 1회(가장 적은 횟수)이므로 수가 정확하다: '… 202곡 더 있습니다'
+// (total − shown). 2회 이상의 동점은 cap 뒤에 1회 행이 섞일 수 있어 그대로 '… 이상'. total 이 수가 아니거나
+// 목록의 행 수보다 작으면 쓰지 않는다. noun 은 조사까지('작곡가가', '곡이'), unit 은 세는 말('명', '곡', '곳').
 // 잘린 동점이 없거나 목록이 없으면 ''.
 /**
  * @param {{ values: number[] } | null | undefined} envelope
@@ -470,23 +473,40 @@ export function rankedWithin(current, previous, cap) {
  * @param {number} cap
  * @param {string} noun
  * @param {string} unit
+ * @param {number | null} [total]
  * @returns {string}
  */
-export function tieNote(envelope, shown, cap, noun, unit) {
+export function tieNote(envelope, shown, cap, noun, unit, total = null) {
 	const values = envelope?.values ?? [];
 	if (shown < 1 || values.length <= shown) return '';
 	const value = values[shown - 1];
 	let end = shown;
 	while (end < values.length && values[end] === value) end++;
-	const hidden = end - shown;
+	let hidden = end - shown;
 	if (!hidden) return '';
 	const rank = competitionRanks(values)[shown - 1];
-	const more = end === values.length && values.length >= cap ? ' 이상' : '';
+	let more = '';
+	if (end === values.length && values.length >= cap) {
+		if (value === 1 && knownTotal(total, values.length)) hidden = total - shown;
+		else more = ' 이상';
+	}
 	return `${formatCount(value)}회로 공동 ${rank}위인 ${noun} ${hidden.toLocaleString('ko-KR')}${unit}${more} 더 있습니다`;
 }
 
+// 목록 전체의 행 수(total)를 쓸 수 있는지: 유한한 수이고 받은 목록의 행 수(rows) 이상. 요약이 아직 없거나
+// 실패했거나 그 수를 싣지 않으면(null, undefined) 거짓이라 tieNote·moreRowsText 는 cap 까지의 말을 쓴다.
+/**
+ * @param {unknown} total
+ * @param {number} rows
+ * @returns {total is number}
+ */
+function knownTotal(total, rows) {
+	return typeof total === 'number' && Number.isFinite(total) && total >= rows;
+}
+
 // 상위 10 표보다 목록이 길 때 표 아래 링크('통계에서 모두 보기 (작곡가 30명)')의 괄호 안 말: 목록의 행 수.
-// 목록(envelope)이 cap 행까지 찼으면 그 뒤가 더 있을 수 있으므로 '곡 100곡 이상'. noun 은 조사 없이
+// 목록(envelope)이 cap 행까지 찼으면 그 뒤가 더 있을 수 있으므로 '곡 100곡 이상'. 다만 목록 전체의 행 수
+// (total, 학기 결산이 요약에서 받는 '곡 212')를 알면 그 수를 쓴다: '곡 212곡'. noun 은 조사 없이
 // ('작곡가', '곡'), unit 은 세는 말('명', '곡', '곳'). 목록이 없거나 shown 행 이하면 ''.
 /**
  * @param {{ values: number[] } | null | undefined} envelope
@@ -494,11 +514,13 @@ export function tieNote(envelope, shown, cap, noun, unit) {
  * @param {number} cap
  * @param {string} noun
  * @param {string} unit
+ * @param {number | null} [total]
  * @returns {string}
  */
-export function moreRowsText(envelope, shown, cap, noun, unit) {
+export function moreRowsText(envelope, shown, cap, noun, unit, total = null) {
 	const n = envelope?.values?.length ?? 0;
 	if (n <= shown) return '';
+	if (n >= cap && knownTotal(total, n)) return `${noun} ${total.toLocaleString('ko-KR')}${unit}`;
 	if (n >= cap) return `${noun} ${cap.toLocaleString('ko-KR')}${unit} 이상`;
 	return `${noun} ${n.toLocaleString('ko-KR')}${unit}`;
 }

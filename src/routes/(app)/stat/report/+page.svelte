@@ -364,9 +364,14 @@
 			? tasteComposers(tasteMine, clubComposers ?? NO_CLUB)
 			: null;
 	// 10 행이 동점을 잘랐을 때 표 아래의 말과 링크: 통계의 그 학기를 모든 차트 표로 보기로(표가 응답 전체를 싣는다).
-	const cutNote = (envelope, noun, unit) => tieNote(envelope, TOP, WORKS_LIMIT, noun, unit);
+	// total 은 이 보기의 요약(summary)이 센 목록 전체의 수('곡 212'): 1회 동점이 목록 끝(WORKS_LIMIT)까지
+	// 이어지면 '… 90곡 이상' 대신 '… 202곡'. 요약이 없거나 그 수가 없으면(players 없는 백엔드) 그대로.
+	const cutNote = (envelope, noun, unit, total) =>
+		tieNote(envelope, TOP, WORKS_LIMIT, noun, unit, total);
 	// 동점이 없어도 목록이 10 행보다 길면 표 아래에 같은 링크를 둔다: '통계에서 모두 보기 (작곡가 30명)'.
-	const restNote = (envelope, noun, unit) => moreRowsText(envelope, TOP, WORKS_LIMIT, noun, unit);
+	// 목록이 WORKS_LIMIT 행까지 찼으면 요약의 수로 '(곡 212곡)', 그 수가 없으면 '(곡 100곡 이상)'.
+	const restNote = (envelope, noun, unit, total) =>
+		moreRowsText(envelope, TOP, WORKS_LIMIT, noun, unit, total);
 	$: fullListHref = semester
 		? statViewHref(
 				firstsByCountHref(tableViewHref(`/stat?semester_id=${semester.id}`, true), statFirsts),
@@ -806,8 +811,8 @@
 				firstsByCount.firstWorks,
 				member
 			),
-			note: cutNote(data.composers?.current, '작곡가가', '명'),
-			more: restNote(data.composers?.current, '작곡가', '명'),
+			note: cutNote(data.composers?.current, '작곡가가', '명', summary?.composers),
+			more: restNote(data.composers?.current, '작곡가', '명', summary?.composers),
 			split: splits.composers,
 			splitKind: SPLIT_KINDS.composers
 		},
@@ -824,8 +829,8 @@
 					)
 				: null,
 			links: performerLinksOf('soloists', soloists, semesterId, member),
-			note: cutNote(data.soloists?.current, '독주자가', '명'),
-			more: restNote(data.soloists?.current, '독주자', '명'),
+			note: cutNote(data.soloists?.current, '독주자가', '명', summary?.players),
+			more: restNote(data.soloists?.current, '독주자', '명', summary?.players),
 			split: splits.soloists,
 			splitKind: SPLIT_KINDS.soloists,
 			empty: PERFORMER_EMPTY.soloists
@@ -837,8 +842,8 @@
 				? rankChangeTable(works, data.works.previous, '곡', WORKS_LIMIT, firstIdSet(firstWorks))
 				: null,
 			links: workLinksOf(works, semesterId, member),
-			note: cutNote(data.works?.current, '곡이', '곡'),
-			more: restNote(data.works?.current, '곡', '곡'),
+			note: cutNote(data.works?.current, '곡이', '곡', summary?.works),
+			more: restNote(data.works?.current, '곡', '곡', summary?.works),
 			split: worksSplit,
 			splitKind: 'music',
 			wide: true
@@ -856,8 +861,8 @@
 					)
 				: null,
 			links: performerLinksOf('conductors', conductors, semesterId, member),
-			note: cutNote(data.conductors?.current, '지휘자가', '명'),
-			more: restNote(data.conductors?.current, '지휘자', '명'),
+			note: cutNote(data.conductors?.current, '지휘자가', '명', summary?.conductors),
+			more: restNote(data.conductors?.current, '지휘자', '명', summary?.conductors),
 			split: splits.conductors,
 			splitKind: SPLIT_KINDS.conductors,
 			empty: PERFORMER_EMPTY.conductors
@@ -875,8 +880,8 @@
 					)
 				: null,
 			links: performerLinksOf('orchestras', orchestras, semesterId, member),
-			note: cutNote(data.orchestras?.current, '오케스트라가', '곳'),
-			more: restNote(data.orchestras?.current, '오케스트라', '곳'),
+			note: cutNote(data.orchestras?.current, '오케스트라가', '곳', summary?.orchestras),
+			more: restNote(data.orchestras?.current, '오케스트라', '곳', summary?.orchestras),
 			split: splits.orchestras,
 			splitKind: SPLIT_KINDS.orchestras,
 			empty: PERFORMER_EMPTY.orchestras
