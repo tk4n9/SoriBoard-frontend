@@ -13,7 +13,7 @@
 	import { pageTitle, periodTitle } from '$lib/statTitle.js';
 	import { semesterRangeOf } from '$lib/statBucket.js';
 	import { ongoingText, upcomingText, reportHref } from '$lib/semesterReport.js';
-	import { statQueryHref } from '$lib/statQuery.js';
+	import { REQUESTED_LABEL, statQueryHref } from '$lib/statQuery.js';
 	import { clubShareText } from '$lib/statShare.js';
 	import { keepFocusBelowHeader } from '$lib/stickyFocus.js';
 	import { ANSWERS_KEY, createAnswerCache } from '$lib/answerCache.js';
@@ -711,11 +711,13 @@
 	$: showWidenEra = !!era && !(upcoming && period !== ALL);
 	// 인쇄본에만: 불러온 행만 실린다는 말('n / N'과 더 보기·모두 보기가 보일 때와 같은 조건).
 	$: printNote = hasMore ? partialPrintText(rows.length, count) : '';
-	// 탭 제목: id 필터(이름을 찾기 전에는 '작곡가 #12'), 시대(모든 시대는 빼고), 지기, 기간(이번 학기는 빼고).
-	// 검색어와 신청곡은 넣지 않는다: '가상 작곡가 D · 시대 미상 · 전체 기간 · 선곡 기록'.
+	// 탭 제목: id 필터(이름을 찾기 전에는 '작곡가 #12'), 시대(모든 시대는 빼고), 신청곡(신청곡 포함은 빼고),
+	// 지기, 기간(이번 학기는 빼고). 통계의 제목·CSV 파일 이름과 같은 말이다. 검색어는 넣지 않는다:
+	// '가상 작곡가 D · 시대 미상 · 신청곡만 · 전체 기간 · 선곡 기록'.
 	$: tabTitle = pageTitle(
 		...targets.map((t) => targetNames[t.param] || targetText(t, null)),
 		eraText(era),
+		REQUESTED_LABEL[requested] ?? '',
 		memberFileText({ userId, name: userName, includeMentees }),
 		periodTitle({ period, start: customStart, end: customEnd }, semesters),
 		'선곡 기록'
