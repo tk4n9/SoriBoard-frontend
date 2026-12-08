@@ -1722,6 +1722,29 @@ test('composerEmptyText: 신청곡만 says 신청곡, 신청곡 제외 says so, 
 		widenPeriod: false,
 		widenRequested: true
 	});
+	// 전체 지기도 기간이 있으면 같은 신청곡 필터로 센 전체 기간 수(#358): 0 이면 '아직'도 '이 기간에는'도 없이
+	// 튼 적이 없다고 하고 '전체 기간에서 보기'를 두지 않는다. 수가 있으면 그 수와 단추를 둔다.
+	assert.deepEqual(composerEmptyText({ period: '12', requested: 'true' }, null, undefined, 0), {
+		text: '이 작곡가의 신청곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false,
+		widenRequested: true
+	});
+	assert.deepEqual(composerEmptyText({ period: '12', requested: 'true' }, null, undefined, 3), {
+		text: '이 기간에는 이 작곡가의 신청곡을 튼 적이 없습니다 · 전체 기간 3곡',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: true,
+		widenRequested: true
+	});
+	assert.deepEqual(composerEmptyText({ period: '12', requested: 'false' }, null, undefined, 0), {
+		text: '신청곡 말고는 이 작곡가의 곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false,
+		widenRequested: true
+	});
 	// 지기와 수: 같은 신청곡 필터로 센 수를 그대로 붙인다.
 	assert.deepEqual(composerEmptyText({ period: '12', userId: '7', requested: 'true' }, 2, 1, 5), {
 		text: '이 기간에는 이 지기가 이 작곡가의 신청곡을 튼 적이 없습니다 · 견습으로 1곡 · 전체 기간 5곡 · 클럽 전체 2곡',
