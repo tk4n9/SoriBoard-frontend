@@ -1682,7 +1682,7 @@
 		<div class="empty-hint">지기를 선택하면 개인 통계를 볼 수 있습니다.</div>
 	{:else}
 		<!-- KPI 카드 -->
-		<div class="kpi-row" bind:this={summaryRow} tabindex="-1">
+		<div class="kpi-row" class:narrowed={!!requested} bind:this={summaryRow} tabindex="-1">
 			<!-- 선곡을 세는 두 칸의 숫자는 그 선곡의 선곡 기록을 연다(0 이면 열 목록이 없어 글자 그대로) -->
 			<div class="kpi">
 				<div class="kpi-value">
@@ -1738,36 +1738,42 @@
 					</div>
 				{/if}
 			</div>
-			<div class="kpi">
-				<div class="kpi-value">
-					{#if summary?.requested > 0}
-						<a
-							class="kpi-link"
-							href={requestedLink}
-							title="선곡 기록에서 보기"
-							aria-label="신청곡 {summary.requested.toLocaleString('ko-KR')} 곡 선곡 기록에서 보기"
-							>{summary.requested.toLocaleString('ko-KR')}</a
-						>
-					{:else}
-						{summary && summary.requested != null ? summary.requested.toLocaleString('ko-KR') : '—'}
-					{/if}
-				</div>
-				<div class="kpi-label">신청곡</div>
-				{#if clubShares.requested?.text}
-					<div class="kpi-change kpi-share">
-						{clubShares.requested.text}
-						{#if clubShares.requested.previous}
-							<span>({clubShares.requested.previous})</span>
+			<!-- 신청곡만·신청곡 제외로 좁히면 이 칸은 총 선곡을 되풀이하거나 0 이라 싣지 않는다(나머지 여덟 칸이 줄을 채운다) -->
+			{#if !requested}
+				<div class="kpi">
+					<div class="kpi-value">
+						{#if summary?.requested > 0}
+							<a
+								class="kpi-link"
+								href={requestedLink}
+								title="선곡 기록에서 보기"
+								aria-label="신청곡 {summary.requested.toLocaleString(
+									'ko-KR'
+								)} 곡 선곡 기록에서 보기">{summary.requested.toLocaleString('ko-KR')}</a
+							>
+						{:else}
+							{summary && summary.requested != null
+								? summary.requested.toLocaleString('ko-KR')
+								: '—'}
 						{/if}
 					</div>
-				{/if}
-				{#if changes.requested}
-					<div class="kpi-change">
-						<span>{changes.requested.diff} ·</span>
-						<span>{changes.requested.before}</span>
-					</div>
-				{/if}
-			</div>
+					<div class="kpi-label">신청곡</div>
+					{#if clubShares.requested?.text}
+						<div class="kpi-change kpi-share">
+							{clubShares.requested.text}
+							{#if clubShares.requested.previous}
+								<span>({clubShares.requested.previous})</span>
+							{/if}
+						</div>
+					{/if}
+					{#if changes.requested}
+						<div class="kpi-change">
+							<span>{changes.requested.diff} ·</span>
+							<span>{changes.requested.before}</span>
+						</div>
+					{/if}
+				</div>
+			{/if}
 			<div class="kpi">
 				<div class="kpi-value">
 					{#if summary?.composers > 0}
@@ -2597,6 +2603,10 @@
 		grid-template-columns: repeat(9, 1fr);
 		gap: 12px;
 		margin-bottom: 20px;
+	}
+	/* 신청곡 칸이 빠진 첫 줄(신청곡만·신청곡 제외). 다양성 줄은 제 칸 수를 따로 정한다 */
+	.kpi-row.narrowed {
+		grid-template-columns: repeat(8, 1fr);
 	}
 	.kpi {
 		background: var(--secondary-secondary-100, #fef9f3);
