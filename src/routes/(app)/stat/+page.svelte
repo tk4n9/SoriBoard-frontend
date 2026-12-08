@@ -470,6 +470,9 @@
 	// 선곡 다양성의 칸도 앞 학기의 다양성 응답과 견준다(summary 는 버킷과 무관하므로 월별로 부른다).
 	// 많이 튼 표에는 앞 학기 상위 100(WORKS_LIMIT)에서의 순위를 붙인다(학기 결산의 rankChangeTable).
 	// 처음 튼 작곡가·곡의 부제에는 앞 학기에 처음 튼 수를 붙인다(같은 firsts 를 kind 별로 부른다).
+	// 많이 튼 독주자·지휘자·오케스트라의 지난 학기 칸은 이 기간에 클럽에서 처음 튼 행을 '첫 선곡'으로 적는다:
+	// 그 목록(firsts 의 kind=player·conductor·orchestra)은 앞 학기가 아닌 이 보기의 기간으로, 지난 학기 칸이 있을
+	// 때만 같은 토큰으로 부른다(firstPerformers). 실패하면 조용히 둔다: 표는 '없음' 그대로이고 오류 줄도 없다.
 	// 진행 중인 학기면 앞 학기도 첫날부터 같은 날수만큼만 센다(previousSpan): 모든 앞 학기 요청과 drill-down,
 	// 지난 학기 칸의 링크가 같은 기간을 쓴다.
 	let previousSummary = null;
@@ -488,6 +491,14 @@
 	let previousToken = 0; // 이전 보기의 늦은 응답은 버린다.
 	/** @type {string[]} 실패한 앞 학기 요청(엔드포인트). KPI 칸 아래에 다시 시도와 함께 알린다. */
 	let previousFailed = [];
+	// 순위 카드(LIMITS 의 키)별 firsts 의 kind. 받은 목록은 firstPerformers 에 같은 키로 둔다.
+	const FIRST_PERFORMER_KINDS = {
+		soloists: 'player',
+		conductors: 'conductor',
+		orchestras: 'orchestra'
+	};
+	/** @type {Record<string, any>} */
+	let firstPerformers = {};
 	// 이번 학기는 id 가 아닌 날짜 범위라, 그 시작일의 학기보다 앞선 가장 최근 학기와 견준다(statBucket.js).
 	const previousOf = (p, list) => {
 		if (p === CURRENT) return semesterBefore(semesterOf(startDate), list);
@@ -594,13 +605,33 @@
 		previousClubSummary = null;
 		previousClubComposers = null;
 		previousRanks = {};
+		firstPerformers = {};
 		if (!previous || (scope === 'individual' && !userId)) return;
 		const individual = scope === 'individual' && userId;
-		await Promise.allSettled(
-			Object.keys(previousRequests)
+		await Promise.allSettled([
+			...Object.keys(previousRequests)
 				.filter((key) => !['clubSummary', 'clubComposers'].includes(key) || individual)
-				.map(askPrevious)
-		);
+				.map(askPrevious),
+			...Object.keys(FIRST_PERFORMER_KINDS).map(askFirstPerformers)
+		]);
+	}
+	// 이 보기의 기간에 처음 튼 연주자·지휘자·오케스트라(askPrevious 와 달리 기간을 바꾸지 않는다).
+	async function askFirstPerformers(key) {
+		const id = previousToken;
+		const kind = FIRST_PERFORMER_KINDS[key];
+		try {
+			const result = await getJson(
+				'firsts',
+				{ kind },
+				true,
+				requests.signal(id, ['previousSummary'])
+			);
+			if (requests.isLatest('previousSummary', id))
+				firstPerformers = { ...firstPerformers, [key]: result };
+		} catch (e) {
+			if (requests.isLatest('previousSummary', id))
+				console.error(`통계 로딩 실패 (처음 튼 ${kind})`, e);
+		}
 	}
 	// 개인 범위에서 지기를 고르면 KPI 칸 아래에 같은 기간 클럽 전체에서의 몫을 쓴다('클럽 342곡 중 12.3%').
 	// 클럽의 요약은 지기를 뺀 같은 기간으로 요약과 함께 부르고, 실패하면 줄 대신 KPI 칸 아래에 그렇다고 쓴다.
@@ -1311,7 +1342,8 @@
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
 	// 많이 튼 표도 같다: 순위·이름·횟수(앞 학기가 있으면 지난 학기 열까지).
-	// 작곡가·곡은 처음 튼 목록이 오면 이 기간에 처음 튼 행을 '첫 선곡'으로 적는다.
+	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 기간에 처음 튼 행을 '첫 선곡'으로 적는다
+	// (독주자·지휘자·오케스트라의 목록은 firstPerformers).
 	$: composerTable =
 		composers &&
 		rankChangeTable(
@@ -1322,11 +1354,32 @@
 			firstIdSet(firstComposers)
 		);
 	$: soloistTable =
-		soloists && rankChangeTable(soloists, previousRanks.soloists, '연주자', WORKS_LIMIT);
+		soloists &&
+		rankChangeTable(
+			soloists,
+			previousRanks.soloists,
+			'연주자',
+			WORKS_LIMIT,
+			firstIdSet(firstPerformers.soloists)
+		);
 	$: conductorTable =
-		conductors && rankChangeTable(conductors, previousRanks.conductors, '지휘자', WORKS_LIMIT);
+		conductors &&
+		rankChangeTable(
+			conductors,
+			previousRanks.conductors,
+			'지휘자',
+			WORKS_LIMIT,
+			firstIdSet(firstPerformers.conductors)
+		);
 	$: orchestraTable =
-		orchestras && rankChangeTable(orchestras, previousRanks.orchestras, '오케스트라', WORKS_LIMIT);
+		orchestras &&
+		rankChangeTable(
+			orchestras,
+			previousRanks.orchestras,
+			'오케스트라',
+			WORKS_LIMIT,
+			firstIdSet(firstPerformers.orchestras)
+		);
 	$: worksTable =
 		works && rankChangeTable(works, previousRanks.works, '곡', WORKS_LIMIT, firstIdSet(firstWorks));
 	// 많이 튼 표의 지난 학기 칸('23위')은 그 순위를 센 앞 학기(previousTarget)를 같은 보기(범위·지기·견습,
