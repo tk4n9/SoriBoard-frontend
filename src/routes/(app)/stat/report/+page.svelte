@@ -17,6 +17,9 @@
 	import {
 		readStatQuery,
 		statQueryHref,
+		readStatRequested,
+		writeStatRequested,
+		REQUESTED_LABEL,
 		tableViewHref,
 		readFirstsByCount,
 		writeFirstsByCount,
@@ -117,6 +120,9 @@
 	let scope = initialView.scope;
 	let userId = initialView.userId;
 	let includeMentees = initialView.includeMentees;
+	// 신청곡만('true')·신청곡 제외('false')로 좁힌 결산(통계와 같은 키 requested). 이 학기·지난 학기의 모든 카드,
+	// 클럽 몫·견습 포함 요약·취향의 클럽 작곡가가 그것만 센다(cachedJson 이 붙인다). '' 이면 신청곡 포함.
+	let requested = readStatRequested($page.url.searchParams);
 	// 고른 지기의 이름(MemberSelect 가 채운다. 목록을 받기 전에는 '').
 	let userName = '';
 	// 카드의 요청과 링크가 거르는 지기: 개인이면 그 지기(와 견습 포함), 전체면 없음(userId null).
@@ -144,8 +150,11 @@
 	// 2025-2 의 이 학기 쪽을, 전체의 요약이 개인의 클럽 줄을 그린다. 실패·취소된 요청은 넣지 않으므로
 	// '다시 시도'는 늘 서버에 묻는다. 통계의 레이아웃이 건네는 기억이라(stat/+layout.svelte) 통계에 갔다가
 	// 돌아와도 남아 있다.
+	// 신청곡 필터는 여기서 붙인다: 이 페이지의 모든 stats/ 요청이 이것을 거치므로 빠지는 요청이 없다. 열쇠가
+	// 주소이므로 거른 응답과 거르지 않은 응답은 섞이지 않는다.
 	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
 	const cachedJson = async (endpoint, params, signal) => {
+		writeStatRequested(params, requested);
 		const url = `/api/stats/${endpoint}?${params}`;
 		const kept = answers.get(url);
 		if (kept !== undefined) return kept;
@@ -378,7 +387,8 @@
 	$: fullListHref = semester
 		? statViewHref(
 				firstsByCountHref(tableViewHref(`/stat?semester_id=${semester.id}`, true), statFirsts),
-				view
+				view,
+				requested
 			)
 		: '';
 	// 상위 10 표의 지난 학기 칸('23위')은 지난 학기(previous, 그 칸을 셈한 기간)의 같은 목록을 연다.
@@ -392,7 +402,8 @@
 					),
 					statFirsts
 				),
-				view
+				view,
+				requested
 			)
 		: '';
 	// KPI 칸은 이 학기의 요약, 그 아래 줄은 지난 학기의 요약과 견준다(없거나 실패하면 줄을 뺀다).
@@ -497,8 +508,15 @@
 		includeMentees = e.detail.includeMentees;
 		onViewChange();
 	}
+	// 신청곡만·신청곡 제외를 고르면 범위·지기처럼 URL 을 고치고 모든 카드를 다시 부른다(통계와 같다).
+	function onRequestedChange(e) {
+		requested = e.currentTarget.value;
+		onViewChange();
+	}
 	function onViewChange() {
-		goto(statQueryHref($page.url, { scope, userId, includeMentees }), {
+		const url = new URL($page.url);
+		writeStatRequested(url.searchParams, requested);
+		goto(statQueryHref(url, { scope, userId, includeMentees }), {
 			replaceState: true,
 			keepFocus: true,
 			noScroll: true
@@ -696,6 +714,12 @@
 		includeMentees = true;
 		onViewChange();
 	}
+	// 신청곡 필터로 빈 결산에 두는 '신청곡 포함해 보기': 신청곡 select 로 신청곡 포함을 고른 것과 같다.
+	function showWithRequested() {
+		kpiRow?.focus();
+		requested = '';
+		onViewChange();
+	}
 
 	// 순위 표(상위 10). 작곡가 이름은 이 학기를 고른 작곡가 페이지로, 독주자·지휘자·오케스트라·곡
 	// 이름은 이 학기에 그 대상·곡을 튼 선곡 기록으로 간다. 작곡가 페이지에는 처음 튼 작곡가·곡의
@@ -725,13 +749,20 @@
 	// 보기(범위·지기·견습 포함)와, 카드의 링크가 거르는 지기(요청과 같다).
 	$: view = { scope, userId, includeMentees };
 	$: member = memberOf(scope, userId, includeMentees);
-	// 통계로 가는 링크(머리의 통계, 통계에서 모두 보기)는 개인 보기의 지기를 잇는다.
-	const statViewHref = (href, state) => statQueryHref(new URL(href, 'http://localhost'), state);
+	// 순위 표의 이름 링크(작곡가 페이지·선곡 기록)는 지기와 신청곡 필터를 함께 잇는다.
+	$: linkMember = { ...member, requested };
+	// 통계로 가는 링크(머리의 통계, 통계에서 모두 보기, 지난 학기 칸)는 개인 보기의 지기와 신청곡 필터를 잇는다.
+	const statViewHref = (href, state, requested) => {
+		const url = new URL(href, 'http://localhost');
+		writeStatRequested(url.searchParams, requested);
+		return statQueryHref(url, state);
+	};
 	// 개인 보기의 지기: 머리말(인쇄에도 남는다), 탭 제목, CSV 이름에 둔다. 전체면 ''.
 	$: memberText =
 		scope === 'individual' ? memberFileText({ userId, name: userName, includeMentees }) : '';
 	// 머리말의 '선곡 기록' 링크와 총 선곡 칸의 숫자: 이 학기의(개인이면 그 지기의) 선곡 목록(통계와 같은 링크).
 	// 신청곡 칸의 숫자는 같은 목록에서 신청곡만. 학기가 없으면(목록을 불러오는 중·실패) 링크도 없다.
+	// 신청곡 필터로 좁힌 결산이면 목록도 그렇게 연다(월별·시대의 링크도 이것을 쓴다).
 	$: historyFilter = semester && {
 		period: String(semester.id),
 		start: '',
@@ -739,7 +770,7 @@
 		q: '',
 		userId: member.userId,
 		includeMentees: member.includeMentees,
-		requested: ''
+		requested
 	};
 	$: kpiLinks = historyFilter
 		? {
@@ -812,7 +843,7 @@
 				semesterId,
 				firstsByCount.firstComposers,
 				firstsByCount.firstWorks,
-				member
+				linkMember
 			),
 			note: cutNote(data.composers?.current, '작곡가가', '명', summary?.composers),
 			more: restNote(data.composers?.current, '작곡가', '명', summary?.composers),
@@ -831,7 +862,7 @@
 						firstIdSet(firstPerformers.soloists)
 					)
 				: null,
-			links: performerLinksOf('soloists', soloists, semesterId, member),
+			links: performerLinksOf('soloists', soloists, semesterId, linkMember),
 			note: cutNote(data.soloists?.current, '독주자가', '명', summary?.players),
 			more: restNote(data.soloists?.current, '독주자', '명', summary?.players),
 			split: splits.soloists,
@@ -844,7 +875,7 @@
 			table: works?.labels.length
 				? rankChangeTable(works, data.works.previous, '곡', Infinity, firstIdSet(firstWorks))
 				: null,
-			links: workLinksOf(works, semesterId, member),
+			links: workLinksOf(works, semesterId, linkMember),
 			note: cutNote(data.works?.current, '곡이', '곡', summary?.works),
 			more: restNote(data.works?.current, '곡', '곡', summary?.works),
 			split: worksSplit,
@@ -863,7 +894,7 @@
 						firstIdSet(firstPerformers.conductors)
 					)
 				: null,
-			links: performerLinksOf('conductors', conductors, semesterId, member),
+			links: performerLinksOf('conductors', conductors, semesterId, linkMember),
 			note: cutNote(data.conductors?.current, '지휘자가', '명', summary?.conductors),
 			more: restNote(data.conductors?.current, '지휘자', '명', summary?.conductors),
 			split: splits.conductors,
@@ -882,7 +913,7 @@
 						firstIdSet(firstPerformers.orchestras)
 					)
 				: null,
-			links: performerLinksOf('orchestras', orchestras, semesterId, member),
+			links: performerLinksOf('orchestras', orchestras, semesterId, linkMember),
 			note: cutNote(data.orchestras?.current, '오케스트라가', '곳', summary?.orchestras),
 			more: restNote(data.orchestras?.current, '오케스트라', '곳', summary?.orchestras),
 			split: splits.orchestras,
@@ -933,7 +964,7 @@
 			semesterId,
 			firstsByCount.firstComposers,
 			firstsByCount.firstWorks,
-			member
+			linkMember
 		),
 		note: tasteNote(taste)
 	};
@@ -1113,10 +1144,11 @@
 			composers: firstsByCount.firstComposers,
 			works: firstsByCount.firstWorks
 		});
-	// 학기의 URL(reportHref 는 semester_id 만 쓴다)에 by_count 와 보기(범위·지기·견습 포함)를 잇는다.
+	// 학기의 URL(reportHref 는 semester_id 만 쓴다)에 by_count, 신청곡 필터와 보기(범위·지기·견습 포함)를 잇는다.
 	function reportUrl(id) {
 		const url = new URL(reportHref(id), $page.url);
 		writeFirsts(url.searchParams);
+		writeStatRequested(url.searchParams, requested);
 		return statQueryHref(url, { scope, userId, includeMentees });
 	}
 	// 누르면 지금 URL 의 by_count 만 고친다.
@@ -1137,7 +1169,7 @@
 			'명',
 			semesterId,
 			firstsByCount.firstComposers,
-			member
+			linkMember
 		),
 		firstsCard(
 			'firstWorks',
@@ -1148,7 +1180,7 @@
 			'곡',
 			semesterId,
 			firstsByCount.firstWorks,
-			member
+			linkMember
 		)
 	];
 	// 처음 튼 작곡가·곡의 표 아래 줄(통계와 같다): 다른 표기(곡은 작품 번호가 같은 곡)가 먼저 튼 적이 있을 수
@@ -1196,7 +1228,7 @@
 		// 취향은 통계처럼 수치 그대로(tasteCsv), 다른 카드는 보이는 표 그대로.
 		const { headers, rows } = card.csv ?? tableCsv(card.table);
 		downloadCsvTable(
-			downloadName(['학기결산', label, memberText, card.title, todayStamp()], 'csv'),
+			downloadName(['학기결산', label, memberText, requestedName, card.title, todayStamp()], 'csv'),
 			headers,
 			rows
 		);
@@ -1211,13 +1243,23 @@
 		['conductors', '지휘자'],
 		['orchestras', '오케스트라']
 	];
+	// 신청곡만·신청곡 제외로 좁힌 결산에는 신청곡 칸이 없다: 총 선곡과 같거나 0 일 뿐이다(통계와 같다).
+	$: kpis = requested ? KPIS.filter(([key]) => key !== 'requested') : KPIS;
+	// 신청곡 필터의 이름('신청곡만'): 머리말(인쇄에도 남는다), 탭 제목, CSV 이름에 둔다. 신청곡 포함이면 ''.
+	$: requestedName = REQUESTED_LABEL[requested] ?? '';
 
 	// 선곡이 없는 학기에 카드 대신 보이는 말. 화면 낭독기의 로드 상태도 같은 말을 한다.
 	// 개인에서는 그 지기의 선곡만 센 요약이므로, 학기가 아니라 이 지기가 튼 곡이 없다고 한다(통계와 같은 말).
 	// 같은 학기 클럽의 선곡 수(clubSummary)를 알면 덧붙이고, 클럽도 0 이면 '전체 결산 보기'를 숨긴다.
 	// 견습으로 들어간 타임에서 튼 곡이 있으면(menteeSummary) 그 수와 '견습 포함해 보기'를 먼저 둔다.
+	// 신청곡 필터로 좁힌 결산이면 그렇다고 말하고 '신청곡 포함해 보기'를 먼저 둔다(수는 같은 필터로 센 것이다).
 	$: emptyState = reportEmptyText(
-		{ upcoming: !!upcoming, userId: scope === 'individual' ? userId : null, includeMentees },
+		{
+			upcoming: !!upcoming,
+			userId: scope === 'individual' ? userId : null,
+			includeMentees,
+			requested
+		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays
 	);
@@ -1272,7 +1314,7 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(memberText, label, '학기 결산')}</title>
+	<title>{pageTitle(memberText, requestedName, label, '학기 결산')}</title>
 </svelte:head>
 
 <div class="report-page">
@@ -1283,6 +1325,7 @@
 			{#if semester}
 				<span class="semester">{label}</span>
 				{#if memberText}<span class="semester">{memberText}</span>{/if}
+				{#if requestedName}<span class="semester">{requestedName}</span>{/if}
 				<span class="range">{rangeText}</span>
 				{#if ongoing}<span class="range">{ongoing}</span>{/if}
 				{#if upcoming}<span class="range">{upcoming}</span>{/if}
@@ -1294,7 +1337,8 @@
 					class="page-link"
 					href={statViewHref(
 						firstsByCountHref(`/stat?semester_id=${semester.id}`, statFirsts),
-						view
+						view,
+						requested
 					)}>통계</a
 				>
 				<a class="page-link" href={kpiLinks.total_plays}>선곡 기록</a>
@@ -1318,6 +1362,12 @@
 			{#if scope === 'individual'}
 				<MemberSelect bind:userId bind:includeMentees bind:userName on:change={onMemberChange} />
 			{/if}
+			<!-- 학기 select 와 같은 모양(아래 select 규칙). 통계의 신청곡 select 와 같은 말 -->
+			<select aria-label="신청곡" value={requested} on:change={onRequestedChange}>
+				<option value="">신청곡 포함</option>
+				<option value="true">신청곡만</option>
+				<option value="false">신청곡 제외</option>
+			</select>
 			<button class="print-btn" on:click={() => window.print()} disabled={!semester}> 인쇄 </button>
 		</div>
 	</header>
@@ -1338,10 +1388,10 @@
 	{:else if semester && scope === 'individual' && !userId}
 		<div class="empty-hint">지기를 선택하면 개인 결산을 볼 수 있습니다.</div>
 	{:else if semester}
-		<div class="kpi-row" tabindex="-1" bind:this={kpiRow}>
+		<div class="kpi-row" class:no-requested={requested} tabindex="-1" bind:this={kpiRow}>
 			<!-- 총 선곡·신청곡의 숫자는 그 선곡의 선곡 기록을 연다(0 이나 '—' 이면 글자 그대로) -->
 			<!-- 작곡가·곡·지휘자·오케스트라의 숫자는 아래의 많이 튼 … 카드로 간다(타임은 세는 카드가 없다) -->
-			{#each KPIS as [key, name]}
+			{#each kpis as [key, name]}
 				{@const change = emptyViewChangeText(
 					summary?.[key],
 					previousSummary?.[key],
@@ -1457,6 +1507,9 @@
 						{semesterLabel(started)} 결산 보기
 					</button>
 				{:else}
+					{#if emptyState.widenRequested}
+						<button class="tool-btn" on:click={showWithRequested}>신청곡 포함해 보기</button>
+					{/if}
 					{#if emptyState.widenMentees}
 						<button class="tool-btn" on:click={showWithMentees}>견습 포함해 보기</button>
 					{/if}
@@ -1917,6 +1970,10 @@
 		grid-template-columns: repeat(7, 1fr);
 		gap: 12px;
 		margin-bottom: 20px;
+	}
+	/* 신청곡 필터가 있으면 신청곡 칸이 없다 */
+	.kpi-row.no-requested {
+		grid-template-columns: repeat(6, 1fr);
 	}
 	.kpi {
 		background: var(--secondary-secondary-100, #fef9f3);
