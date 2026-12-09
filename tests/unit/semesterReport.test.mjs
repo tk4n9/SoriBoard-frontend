@@ -1893,6 +1893,25 @@ test('reportEmptyText: 두 수는 단추의 차례로, 견습·클럽의 수보�
 			widenRequested: true
 		}
 	);
+	// 클럽의 수가 없어도(0, 모름) 넣은 수 뒤에는 '.'이 없다.
+	for (const clubCount of [0, null]) {
+		assert.deepEqual(
+			reportEmptyText(
+				{ upcoming: false, userId: 3, era: '바로크', requested: 'false' },
+				clubCount,
+				null,
+				5,
+				0
+			),
+			{
+				text: '이 학기에 이 지기가 신청곡 말고는 튼 바로크 곡이 없습니다 · 모든 시대 5곡',
+				widenMember: clubCount !== 0,
+				widenMentees: false,
+				widenEra: true,
+				widenRequested: false
+			}
+		);
+	}
 	assert.deepEqual(
 		reportEmptyText(
 			{ upcoming: false, userId: null, era: '중세', requested: 'true' },

@@ -230,7 +230,8 @@ export function reportEmptyText(
 			widenMentees,
 			...widen
 		};
-	return { text: `${text}.`, widenMember, widenMentees, ...widen };
+	// 두 수 중 하나라도 넣었으면 '.' 없이 끝난다(견습의 수만 있을 때의 '.'은 오늘 그대로).
+	return { text: wide ? text : `${text}.`, widenMember, widenMentees, ...widen };
 }
 
 // 시대·장르처럼 지난 학기와 견주는 카드의 응답 한 쌍. 두 요청은 함께 보낸다.
