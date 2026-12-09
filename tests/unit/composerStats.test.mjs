@@ -1852,3 +1852,96 @@ test('composerEmptyText: no 신청곡 filter or a 학기 not yet begun keeps tod
 		});
 	}
 });
+
+test('composerEmptyText: 신청곡만·신청곡 제외 says what 신청곡 포함 holds and hides its button at 0 (#369)', () => {
+	const base = { widenMember: false, widenMentees: false, widenPeriod: false };
+	assert.deepEqual(
+		composerEmptyText({ period: 'all', requested: 'true' }, null, undefined, undefined, 52),
+		{
+			text: '이 작곡가의 신청곡을 튼 적이 없습니다 · 신청곡 포함 52곡',
+			...base,
+			widenRequested: true
+		}
+	);
+	assert.deepEqual(
+		composerEmptyText({ period: 'all', requested: 'true' }, null, undefined, undefined, 0),
+		{
+			text: '이 작곡가의 신청곡을 튼 적이 없습니다.',
+			...base,
+			widenRequested: false
+		}
+	);
+	assert.deepEqual(
+		composerEmptyText({ period: 'all', requested: 'false' }, null, undefined, undefined, 1234),
+		{
+			text: '신청곡 말고는 이 작곡가의 곡을 튼 적이 없습니다 · 신청곡 포함 1,234곡',
+			...base,
+			widenRequested: true
+		}
+	);
+	assert.deepEqual(
+		composerEmptyText({ period: 'all', requested: 'false' }, null, undefined, undefined, 0),
+		{
+			text: '신청곡 말고는 이 작곡가의 곡을 튼 적이 없습니다.',
+			...base,
+			widenRequested: false
+		}
+	);
+	// 수를 모르면(불러오는 중·실패) 오늘의 말과 단추 그대로다.
+	for (const requested of ['true', 'false'])
+		for (const count of [null, undefined])
+			assert.deepEqual(
+				composerEmptyText({ period: 'all', requested }, null, undefined, undefined, count),
+				composerEmptyText({ period: 'all', requested }, null)
+			);
+});
+
+test('composerEmptyText: the 신청곡 포함 count comes first, before 견습, 전체 기간 and 클럽 (#369)', () => {
+	assert.deepEqual(
+		composerEmptyText({ period: '12', userId: '7', requested: 'true' }, 52, 3, 4, 12),
+		{
+			text: '이 기간에는 이 지기가 이 작곡가의 신청곡을 튼 적이 없습니다 · 신청곡 포함 12곡 · 견습으로 3곡 · 전체 기간 4곡 · 클럽 전체 52곡',
+			widenMember: true,
+			widenMentees: true,
+			widenPeriod: true,
+			widenRequested: true
+		}
+	);
+	// 신청곡 포함이 0 이면 그 단추만 숨고 다른 수와 단추는 그대로다.
+	assert.deepEqual(
+		composerEmptyText({ period: '12', userId: '7', requested: 'false' }, 52, 0, 0, 0),
+		{
+			text: '이 기간에는 이 지기가 신청곡 말고는 이 작곡가의 곡을 튼 적이 없습니다 · 클럽 전체 52곡',
+			widenMember: true,
+			widenMentees: false,
+			widenPeriod: false,
+			widenRequested: false
+		}
+	);
+	// 그 수만 있으면 마침표 없이 그 수로 끝난다.
+	assert.equal(
+		composerEmptyText({ period: '12', userId: '7', requested: 'true' }, 0, 0, 0, 5).text,
+		'이 기간에는 이 지기가 이 작곡가의 신청곡을 튼 적이 없습니다 · 신청곡 포함 5곡'
+	);
+});
+
+test('composerEmptyText: a 학기 not yet begun or no 신청곡 filter ignores the 신청곡 포함 count (#369)', () => {
+	for (const requested of ['true', 'false']) {
+		for (const count of [0, 7])
+			assert.deepEqual(
+				composerEmptyText({ period: '12', upcoming: true, requested }, 3, 1, 4, count),
+				{
+					text: '아직 시작하지 않은 학기입니다 · 전체 기간 4곡',
+					widenMember: false,
+					widenMentees: false,
+					widenPeriod: true,
+					widenRequested: false
+				}
+			);
+	}
+	for (const requested of ['', undefined])
+		assert.deepEqual(
+			composerEmptyText({ period: '12', userId: '7', requested }, 12, 1, 4, 9),
+			composerEmptyText({ period: '12', userId: '7', requested }, 12, 1, 4)
+		);
+});

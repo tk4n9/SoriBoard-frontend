@@ -158,13 +158,17 @@ const isRequestedFilter = (requested) => requested === 'true' || requested === '
 // 신청곡만(requested 'true')이면 '곡'이 '신청곡'이고('이 기간에는 이 작곡가의 신청곡을 튼 적이 없습니다'), 신청곡
 // 제외('false')면 '신청곡 말고는 이 작곡가의 곡을 튼 적이 없습니다'라고 한다. 둘 다 '아직'이라 하지 않는다(필터만이
 // 보기를 비웠을 수 있다): 전체 기간이면 앞말이 없고, 아니면 '이 기간에는'이다. 그리고 '신청곡 포함해 보기'
-// (widenRequested)를 다른 단추보다 먼저 보인다(통계와 같다). 아직 시작하지 않은 학기면 보이지 않는다. 견습·전체
-// 기간·클럽의 수는 페이지가 같은 신청곡 필터로 센 것이다. 신청곡 포함('')이면 위의 말 그대로이고 widenRequested 가 없다.
+// (widenRequested)를 다른 단추보다 먼저 보인다(통계와 같다). 그 단추가 열 수(requestedWideCount: 같은 기간·지기·
+// 견습으로 신청곡 필터 없이)를 알면 '· 신청곡 포함 52곡'을 첫 말 바로 뒤, 견습 수 앞에 넣고, 0 이면 단추를 보이지
+// 않는다(선곡 기록의 emptyListText 와 같다). 수를 모르면(불러오는 중·실패) 수 없이 단추만 보인다. 아직 시작하지 않은
+// 학기면 그 수를 쓰지 않고 단추도 보이지 않는다. 견습·전체 기간·클럽의 수는 페이지가 같은 신청곡 필터로 센 것이다.
+// 신청곡 포함('')이면 위의 말 그대로이고 widenRequested 가 없다(requestedWideCount 도 쓰지 않는다).
 /**
  * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean, upcoming?: boolean, requested?: string }} filter
  * @param {number | null | undefined} clubCount 같은 기간(지기·견습 없이) 클럽이 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 같은 지기가 견습 포함으로 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [wholeCount] 같은 지기·견습 포함으로 기간 없이 이 작곡가를 튼 선곡 수
+ * @param {number | null | undefined} [requestedWideCount] 같은 기간·지기·견습 포함으로 신청곡 필터 없이 튼 선곡 수
  * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenPeriod: boolean, widenRequested?: boolean }}
  */
 export function composerEmptyText(
@@ -179,7 +183,8 @@ export function composerEmptyText(
 	},
 	clubCount,
 	menteeCount,
-	wholeCount
+	wholeCount,
+	requestedWideCount
 ) {
 	const wholePeriod = period === ALL || (period === CUSTOM && !start && !end);
 	const widenPeriod = !wholePeriod && wholeCount !== 0;
@@ -200,6 +205,8 @@ export function composerEmptyText(
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
 	const widenMember = !!userId && clubCount !== 0;
 	const showsClub = widenMember && typeof clubCount === 'number';
+	const widenRequested = narrowed && requestedWideCount !== 0;
+	const showsRequested = widenRequested && typeof requestedWideCount === 'number';
 	const lead = !never ? '이 기간에는 ' : narrowed ? '' : '아직 ';
 	const what =
 		requested === 'true'
@@ -209,16 +216,17 @@ export function composerEmptyText(
 				: '이 작곡가의 곡을';
 	const text =
 		`${lead}${userId ? '이 지기가 ' : ''}${what} 튼 적이 없습니다` +
+		(showsRequested ? ` · 신청곡 포함 ${requestedWideCount.toLocaleString('ko-KR')}곡` : '') +
 		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsWhole ? ` · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsClub ? ` · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡` : '') +
-		(showsWhole || showsClub ? '' : '.');
+		(showsRequested || showsWhole || showsClub ? '' : '.');
 	return {
 		text,
 		widenMember,
 		widenMentees,
 		widenPeriod,
-		...(narrowed ? { widenRequested: true } : {})
+		...(narrowed ? { widenRequested } : {})
 	};
 }
 
