@@ -168,16 +168,20 @@ export function emptyPeriodText({
 // 아직 시작하지 않은 학기(upcoming)면 아무도 틀 수 없었으므로 '아직 시작하지 않은 학기입니다'에
 // '· 전체 기간 N곡'만 위의 규칙대로 붙이고, '전체 통계 보기'·'견습 포함해 보기'는 보이지 않는다.
 // 시대 하나로 좁힌 보기(era)면 말이 그 시대를 말하고(emptyPeriodText), '모든 시대에서 보기'(widenEra)를 다른
-// 단추보다 먼저 보인다: 그 시대만 없는 것이 가장 흔한 까닭이다. 수는 붙이지 않고(선곡 기록의 '모든 시대에서
-// 찾기'와 같다), 다른 단추가 없어도(전체 기간, 그 시대를 아무도 틀지 않았을 때) 보인다. 아직 시작하지 않은
-// 학기면 아무것도 틀 수 없었으므로 보이지 않는다. 견습·전체 기간·클럽의 수는 페이지가 같은 시대로 센 것이다.
+// 단추보다 먼저 보인다: 그 시대만 없는 것이 가장 흔한 까닭이다. 같은 보기에서 시대만 뺀 총 선곡 수
+// (eraWideCount)가 0 이면 보이지 않고, 0 보다 크면 '· 모든 시대 41곡'을 첫 문장 바로 뒤에 넣는다(선곡 기록의
+// emptyListText 와 같다). 모르면(불러오는 중·실패, 패널처럼 주지 않을 때) 수 없이 보인다. 아직 시작하지 않은
+// 학기면 아무것도 틀 수 없었으므로 보이지 않고 수도 쓰지 않는다. 견습·전체 기간·클럽의 수는 페이지가 같은 시대로 센 것이다.
 // 신청곡만·신청곡 제외(requested 'true'·'false')면 '신청곡 포함해 보기'(widenRequested)를 '모든 시대에서 보기'
-// 다음에 보인다(선곡 기록의 '신청곡 포함해 찾기'와 같다). 규칙은 widenEra 와 같고, 수도 같은 신청곡 필터로 센 것이다.
+// 다음에 보인다(선곡 기록의 '신청곡 포함해 찾기'와 같다). 규칙은 widenEra 와 같고, 그 수(requestedWideCount:
+// 신청곡 필터만 뺀 수, 시대는 그대로)는 '· 신청곡 포함 7곡'으로 모든 시대의 수 뒤에 넣는다. 다른 수는 같은 신청곡 필터로 센 것이다.
 /**
  * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string, requested?: string }} view
  * @param {number | null | undefined} clubCount 같은 기간(지기 없이) 클럽의 총 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 이 지기의 견습 포함 총 선곡 수
  * @param {number | null | undefined} [wholeCount] 기간 없이 같은 보기의 총 선곡 수
+ * @param {number | null | undefined} [eraWideCount] 시대만 뺀 같은 보기의 총 선곡 수
+ * @param {number | null | undefined} [requestedWideCount] 신청곡 필터만 뺀 같은 보기의 총 선곡 수
  * @returns {{ text: string, widenEra: boolean, widenRequested: boolean, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
  */
 export function emptyPeriodState(
@@ -192,7 +196,9 @@ export function emptyPeriodState(
 	},
 	clubCount,
 	menteeCount,
-	wholeCount
+	wholeCount,
+	eraWideCount,
+	requestedWideCount
 ) {
 	const plain = emptyPeriodText({
 		wholePeriod,
@@ -202,8 +208,9 @@ export function emptyPeriodState(
 		era,
 		requested
 	});
-	const widenEra = !!era && !upcoming;
-	const widenRequested = (requested === 'true' || requested === 'false') && !upcoming;
+	const widenEra = !!era && !upcoming && eraWideCount !== 0;
+	const widenRequested =
+		(requested === 'true' || requested === 'false') && !upcoming && requestedWideCount !== 0;
 	const widenPeriod = !wholeRecord && wholeCount !== 0;
 	const widenScope = !upcoming && individual && clubCount !== 0;
 	const widenMentees =
@@ -212,9 +219,17 @@ export function emptyPeriodState(
 		!includeMentees &&
 		typeof menteeCount === 'number' &&
 		menteeCount > 0;
+	const wider =
+		(widenEra && typeof eraWideCount === 'number' && eraWideCount > 0
+			? ` · 모든 시대 ${eraWideCount.toLocaleString('ko-KR')}곡`
+			: '') +
+		(widenRequested && typeof requestedWideCount === 'number' && requestedWideCount > 0
+			? ` · 신청곡 포함 ${requestedWideCount.toLocaleString('ko-KR')}곡`
+			: '');
+	const lead = wider ? `${plain.replace(/\.$/, '')}${wider}` : plain;
 	const withMentees = widenMentees
-		? `${plain.replace(/\.$/, '')} · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡.`
-		: plain;
+		? `${lead.replace(/\.$/, '')} · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡.`
+		: lead;
 	const text =
 		widenPeriod && typeof wholeCount === 'number' && wholeCount > 0
 			? `${withMentees.replace(/\.$/, '')} · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡`

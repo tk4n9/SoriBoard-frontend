@@ -269,6 +269,8 @@
 	// 현재 필터를 쿼리스트링으로. withMember 가 false 면 개인 범위여도 지기를 빼고 클럽 전체를 묻는다.
 	// 고른 시대(era)와 신청곡(requested)은 모든 요청에 넣는다(클럽 전체·앞 학기·drill-down·전체 기간 요청도 그것만 센다).
 	// extra 가 기간(start·end 또는 semester_id)을 주면 보기의 기간 대신 그것만 보낸다(앞 학기 요청).
+	// extra 의 빈 era·requested 는 그 필터를 뺀다(빈 보기의 '· 모든 시대 41곡'·'· 신청곡 포함 7곡'): 주소가
+	// 그 단추가 여는 보기의 것과 같아 답을 함께 쓴다.
 	const PERIOD_KEYS = ['start', 'end', 'semester_id'];
 	function buildQuery(extra = {}, withMember = true) {
 		const params = new URLSearchParams();
@@ -288,7 +290,9 @@
 		}
 		if (era) params.set('era', era);
 		if (requested) params.set('requested', requested);
-		for (const [k, v] of Object.entries(extra)) params.set(k, v);
+		for (const [k, v] of Object.entries(extra))
+			if (v === '' && (k === 'era' || k === 'requested')) params.delete(k);
+			else params.set(k, v);
 		const s = params.toString();
 		return s ? `?${s}` : '';
 	}
@@ -380,7 +384,9 @@
 		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays,
-		wholeSummary?.total_plays
+		wholeSummary?.total_plays,
+		eraWideSummary?.total_plays,
+		requestedWideSummary?.total_plays
 	);
 	// 칸의 고른정도: 잴 것이 없으면(불러오는 중·실패·센 선곡 없음) null 이고 칸은 '—'다.
 	$: eraEvenness = groupEvenness(tiles?.era);
@@ -400,10 +406,13 @@
 		if (keys.includes('summary')) {
 			loadPreviousSummary();
 			loadClubSummary();
-			// 견습 포함·전체 기간 선곡은 새 요약이 0 일 때만 부른다: 그 전에는 이전 보기의 수가 남지 않게 비운다.
-			requests.begin(['menteeSummary', 'wholeSummary']);
+			// 견습 포함·전체 기간·모든 시대·신청곡 포함 선곡은 새 요약이 0 일 때만 부른다: 그 전에는 이전 보기의
+			// 수가 남지 않게 비운다.
+			requests.begin(['menteeSummary', 'wholeSummary', 'eraWideSummary', 'requestedWideSummary']);
 			menteeSummary = null;
 			wholeSummary = null;
+			eraWideSummary = null;
+			requestedWideSummary = null;
 		}
 		const id = requests.begin(keys);
 		for (const key of keys) {
@@ -431,6 +440,8 @@
 						if (key === 'summary' && data.summary?.total_plays === 0) {
 							loadMenteeSummary();
 							loadWholeSummary();
+							loadEraWideSummary();
+							loadRequestedWideSummary();
 						}
 					}
 				} catch (e) {
@@ -725,6 +736,30 @@
 				console.error('통계 로딩 실패 (전체 기간 요약)', e);
 		}
 	}
+	// 보기가 비었고 시대·신청곡 필터가 있으면, 그 필터만 뺀 같은 보기의 요약을 부른다(빈 줄의 '· 모든 시대 41곡'·
+	// '· 신청곡 포함 7곡', 0 이면 그 단추를 숨긴다, statCards.js). 아직 시작하지 않은 학기면 단추가 없으므로
+	// 묻지 않는다. 실패하면 오늘의 말과 단추 그대로다.
+	let eraWideSummary = null;
+	let requestedWideSummary = null;
+	async function loadWideSummary(key, filter, set) {
+		const id = requests.begin([key]);
+		set(null);
+		if (!filter || (scope === 'individual' && !userId) || upcomingNow()) return;
+		try {
+			const result = await getJson('summary', { [filter]: '' }, true, requests.signal(id, [key]));
+			if (requests.isLatest(key, id)) set(result);
+		} catch (e) {
+			if (requests.isLatest(key, id)) console.error(`통계 로딩 실패 (${key})`, e);
+		}
+	}
+	const loadEraWideSummary = () =>
+		loadWideSummary('eraWideSummary', era && 'era', (v) => (eraWideSummary = v));
+	const loadRequestedWideSummary = () =>
+		loadWideSummary(
+			'requestedWideSummary',
+			requested && 'requested',
+			(v) => (requestedWideSummary = v)
+		);
 	// 앞 학기가 있으면 같은 줄 끝 괄호에 그 학기의 몫을 붙인다('(지난 학기 9.8%)'). 불러오는 중이거나
 	// 실패했거나 앞 학기에 클럽이 튼 것이 없으면 previous 는 ''이고 괄호를 쓰지 않는다.
 	$: clubShares =

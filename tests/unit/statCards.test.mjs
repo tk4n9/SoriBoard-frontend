@@ -1089,6 +1089,179 @@ test("emptyPeriodState: requested '' or a bad value is the same as omitting it",
 			}
 });
 
+test('emptyPeriodState: a 시대 names what 모든 시대 holds right after the sentence', () => {
+	assert.deepEqual(
+		emptyPeriodState({ ...SEMESTER, individual: false, era: '중세' }, 2887, undefined, 12, 41),
+		{
+			text: '이 기간에는 중세 선곡이 없습니다 · 모든 시대 41곡 · 전체 기간 12곡',
+			widenEra: true,
+			widenRequested: false,
+			widenPeriod: true,
+			widenScope: false,
+			widenMentees: false
+		}
+	);
+	assert.equal(
+		emptyPeriodState({ ...WHOLE, individual: false, era: '중세' }, undefined, undefined, 0, 5486)
+			.text,
+		'아직 중세 선곡이 없습니다 · 모든 시대 5,486곡'
+	);
+	assert.equal(
+		emptyPeriodState({ ...SEMESTER, individual: true, era: '중세' }, undefined, 591, 0, 41).text,
+		'이 기간에는 이 지기가 튼 중세 곡이 없습니다 · 모든 시대 41곡 · 견습으로 591곡.'
+	);
+});
+
+test('emptyPeriodState: 모든 시대 0 hides 모든 시대에서 보기 and says no count', () => {
+	for (const view of [SEMESTER, WHOLE])
+		for (const individual of [false, true]) {
+			const state = emptyPeriodState({ ...view, individual, era: '중세' }, 2887, 591, 12, 0);
+			assert.equal(state.widenEra, false);
+			assert.doesNotMatch(state.text, /모든 시대/);
+			assert.deepEqual(
+				{ ...state, widenEra: true },
+				emptyPeriodState({ ...view, individual, era: '중세' }, 2887, 591, 12)
+			);
+		}
+});
+
+test('emptyPeriodState: without the 모든 시대 count (loading, failed, drill panel) the result is as before', () => {
+	for (const view of [SEMESTER, WHOLE, UPCOMING])
+		for (const individual of [false, true])
+			for (const eraWideCount of [null, undefined])
+				assert.deepEqual(
+					emptyPeriodState({ ...view, individual, era: '중세' }, 2887, 591, 12, eraWideCount),
+					emptyPeriodState({ ...view, individual, era: '중세' }, 2887, 591, 12)
+				);
+});
+
+test('emptyPeriodState: 신청곡만 or 신청곡 제외 names what 신청곡 포함 holds, 0 hides the button', () => {
+	for (const requested of ['true', 'false']) {
+		const plain =
+			requested === 'true' ? '이 기간에는 신청곡이 없습니다' : '이 기간에는 선곡이 없습니다';
+		assert.deepEqual(
+			emptyPeriodState(
+				{ ...SEMESTER, individual: false, requested },
+				2887,
+				undefined,
+				12,
+				undefined,
+				7
+			),
+			{
+				text: `${plain} · 신청곡 포함 7곡 · 전체 기간 12곡`,
+				widenEra: false,
+				widenRequested: true,
+				widenPeriod: true,
+				widenScope: false,
+				widenMentees: false
+			}
+		);
+		const zero = emptyPeriodState(
+			{ ...SEMESTER, individual: false, requested },
+			2887,
+			undefined,
+			12,
+			undefined,
+			0
+		);
+		assert.equal(zero.widenRequested, false);
+		assert.equal(zero.text, `${plain} · 전체 기간 12곡`);
+		for (const requestedWideCount of [null, undefined])
+			assert.deepEqual(
+				emptyPeriodState(
+					{ ...SEMESTER, individual: true, requested },
+					2887,
+					591,
+					12,
+					undefined,
+					requestedWideCount
+				),
+				emptyPeriodState({ ...SEMESTER, individual: true, requested }, 2887, 591, 12)
+			);
+	}
+	assert.equal(
+		emptyPeriodState({ ...WHOLE, individual: false, requested: 'true' }, 0, 0, 0, undefined, 1204)
+			.text,
+		'아직 신청곡이 없습니다 · 신청곡 포함 1,204곡'
+	);
+});
+
+test('emptyPeriodState: both counts come first, in the buttons order, before 견습, 전체 기간 and 클럽', () => {
+	assert.deepEqual(
+		emptyPeriodState(
+			{ ...SEMESTER, individual: true, era: '중세', requested: 'true' },
+			90,
+			3,
+			12,
+			41,
+			7
+		),
+		{
+			text: '이 기간에는 이 지기가 튼 중세 신청곡이 없습니다 · 모든 시대 41곡 · 신청곡 포함 7곡 · 견습으로 3곡 · 전체 기간 12곡 · 클럽 전체 90곡',
+			widenEra: true,
+			widenRequested: true,
+			widenPeriod: true,
+			widenScope: true,
+			widenMentees: true
+		}
+	);
+	assert.deepEqual(
+		emptyPeriodState(
+			{ ...SEMESTER, individual: true, era: '중세', requested: 'true' },
+			90,
+			3,
+			12,
+			0,
+			7
+		),
+		{
+			text: '이 기간에는 이 지기가 튼 중세 신청곡이 없습니다 · 신청곡 포함 7곡 · 견습으로 3곡 · 전체 기간 12곡 · 클럽 전체 90곡',
+			widenEra: false,
+			widenRequested: true,
+			widenPeriod: true,
+			widenScope: true,
+			widenMentees: true
+		}
+	);
+});
+
+test('emptyPeriodState: a 학기 not yet begun ignores the 모든 시대 and 신청곡 포함 counts', () => {
+	for (const individual of [false, true])
+		for (const [eraWideCount, requestedWideCount] of [
+			[41, 7],
+			[0, 0],
+			[null, undefined]
+		])
+			assert.deepEqual(
+				emptyPeriodState(
+					{ ...UPCOMING, individual, era: '중세', requested: 'true' },
+					2887,
+					591,
+					5755,
+					eraWideCount,
+					requestedWideCount
+				),
+				{
+					text: '아직 시작하지 않은 학기입니다 · 전체 기간 5,755곡',
+					widenEra: false,
+					widenRequested: false,
+					widenPeriod: true,
+					widenScope: false,
+					widenMentees: false
+				}
+			);
+});
+
+test('emptyPeriodState: without a 시대 or 신청곡 filter both counts are ignored', () => {
+	for (const view of [SEMESTER, WHOLE])
+		for (const individual of [false, true])
+			assert.deepEqual(
+				emptyPeriodState({ ...view, individual }, 2887, 591, 5486, 41, 7),
+				emptyPeriodState({ ...view, individual }, 2887, 591, 5486)
+			);
+});
+
 test('withEmptyPeriod: while cards load the status stays empty', () => {
 	assert.equal(withEmptyPeriod('', '이 기간에는 선곡이 없습니다.'), '');
 });
