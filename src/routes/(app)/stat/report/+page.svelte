@@ -11,6 +11,7 @@
 		formatCount,
 		groupEvenness,
 		unknownEraNote,
+		eraOnlyText,
 		topOf,
 		PERFORMER_EMPTY
 	} from '$lib/statTable.js';
@@ -1101,6 +1102,9 @@
 					: {}
 		};
 	};
+	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 표와 도넛 대신 그 까닭을 보인다(부제는 그대로).
+	const eraOnlyCard = (card, name) =>
+		name ? { ...card, table: null, note: '', empty: eraOnlyText(name) } : card;
 	// 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 부제에 '지난 학기 총 0곡'을 쓰지 않는다.
 	$: mixCards = [
 		withEraLinks(
@@ -1126,7 +1130,7 @@
 			previousLabel,
 			previousEmpty
 		)
-	];
+	].map((card) => (card.key === 'eras' ? eraOnlyCard(card, eraName) : card));
 
 	// 선곡 다양성: 통계의 시대·장르 다양성 칸과 같은 정수 %와 지난 학기와 견준 줄(%p).
 	const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
@@ -1135,15 +1139,17 @@
 		eras: ['시대 다양성', '시대별 분포'],
 		genres: ['장르 다양성', '장르별 분포']
 	};
-	const diversityTile = (key, now, before) => ({
+	// only: 시대 하나만 보고 있으면 그 이름(시대 다양성은 늘 0%라 재지 않고 '—', 통계와 같다).
+	const diversityTile = (key, now, before, only = '') => ({
 		key,
 		name: TILE_NAMES[key][0],
 		title: TILE_NAMES[key][1],
-		value: pct(groupEvenness(now)),
-		change: evennessChangeText(groupEvenness(now), groupEvenness(before))
+		value: only ? '—' : pct(groupEvenness(now)),
+		change: only ? '' : evennessChangeText(groupEvenness(now), groupEvenness(before)),
+		why: only && `${only}만 보고 있어 ${TILE_NAMES[key][0]}을 재지 않습니다`
 	});
 	$: diversityTiles = [
-		diversityTile('eras', diversity?.era, previousDiversity?.era),
+		diversityTile('eras', diversity?.era, previousDiversity?.era, eraName),
 		diversityTile('genres', diversity?.genre, previousDiversity?.genre)
 	];
 
@@ -1744,7 +1750,7 @@
 								</button>
 							</div>
 						{:else if !card.table}
-							<div class="placeholder empty">데이터가 없습니다</div>
+							<div class="placeholder empty">{card.empty ?? '데이터가 없습니다'}</div>
 						{:else}
 							<div class="mix">
 								<!-- 같은 수치가 옆의 표에 있다 -->
@@ -1805,6 +1811,8 @@
 												aria-label="{tile.name} {tile.value} — {tile.title} 보기"
 												>{tile.value}</button
 											>
+										{:else if tile.why}
+											<span title={tile.why}>{tile.value}</span>
 										{:else}
 											{tile.value}
 										{/if}
