@@ -854,19 +854,23 @@
 				requested: historyHref({ ...historyFilter, requested: 'true' })
 			}
 		: {};
-	// 작곡가·곡·지휘자·오케스트라의 숫자(통계의 KPI 칸처럼)와 시대·장르 다양성은 아래의 그 카드로 간다:
+	// 작곡가·곡·연주자·지휘자·오케스트라의 숫자(통계의 KPI 칸처럼)와 시대·장르 다양성은 아래의 그 카드로 간다:
 	// 카드(제목으로 이름이 붙은 section)를 위로 올리고 포커스를 둔다. [카드 제목, 단위]
 	const KPI_CARDS = {
 		composers: ['많이 튼 작곡가', '명'],
 		works: ['많이 튼 곡', '곡'],
+		players: ['많이 튼 독주자', '명'],
 		conductors: ['많이 튼 지휘자', '명'],
 		orchestras: ['많이 튼 오케스트라', '곳']
 	};
+	// 칸의 이름이 카드의 이름과 다른 것: 연주자 칸(요약의 players)은 많이 튼 독주자 카드로 간다
+	const KPI_CARD_KEYS = { players: 'soloists' };
 	/** @type {Record<string, HTMLElement>} */
 	let cardEls = {};
 	function openCard(key) {
-		cardEls[key]?.scrollIntoView({ block: 'start' });
-		cardEls[key]?.focus({ preventScroll: true });
+		const el = cardEls[KPI_CARD_KEYS[key] ?? key];
+		el?.scrollIntoView({ block: 'start' });
+		el?.focus({ preventScroll: true });
 	}
 	// 표기 정리의 묶음(catalog/duplicates/, 전체 기간): 학기와 상관없으므로 처음 한 번만 부르고(통계처럼),
 	// 많이 튼 작곡가·독주자·지휘자·오케스트라의 응답(상위 100 전체, 표의 10 행만이 아니다)에 한 묶음의
@@ -1359,6 +1363,7 @@
 		['requested', '신청곡'],
 		['composers', '작곡가'],
 		['works', '곡'],
+		['players', '연주자'],
 		['conductors', '지휘자'],
 		['orchestras', '오케스트라']
 	];
@@ -1524,7 +1529,7 @@
 	{:else if semester}
 		<div class="kpi-row" class:no-requested={requested} tabindex="-1" bind:this={kpiRow}>
 			<!-- 총 선곡·신청곡의 숫자는 그 선곡의 선곡 기록을 연다(0 이나 '—' 이면 글자 그대로) -->
-			<!-- 작곡가·곡·지휘자·오케스트라의 숫자는 아래의 많이 튼 … 카드로 간다(타임은 세는 카드가 없다) -->
+			<!-- 작곡가·곡·연주자·지휘자·오케스트라의 숫자는 아래의 많이 튼 … 카드로 간다(연주자는 독주자 카드, 타임은 세는 카드가 없다) -->
 			{#each kpis as [key, name]}
 				{@const change = emptyViewChangeText(
 					summary?.[key],
@@ -2106,13 +2111,13 @@
 	}
 	.kpi-row {
 		display: grid;
-		grid-template-columns: repeat(7, 1fr);
+		grid-template-columns: repeat(8, 1fr);
 		gap: 12px;
 		margin-bottom: 20px;
 	}
 	/* 신청곡 필터가 있으면 신청곡 칸이 없다 */
 	.kpi-row.no-requested {
-		grid-template-columns: repeat(6, 1fr);
+		grid-template-columns: repeat(7, 1fr);
 	}
 	.kpi {
 		background: var(--secondary-secondary-100, #fef9f3);
