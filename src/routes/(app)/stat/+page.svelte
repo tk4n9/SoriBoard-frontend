@@ -84,6 +84,7 @@
 		writeDrillQuery,
 		drillItemIndex,
 		drillMark,
+		DRILL_CARDS,
 		WORKS_LIMIT
 	} from '$lib/statDrill.js';
 	import {
@@ -1460,15 +1461,36 @@
 		orchestras: rankedWithin(orchestras, previousRanks.orchestras, WORKS_LIMIT),
 		works: rankedWithin(works, previousRanks.works, WORKS_LIMIT)
 	};
-	const previousCellLinks = (table, key, title, link, shown) =>
-		table && link
+	// 그 밖의 순위('140위')는 그 순위를 센 앞 학기(같은 기간이면 그 날짜의 직접 지정)에서 그 대상(list 의 id)의
+	// 선곡 기록이다: 머리말의 '선곡 기록'과 같은 지기·견습·시대·신청곡이라 '총 N곡'이 그 순위의 횟수다.
+	$: previousHistory =
+		previousLink && previousTarget
 			? {
-					[table.columns.length - 1]: {
-						hrefs: previousRankHrefs(table, cardHref(link.href, key), shown[key]),
-						title: `${link.label}의 ${title} 표 보기`
-					}
+					...historyFilter,
+					period: previousSpan ? CUSTOM : String(previousTarget.id),
+					start: previousSpan?.start ?? '',
+					end: previousSpan?.end ?? ''
 				}
-			: {};
+			: null;
+	const isItemId = (id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
+	$: previousCellLinks = (table, key, title, link, shown, list) => {
+		if (!table || !link) return {};
+		const { param, noun } = DRILL_CARDS[key] ?? { param: 'music_id', noun: '곡' };
+		const outside = (list?.items ?? []).map(({ id }) =>
+			previousHistory && isItemId(id)
+				? historyHref({ ...previousHistory, targets: [{ param, id: String(id) }] })
+				: null
+		);
+		const hrefs = previousRankHrefs(table, cardHref(link.href, key), shown[key], outside);
+		const historyTitle = `${link.label}의 이 ${noun} 선곡 기록 보기`;
+		return {
+			[table.columns.length - 1]: {
+				hrefs,
+				title: `${link.label}의 ${title} 표 보기`,
+				titles: hrefs.map((href, i) => (href && href === outside[i] ? historyTitle : null))
+			}
+		};
+	};
 
 	// 다양성: 버킷 라벨, 선곡 수 막대, 다양성(고른정도) 추이.
 	$: bucketLabel = diversityBucket === 'week' ? '주별' : '월별';
@@ -2049,7 +2071,8 @@
 						'composers',
 						'많이 튼 작곡가',
 						previousLink,
-						previousShown
+						previousShown,
+						composers
 					)}
 					csv={composerTable && tableCsv(composerTable)}
 					csvHeaders={['작곡가', '횟수']}
@@ -2091,7 +2114,8 @@
 						'soloists',
 						'많이 튼 독주자',
 						previousLink,
-						previousShown
+						previousShown,
+						soloists
 					)}
 					csv={soloistTable && tableCsv(soloistTable)}
 					csvHeaders={['연주자', '횟수']}
@@ -2133,7 +2157,8 @@
 						'conductors',
 						'많이 튼 지휘자',
 						previousLink,
-						previousShown
+						previousShown,
+						conductors
 					)}
 					csv={conductorTable && tableCsv(conductorTable)}
 					csvHeaders={['지휘자', '횟수']}
@@ -2175,7 +2200,8 @@
 						'orchestras',
 						'많이 튼 오케스트라',
 						previousLink,
-						previousShown
+						previousShown,
+						orchestras
 					)}
 					csv={orchestraTable && tableCsv(orchestraTable)}
 					csvHeaders={['오케스트라', '횟수']}
@@ -2260,7 +2286,8 @@
 						'works',
 						'많이 튼 곡',
 						previousLink,
-						previousShown
+						previousShown,
+						works
 					)}
 					csv={worksTable && tableCsv(worksTable)}
 					csvHeaders={['곡', '횟수']}

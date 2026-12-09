@@ -29,7 +29,8 @@
 	export let linkTitle = '';
 	// 주면 이름이 아닌 칸도 링크가 된다: 열의 위치 → { hrefs: 행마다 주소(없는 행은 글자 그대로), title }.
 	// reload 면 페이지를 새로 불러온다(같은 페이지의 다른 보기, 통계는 URL을 처음에만 읽는다).
-	/** @type {Record<number, { hrefs: (string | null)[], title: string, reload?: boolean }>} */
+	// titles(행마다 title, 없는 행은 title)를 주면 행마다 다른 툴팁이다.
+	/** @type {Record<number, { hrefs: (string | null)[], title: string, titles?: (string | null)[], reload?: boolean }>} */
 	export let cellLinks = {};
 	// 이름 단추(rowLabel)가 있는 표에서 고른 행(열린 drill-down 패널의 대상): 배경·굵은 이름, aria-current.
 	export let selectedRow = -1;
@@ -155,7 +156,7 @@
 									<a
 										class="row-link"
 										href={cellLinks[i].hrefs[r]}
-										title={cellLinks[i].title}
+										title={cellLinks[i].titles?.[r] ?? cellLinks[i].title}
 										data-sveltekit-reload={cellLinks[i].reload || undefined}>{cell}</a
 									>
 								</td>

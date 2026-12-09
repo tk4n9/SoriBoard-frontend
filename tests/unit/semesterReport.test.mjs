@@ -733,6 +733,34 @@ test('previousRankHrefs links a rank only for a row the previous table shows', (
 	assert.deepEqual(previousRankHrefs(table, href, null), [href, href, href, null]);
 });
 
+test('previousRankHrefs gives a rank past the previous table its outside href', () => {
+	const href = '/stat?semester_id=11&view=table#works';
+	const shown = rankedWithin(tiedNow, fullPrevious, 100);
+	const outside = tiedNow.items.map(({ id }) => `/stat/history?semester_id=11&music_id=${id}`);
+	const table = rankChangeTable(tiedNow, fullPrevious, '곡', Infinity, new Set([201]));
+	assert.deepEqual(
+		table.rows.map((row) => row[3]),
+		['61위', '61위', '1위', '첫 선곡']
+	);
+	// 150 의 61위(지난 학기 표의 100 행 밖)는 outside 의 그 행, 표 안의 순위는 그대로 href, '첫 선곡'은 글자.
+	assert.deepEqual(previousRankHrefs(table, href, shown, outside), [href, outside[1], href, null]);
+	// '없음'과 '—'도 outside 가 있어도 글자.
+	const missing = rankChangeTable(tiedNow, fullPrevious, '곡', Infinity);
+	assert.deepEqual(previousRankHrefs(missing, href, shown, outside)[3], null);
+	const dashes = rankChangeTable(tiedNow, ranking([], 12), '곡', 100);
+	assert.deepEqual(previousRankHrefs(dashes, href, [false, false, false, false], outside), [
+		null,
+		null,
+		null,
+		null
+	]);
+	// 그 행의 outside 가 없으면(id 가 없는 행) 글자.
+	assert.deepEqual(previousRankHrefs(table, href, shown, [outside[0]]), [href, null, href, null]);
+	assert.deepEqual(previousRankHrefs(table, href, shown, null), [href, null, href, null]);
+	// shown 이 없으면 모든 순위가 href 이고 outside 는 쓰지 않는다.
+	assert.deepEqual(previousRankHrefs(table, href, null, outside), [href, href, href, null]);
+});
+
 test('previousRankHrefs is empty without a 지난 학기 column', () => {
 	const now = ranking([[1, '브람스', 42]]);
 	assert.deepEqual(previousRankHrefs(rankChangeTable(now, null, '작곡가'), '/stat#composers'), []);

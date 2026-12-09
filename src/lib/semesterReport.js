@@ -487,21 +487,24 @@ export function rankChangeTable(current, previous, nameHeader, limit = 10, first
 
 // rankChangeTable 의 지난 학기 칸 링크: 행마다, 그 칸이 순위('3위', '23위')면 href(통계의 지난 학기 표),
 // 아니면('없음', '10위 밖', '첫 선곡', '—') null. 마지막 열이 '지난 학기'가 아니면(지난 학기 없음) [].
-// shown(행마다 참·거짓, rankedWithin)을 주면 참인 행의 순위만 링크다: 지난 학기 표가 싣는 행(상위 100)에
-// 든 대상만 링크가 그 행에 닿는다. '140위'처럼 그 밖의 순위는 글자.
+// shown(행마다 참·거짓, rankedWithin)을 주면 참인 행의 순위만 href 다: 지난 학기 표가 싣는 행(상위 100)에
+// 든 대상만 링크가 그 행에 닿는다. '140위'처럼 그 밖의 순위는 outside(행마다 주소, 통계는 지난 학기의 그 대상의
+// 선곡 기록)의 그 행이고, outside 가 없거나 그 행이 비면 글자.
 /**
  * @param {import('./statTable.js').Table | null} table
  * @param {string} href
  * @param {boolean[] | null} [shown]
+ * @param {(string | null | undefined)[] | null} [outside]
  * @returns {(string | null)[]}
  */
-export function previousRankHrefs(table, href, shown = null) {
+export function previousRankHrefs(table, href, shown = null, outside = null) {
 	if (!table) return [];
 	const last = table.columns.length - 1;
 	if (table.columns[last]?.name !== '지난 학기') return [];
-	return table.rows.map((row, i) =>
-		/^\d+위$/.test(String(row[last])) && (!shown || shown[i]) ? href : null
-	);
+	return table.rows.map((row, i) => {
+		if (!/^\d+위$/.test(String(row[last]))) return null;
+		return !shown || shown[i] ? href : outside?.[i] ?? null;
+	});
 }
 
 // 이번 목록(current)의 행마다, 그 대상(id)이 앞 학기 목록(previous)의 처음 cap 행에 드는지. 통계의 지난 학기
