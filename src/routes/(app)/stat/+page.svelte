@@ -836,17 +836,24 @@
 		: '';
 	// 칸마다 { diff: '+32', before: '지난 학기 280' }. 앞 학기가 없거나 아직 없으면 null.
 	$: changes = Object.fromEntries(
-		['total_plays', 'sessions', 'requested', 'composers', 'works', 'conductors', 'orchestras'].map(
-			(key) => {
-				const text = emptyViewChangeText(
-					summary?.[key],
-					previousSummary?.[key],
-					individualEmpty || previousEmpty
-				);
-				const [diff, before] = text.split(' · ');
-				return [key, text ? { diff, before } : null];
-			}
-		)
+		[
+			'total_plays',
+			'sessions',
+			'requested',
+			'composers',
+			'works',
+			'players',
+			'conductors',
+			'orchestras'
+		].map((key) => {
+			const text = emptyViewChangeText(
+				summary?.[key],
+				previousSummary?.[key],
+				individualEmpty || previousEmpty
+			);
+			const [diff, before] = text.split(' · ');
+			return [key, text ? { diff, before } : null];
+		})
 	);
 	// 선곡 다양성의 칸도 같은 모양. 다양성은 보이는 정수 %끼리의 차이(%p)다.
 	$: tileChanges = Object.fromEntries(
@@ -1864,7 +1871,7 @@
 					</div>
 				{/if}
 			</div>
-			<!-- 신청곡만·신청곡 제외로 좁히면 이 칸은 총 선곡을 되풀이하거나 0 이라 싣지 않는다(나머지 여덟 칸이 줄을 채운다) -->
+			<!-- 신청곡만·신청곡 제외로 좁히면 이 칸은 총 선곡을 되풀이하거나 0 이라 싣지 않는다(나머지 아홉 칸이 줄을 채운다) -->
 			{#if !requested}
 				<div class="kpi">
 					<div class="kpi-value">
@@ -1944,6 +1951,31 @@
 					<div class="kpi-change">
 						<span>{changes.works.diff} ·</span>
 						<span>{changes.works.before}</span>
+					</div>
+				{/if}
+			</div>
+			<!-- 연주자: 많이 튼 독주자 표의 행 수와 같다(stats/summary 의 players). players 가 없는 예전 백엔드에서는 '—' -->
+			<div class="kpi">
+				<div class="kpi-value">
+					{#if summary?.players > 0}
+						<button
+							type="button"
+							class="kpi-link kpi-open"
+							on:click={() => cards.soloists?.openTable()}
+							title="많이 튼 독주자 표로 보기"
+							aria-label="연주자 {summary.players.toLocaleString(
+								'ko-KR'
+							)} 명 — 많이 튼 독주자 표로 보기">{summary.players.toLocaleString('ko-KR')}</button
+						>
+					{:else}
+						{summary && summary.players != null ? summary.players.toLocaleString('ko-KR') : '—'}
+					{/if}
+				</div>
+				<div class="kpi-label">연주자</div>
+				{#if changes.players}
+					<div class="kpi-change">
+						<span>{changes.players.diff} ·</span>
+						<span>{changes.players.before}</span>
 					</div>
 				{/if}
 			</div>
@@ -2764,13 +2796,13 @@
 	}
 	.kpi-row {
 		display: grid;
-		grid-template-columns: repeat(9, 1fr);
+		grid-template-columns: repeat(10, 1fr);
 		gap: 12px;
 		margin-bottom: 20px;
 	}
 	/* 신청곡 칸이 빠진 첫 줄(신청곡만·신청곡 제외). 다양성 줄은 제 칸 수를 따로 정한다 */
 	.kpi-row.narrowed {
-		grid-template-columns: repeat(8, 1fr);
+		grid-template-columns: repeat(9, 1fr);
 	}
 	.kpi {
 		background: var(--secondary-secondary-100, #fef9f3);
@@ -2781,6 +2813,23 @@
 	}
 	.kpi.span2 {
 		grid-column: span 2;
+	}
+	/* 좁은 화면(1024px 의 개인 보기: 총 선곡·타임의 클럽 몫 줄이 제 칸을 넓힌다)에서도 날짜 칸이 잘리지 않게:
+	   날짜 칸을 제 열(2fr)에 두어 그 내용의 폭을 지키고, 칸 사이와 칸 안 좌우 여백을 줄인다. 1280px 은 위 그대로 */
+	@media screen and (max-width: 1180px) {
+		.kpi-row {
+			grid-template-columns: repeat(8, 1fr) 2fr;
+			gap: 8px;
+		}
+		.kpi-row.narrowed {
+			grid-template-columns: repeat(7, 1fr) 2fr;
+		}
+		.kpi {
+			padding: 14px 6px;
+		}
+		.kpi.span2 {
+			grid-column: auto;
+		}
 	}
 	.kpi-value {
 		font-family: var(--large-font-family, 'Noto Sans KR', sans-serif);
@@ -2986,7 +3035,7 @@
 		.print-only {
 			display: inline !important;
 		}
-		/* 학기 결산과 같은 작은 칸: A4 폭의 아홉 칸에서 '오케스트라'가 글자 사이에서 줄을 바꾸지 않게 */
+		/* 학기 결산과 같은 작은 칸: A4 폭의 열 칸에서 '오케스트라'가 글자 사이에서 줄을 바꾸지 않게 */
 		.kpi-row {
 			gap: 6px;
 		}
