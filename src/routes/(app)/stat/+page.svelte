@@ -776,7 +776,9 @@
 		? noPreviousPlaysText({
 				label: previousTarget ? semesterLabel(previousTarget) : '',
 				subject: scope !== 'individual' ? 'club' : userId ? 'member' : null,
-				partial: !!previousSpan
+				partial: !!previousSpan,
+				era: eraName,
+				requested
 			})
 		: '';
 	// 칸마다 { diff: '+32', before: '지난 학기 280' }. 앞 학기가 없거나 아직 없으면 null.

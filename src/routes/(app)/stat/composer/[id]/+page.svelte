@@ -918,7 +918,8 @@
 		? noPreviousPlaysText({
 				label: previousTarget ? semesterLabel(previousTarget) : '',
 				subject: userId ? 'memberComposer' : 'composer',
-				partial: !!previousSpanRange
+				partial: !!previousSpanRange,
+				requested
 			})
 		: '';
 	// 칸마다 { diff: '+3', before: '지난 학기 9' }. 앞 학기가 없거나 아직 없으면 null.

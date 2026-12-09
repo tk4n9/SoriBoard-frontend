@@ -706,7 +706,9 @@
 		? noPreviousPlaysText({
 				label: previousLabel,
 				subject: scope !== 'individual' ? 'club' : userId ? 'member' : null,
-				partial: !!span
+				partial: !!span,
+				era: eraName,
+				requested
 			})
 		: '';
 	// 시작 전인 학기의 빈 결산에 두는 '2026-2학기 결산 보기': 가장 최근의 시작한 학기(목록의 학기가

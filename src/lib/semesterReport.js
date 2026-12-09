@@ -354,19 +354,40 @@ export function comparesWithPrevious(individualEmpty, previousTotal) {
 // '지난 학기(2025-2학기)에는 이 지기의 선곡이 없습니다.' 진행 중인 학기라 지난 학기도 같은 시점까지만
 // 셌으면(partial) '지난 학기(2025-2학기) 같은 시점까지는 …'. subject 는 누구의 선곡인지다:
 // club(전체), member(고른 지기), composer(작곡가 페이지의 전체), memberComposer(작곡가 페이지의 지기).
-// label 이 없거나 subject 를 모르면 ''이고 줄을 쓰지 않는다.
+// 지난 학기 요약은 보기와 같은 시대·신청곡으로 세므로, 말도 빈 보기(reportEmptyText)처럼 그것을 말한다:
+// era 는 보이는 이름('바로크', '시대 미상')이고 '…에는 바로크 선곡이 없습니다.', requested 는 URL 값으로
+// 'true' 면 '…에는 신청곡이 없습니다.', 'false' 면 '…에는 신청곡 말고는 선곡이 없습니다.'(그 밖의 값은 거르지 않음).
+// 둘 다 없으면 위의 말 그대로다. label 이 없거나 subject 를 모르면 ''이고 줄을 쓰지 않는다.
+// subject 마다 시대 말(what)을 받아 [거르지 않음, 신청곡만, 신청곡 제외]의 말을 준다.
 const NO_PREVIOUS_PLAYS = {
-	club: '선곡이 없습니다.',
-	member: '이 지기의 선곡이 없습니다.',
-	composer: '이 작곡가의 선곡이 없습니다.',
-	memberComposer: '이 지기가 이 작곡가의 곡을 틀지 않았습니다.'
+	club: (what) => [
+		`${what}선곡이 없습니다.`,
+		`${what}신청곡이 없습니다.`,
+		`신청곡 말고는 ${what}선곡이 없습니다.`
+	],
+	member: (what) => [
+		`이 지기의 ${what}선곡이 없습니다.`,
+		`이 지기의 ${what}신청곡이 없습니다.`,
+		`이 지기의 신청곡 말고는 ${what}선곡이 없습니다.`
+	],
+	composer: (what) => [
+		`이 작곡가의 ${what}선곡이 없습니다.`,
+		`이 작곡가의 ${what}신청곡이 없습니다.`,
+		`신청곡 말고는 이 작곡가의 ${what}선곡이 없습니다.`
+	],
+	memberComposer: (what) => [
+		`이 지기가 이 작곡가의 ${what}곡을 틀지 않았습니다.`,
+		`이 지기가 이 작곡가의 ${what}신청곡을 틀지 않았습니다.`,
+		`이 지기가 신청곡 말고는 이 작곡가의 ${what}곡을 틀지 않았습니다.`
+	]
 };
 /**
- * @param {{ label: string, subject: 'club' | 'member' | 'composer' | 'memberComposer', partial?: boolean }} options
+ * @param {{ label: string, subject: 'club' | 'member' | 'composer' | 'memberComposer', partial?: boolean, era?: string, requested?: string }} options
  */
-export function noPreviousPlaysText({ label, subject, partial = false }) {
+export function noPreviousPlaysText({ label, subject, partial = false, era = '', requested = '' }) {
+	const which = requested === 'true' ? 1 : requested === 'false' ? 2 : 0;
 	const rest = Object.prototype.hasOwnProperty.call(NO_PREVIOUS_PLAYS, subject)
-		? NO_PREVIOUS_PLAYS[subject]
+		? NO_PREVIOUS_PLAYS[subject](era ? `${era} ` : '')[which]
 		: '';
 	if (!label || !rest) return '';
 	return `지난 학기(${label})${partial ? ' 같은 시점까지는' : '에는'} ${rest}`;

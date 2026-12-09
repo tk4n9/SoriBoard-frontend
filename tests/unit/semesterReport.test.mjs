@@ -194,6 +194,103 @@ test('noPreviousPlaysText says once that last 학기 had no plays, for each subj
 	);
 });
 
+test('noPreviousPlaysText names the 시대 and 신청곡 filter last 학기 was counted with', () => {
+	const label = '2025-2학기';
+	const say = (options) => noPreviousPlaysText({ label, ...options });
+	// 신청곡만·신청곡 제외, subject 마다
+	assert.equal(
+		say({ subject: 'club', requested: 'true' }),
+		'지난 학기(2025-2학기)에는 신청곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'club', requested: 'false' }),
+		'지난 학기(2025-2학기)에는 신청곡 말고는 선곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'member', requested: 'true' }),
+		'지난 학기(2025-2학기)에는 이 지기의 신청곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'member', requested: 'false' }),
+		'지난 학기(2025-2학기)에는 이 지기의 신청곡 말고는 선곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'composer', requested: 'true' }),
+		'지난 학기(2025-2학기)에는 이 작곡가의 신청곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'composer', requested: 'false' }),
+		'지난 학기(2025-2학기)에는 신청곡 말고는 이 작곡가의 선곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'memberComposer', requested: 'true' }),
+		'지난 학기(2025-2학기)에는 이 지기가 이 작곡가의 신청곡을 틀지 않았습니다.'
+	);
+	assert.equal(
+		say({ subject: 'memberComposer', requested: 'false' }),
+		'지난 학기(2025-2학기)에는 이 지기가 신청곡 말고는 이 작곡가의 곡을 틀지 않았습니다.'
+	);
+	// 시대(보이는 이름)
+	assert.equal(
+		say({ subject: 'club', era: '바로크' }),
+		'지난 학기(2025-2학기)에는 바로크 선곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'club', era: '시대 미상' }),
+		'지난 학기(2025-2학기)에는 시대 미상 선곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'member', era: '바로크' }),
+		'지난 학기(2025-2학기)에는 이 지기의 바로크 선곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'member', era: '시대 미상' }),
+		'지난 학기(2025-2학기)에는 이 지기의 시대 미상 선곡이 없습니다.'
+	);
+	// 시대와 신청곡을 함께
+	assert.equal(
+		say({ subject: 'club', era: '바로크', requested: 'true' }),
+		'지난 학기(2025-2학기)에는 바로크 신청곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'club', era: '바로크', requested: 'false' }),
+		'지난 학기(2025-2학기)에는 신청곡 말고는 바로크 선곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'member', era: '바로크', requested: 'true' }),
+		'지난 학기(2025-2학기)에는 이 지기의 바로크 신청곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'composer', era: '바로크', requested: 'true' }),
+		'지난 학기(2025-2학기)에는 이 작곡가의 바로크 신청곡이 없습니다.'
+	);
+	// 진행 중인 학기
+	assert.equal(
+		say({ subject: 'composer', requested: 'false', partial: true }),
+		'지난 학기(2025-2학기) 같은 시점까지는 신청곡 말고는 이 작곡가의 선곡이 없습니다.'
+	);
+	assert.equal(
+		say({ subject: 'club', era: '바로크', partial: true }),
+		'지난 학기(2025-2학기) 같은 시점까지는 바로크 선곡이 없습니다.'
+	);
+	// 거르지 않는 값은 지금 말 그대로
+	for (const subject of ['club', 'member', 'composer', 'memberComposer'])
+		for (const options of [
+			{ requested: 'TRUE' },
+			{ requested: '' },
+			{ era: '' },
+			{ era: '', requested: '' }
+		])
+			assert.equal(say({ subject, ...options }), say({ subject }));
+	assert.equal(
+		say({ subject: 'club', requested: 'TRUE' }),
+		'지난 학기(2025-2학기)에는 선곡이 없습니다.'
+	);
+	// 줄을 쓰지 않는 경우는 거르기와 상관없다
+	assert.equal(say({ subject: null, era: '바로크', requested: 'true' }), '');
+	assert.equal(noPreviousPlaysText({ label: '', subject: 'club', requested: 'true' }), '');
+});
+
 test('noPreviousPlaysText says 같은 시점까지 for a running 학기', () => {
 	const label = '2025-2학기';
 	assert.equal(
