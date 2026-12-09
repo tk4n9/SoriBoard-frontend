@@ -873,7 +873,8 @@
 				previousSummary?.[key],
 				individualEmpty || previousEmpty
 			);
-			const [diff, before] = text.split(' · ');
+			// '지난 학기'는 줄 바꿈 없는 빈칸으로 잇는다: 좁은 칸·인쇄에서는 수 앞에서만 줄을 바꾼다(CSS)
+			const [diff, before] = text.replace('지난 학기', '지난\u00a0학기').split(' · ');
 			return [key, text ? { diff, before } : null];
 		})
 	);
@@ -1838,7 +1839,13 @@
 		<div class="empty-hint">지기를 선택하면 개인 통계를 볼 수 있습니다.</div>
 	{:else}
 		<!-- KPI 카드 -->
-		<div class="kpi-row" class:narrowed={!!requested} bind:this={summaryRow} tabindex="-1">
+		<div
+			class="kpi-row"
+			class:narrowed={!!requested}
+			class:individual={scope === 'individual'}
+			bind:this={summaryRow}
+			tabindex="-1"
+		>
 			<!-- 선곡을 세는 두 칸의 숫자는 그 선곡의 선곡 기록을 연다(0 이면 열 목록이 없어 글자 그대로) -->
 			<div class="kpi">
 				<div class="kpi-value">
@@ -2853,6 +2860,14 @@
 		}
 		.kpi.span2 {
 			grid-column: auto;
+		}
+		/* 개인 보기(클럽 몫 줄이 칸을 넓힌다)에서는 '지난 학기 345'가 제 줄에도 안 들어가면 '지난 학기' 뒤에서
+		   줄을 바꾼다: 한 줄로 두면 줄이 종이·화면 밖으로 나가 날짜 칸이 잘린다. 들어가면 지금처럼 · 뒤에서만
+		   바꾼다(inline-block). '지난 학기'는 줄 바꿈 없는 빈칸으로 이어져 있다. 전체 보기는 한 줄로 들어간다 */
+		.kpi-row.individual .kpi-change:not(.kpi-share) span:last-child {
+			display: inline-block;
+			white-space: normal;
+			word-break: keep-all;
 		}
 	}
 	.kpi-value {

@@ -995,7 +995,8 @@
 				previousSummary?.[key],
 				individualEmpty || previousEmpty
 			);
-			const [diff, before] = text.split(' · ');
+			// '지난 학기'는 줄 바꿈 없는 빈칸으로 잇는다: 좁은 칸·인쇄에서는 수 앞에서만 줄을 바꾼다(CSS)
+			const [diff, before] = text.replace('지난 학기', '지난\u00a0학기').split(' · ');
 			return [key, text ? { diff, before } : null];
 		})
 	);
@@ -2482,6 +2483,12 @@
 			font-size: 11px;
 			text-wrap: balance;
 			word-break: keep-all;
+		}
+		/* 지난 학기와 견준 줄의 '지난 학기 345'가 제 줄에도 안 들어가면 '지난 학기' 뒤에서 줄을 바꾼다('지난 학기'는
+		   줄 바꿈 없는 빈칸으로 이어져 있다): 한 줄로 두면 줄이 종이 밖으로 나간다. 들어가면 지금처럼 · 뒤에서만 */
+		.kpi-change:not(.kpi-share) span:last-child {
+			display: inline-block;
+			white-space: normal;
 		}
 		/* 카드는 한 줄에 하나, 쪽 사이에서 자르지 않는다(표가 든 카드는 길면 다음 쪽으로 이어진다) */
 		.chart-grid {
