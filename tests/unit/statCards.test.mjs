@@ -1125,7 +1125,7 @@ test('emptyPeriodState: 모든 시대 0 hides 모든 시대에서 보기 and say
 		}
 });
 
-test('emptyPeriodState: without the 모든 시대 count (loading, failed, drill panel) the result is as before', () => {
+test('emptyPeriodState: without the 모든 시대 count (loading, failed) the result is as before', () => {
 	for (const view of [SEMESTER, WHOLE, UPCOMING])
 		for (const individual of [false, true])
 			for (const eraWideCount of [null, undefined])

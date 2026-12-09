@@ -862,15 +862,26 @@
 	let previousDrillFailed = false;
 	let previousDrillFor = null; // 마지막으로 부른 앞 학기 id(없으면 null)
 	// 패널의 곡이 없으면 통계의 빈 보기처럼 까닭과 넓히는 단추를 보인다(statCards.js 의 emptyPeriodState).
-	// 그 대상의 클럽 전체(개인만)·전체 기간(기간이 전체 기록이 아니면)·견습 포함(개인에서 꺼져 있으면) 선곡 수를
-	// 그때만 부른다. 불러오는 중이거나 실패하면 null 이고, 그 수 없이 emptyPeriodState 의 규칙대로 보인다.
+	// 그 대상의 클럽 전체(개인만)·전체 기간(기간이 전체 기록이 아니면)·견습 포함(개인에서 꺼져 있으면)·
+	// 모든 시대(시대를 골랐으면)·신청곡 포함(신청곡만·신청곡 제외면) 선곡 수를 그때만 부른다.
+	// 불러오는 중이거나 실패하면 null 이고, 그 수 없이 emptyPeriodState 의 규칙대로 보인다.
 	/** @type {number | null} */
 	let drillEmptyClub = null;
 	/** @type {number | null} */
 	let drillEmptyWhole = null;
 	/** @type {number | null} */
 	let drillEmptyMentee = null;
-	const DRILL_EMPTY_KEYS = ['drillEmptyClub', 'drillEmptyWhole', 'drillEmptyMentee'];
+	/** @type {number | null} */
+	let drillEmptyEra = null;
+	/** @type {number | null} */
+	let drillEmptyRequested = null;
+	const DRILL_EMPTY_KEYS = [
+		'drillEmptyClub',
+		'drillEmptyWhole',
+		'drillEmptyMentee',
+		'drillEmptyEra',
+		'drillEmptyRequested'
+	];
 
 	async function loadPreviousDrill() {
 		const id = requests.begin(['previousDrill']);
@@ -904,6 +915,7 @@
 		const id = requests.begin(['drill', ...DRILL_EMPTY_KEYS]);
 		drillWorks = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
+		drillEmptyEra = drillEmptyRequested = null;
 		drillLoading = true;
 		drillError = '';
 		try {
@@ -926,17 +938,31 @@
 			if (requests.isLatest('drill', id)) drillLoading = false;
 		}
 	}
-	// 곡이 없는 패널의 세 수: 같은 대상의 요약(stats/summary, buildQuery 가 기간·지기를 works 요청과 같게 넣는다)을 클럽 전체(지기 없이)·전체 기간(빈 start 는
-	// 기간을 모두 뺀다, buildQuery)·견습 포함으로. 새 loadDrill 이 시작되면 버린다(같은 id).
+	// 곡이 없는 패널의 수: 같은 대상의 요약(stats/summary, buildQuery 가 기간·지기를 works 요청과 같게 넣는다)을 클럽 전체(지기 없이)·전체 기간(빈 start 는
+	// 기간을 모두 뺀다, buildQuery)·견습 포함·모든 시대(빈 era 는 시대만 뺀다)·신청곡 포함(빈 requested 는 신청곡 필터만 뺀다)으로.
+	// 새 loadDrill 이 시작되면 버린다(같은 id).
 	function loadDrillEmpty(target, id) {
 		const individual = scope === 'individual';
 		const counts = [
 			individual && ['drillEmptyClub', {}, false],
 			!wholeRecord && ['drillEmptyWhole', { start: '' }, true],
-			individual && !includeMentees && ['drillEmptyMentee', { include_mentees: 'true' }, true]
+			individual && !includeMentees && ['drillEmptyMentee', { include_mentees: 'true' }, true],
+			era && ['drillEmptyEra', { era: '' }, true],
+			(requested === 'true' || requested === 'false') && [
+				'drillEmptyRequested',
+				{ requested: '' },
+				true
+			]
 		];
 		for (const count of counts) if (count) loadDrillEmptyCount(target, id, ...count);
 	}
+	const setDrillEmpty = {
+		drillEmptyClub: (n) => (drillEmptyClub = n),
+		drillEmptyWhole: (n) => (drillEmptyWhole = n),
+		drillEmptyMentee: (n) => (drillEmptyMentee = n),
+		drillEmptyEra: (n) => (drillEmptyEra = n),
+		drillEmptyRequested: (n) => (drillEmptyRequested = n)
+	};
 	async function loadDrillEmptyCount(target, id, key, extra, withMember) {
 		try {
 			const result = await getJson(
@@ -945,15 +971,13 @@
 				withMember,
 				requests.signal(id, [key])
 			);
-			if (!requests.isLatest(key, id)) return;
-			if (key === 'drillEmptyClub') drillEmptyClub = result.total_plays;
-			else if (key === 'drillEmptyWhole') drillEmptyWhole = result.total_plays;
-			else drillEmptyMentee = result.total_plays;
+			if (requests.isLatest(key, id)) setDrillEmpty[key](result.total_plays);
 		} catch (e) {
 			if (requests.isLatest(key, id)) console.error(`통계 로딩 실패 (drill ${key})`, e);
 		}
 	}
 	// 시대·신청곡 필터도 통계의 빈 보기처럼 말에 넣고 '모든 시대에서 보기'·'신청곡 포함해 보기'를 보인다.
+	// 그 필터만 뺀 수가 오면 '· 모든 시대 12곡'·'· 신청곡 포함 7곡'을 쓰고, 0 이면 그 단추를 숨긴다.
 	$: drillEmpty = emptyPeriodState(
 		{
 			wholePeriod: period === ALL,
@@ -965,7 +989,9 @@
 		},
 		drillEmptyClub,
 		drillEmptyMentee,
-		drillEmptyWhole
+		drillEmptyWhole,
+		drillEmptyEra,
+		drillEmptyRequested
 	);
 	// 패널의 넓히는 단추: 통계의 빈 보기의 단추(widenEra·widenRequested·widenMentees·widenPeriod·widenScope)와
 	// 같은 보기로 바꾼다. 패널은 같은 대상으로 다시 불러온다(drill 은 그대로). 포커스는 패널이 먼저 자기로 옮긴다.
@@ -1021,6 +1047,7 @@
 		drill = null;
 		drillWorks = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
+		drillEmptyEra = drillEmptyRequested = null;
 		previousDrillWorks = null;
 		previousDrillFailed = false;
 		clearDrillSort();
@@ -1061,6 +1088,7 @@
 		requests.begin(['drill', 'previousDrill', ...DRILL_EMPTY_KEYS]);
 		drill = drillWorks = previousDrillWorks = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
+		drillEmptyEra = drillEmptyRequested = null;
 		previousDrillFailed = drillLoading = false;
 		drillOpener = null;
 		linkedDrill = readDrillQuery(params);
