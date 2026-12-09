@@ -119,7 +119,8 @@
 							jigi.name,
 							jigi.mentee,
 							users,
-							listView
+							listView,
+							jigi.id
 						)}{#if i}{', '}{/if}{#if jigiLink}<a
 								class="jigi"
 								href={jigiLink}

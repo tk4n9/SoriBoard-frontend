@@ -569,7 +569,8 @@ export async function fetchAllPlays(fetchPage, onProgress = () => {}) {
  *   music_title?: string, music_semi_title?: string, source?: string, cd_id?: string | null,
  *   conductor_name?: string, orchestra_name?: string, player_names?: string[],
  *   conductor_id?: number | null, orchestra_id?: number | null, player_ids?: number[],
- *   jigi_names?: string[], mentee_names?: string[] }} Play */
+ *   jigi_names?: string[], mentee_names?: string[], jigi_ids?: number[],
+ *   mentee_ids?: number[] }} Play */
 
 /** @param {Play} play */
 export const sessionText = (play) => `${play.date} ${play.time}타임`;
@@ -732,15 +733,27 @@ export function recordingHref(play, view) {
 	});
 }
 
-// 그 타임의 지기와 견습 지기, 한 사람에 하나씩: 이름, 견습인지, 보일 글자('이름' 또는 '이름(견습)').
+// 그 타임의 지기와 견습 지기, 한 사람에 하나씩: 이름, 견습인지, 보일 글자('이름' 또는 '이름(견습)'), 그 사람의
+// id(jigi_ids·mentee_ids 의 같은 자리). id 목록이 없거나 이름 목록과 길이가 다르면(이전 백엔드) 짝짓지 않고 null.
 /**
  * @param {Play} play
- * @returns {{ name: string, mentee: boolean, text: string }[]}
+ * @returns {{ name: string, mentee: boolean, text: string, id: unknown }[]}
  */
 export function jigiEntries(play) {
+	/** @param {string[] | undefined} names @param {unknown} ids @param {boolean} mentee */
+	const entries = (names, ids, mentee) => {
+		const list = names ?? [];
+		const paired = Array.isArray(ids) && ids.length === list.length;
+		return list.map((name, i) => ({
+			name,
+			mentee,
+			text: mentee ? `${name}(견습)` : name,
+			id: paired ? ids[i] : null
+		}));
+	};
 	return [
-		...(play.jigi_names ?? []).map((name) => ({ name, mentee: false, text: name })),
-		...(play.mentee_names ?? []).map((name) => ({ name, mentee: true, text: `${name}(견습)` }))
+		...entries(play.jigi_names, play.jigi_ids, false),
+		...entries(play.mentee_names, play.mentee_ids, true)
 	];
 }
 
@@ -751,21 +764,27 @@ export function jigiNames(play) {
 }
 
 // 선곡의 지기 이름 하나 → 목록의 다른 조건(기간·검색어·신청곡·시대·순서·id 필터)은 그대로 두고 그 지기만 고른
-// 선곡 기록. 견습 이름(mentee)이면 견습 포함을 켜고, 지기 이름이면 끈다. plays/ 는 이름만 주므로 지기
-// 목록(users, /api/user/ 의 { id, name })에서 이름이 같은 사람을 찾는다. 목록이 없거나, 그 이름이 없거나
-// 둘 이상이면(동명이인) 짐작하지 않고 null. 목록이 이미 그 지기(견습 이름이면 견습 포함까지)여도 null.
+// 선곡 기록. 견습 이름(mentee)이면 견습 포함을 켜고, 지기 이름이면 끈다. 그 행이 준 id(jigiEntries 의 id,
+// 양의 정수)가 있으면 그 사람이다: 동명이인도 저마다 링크되고, 지기 목록을 기다리지 않는다. id 가 없으면(이전
+// 백엔드) 지기 목록(users, /api/user/ 의 { id, name })에서 이름이 같은 사람을 찾는다. 목록이 없거나, 그 이름이
+// 없거나 둘 이상이면(동명이인) 짐작하지 않고 null. 목록이 이미 그 지기(견습 이름이면 견습 포함까지)여도 null.
 /**
  * @param {string} name
  * @param {boolean} mentee
  * @param {{ id: number | string, name: string }[] | null | undefined} users
  * @param {HistoryFilter} view
+ * @param {unknown} [id]
  */
-export function jigiHistoryHref(name, mentee, users, view) {
-	if (!name || !Array.isArray(users)) return null;
-	const matches = users.filter((user) => user?.name === name);
-	if (matches.length !== 1) return null;
-	const userId = readId(String(matches[0].id));
-	if (!userId) return null;
+export function jigiHistoryHref(name, mentee, users, view, id = null) {
+	if (!name) return null;
+	let userId = typeof id === 'number' || typeof id === 'string' ? readId(String(id)) : null;
+	if (!userId) {
+		if (!Array.isArray(users)) return null;
+		const matches = users.filter((user) => user?.name === name);
+		if (matches.length !== 1) return null;
+		userId = readId(String(matches[0].id));
+		if (!userId) return null;
+	}
 	if (String(view.userId ?? '') === userId && (!mentee || view.includeMentees)) return null;
 	return historyHref({ ...view, userId, includeMentees: mentee });
 }

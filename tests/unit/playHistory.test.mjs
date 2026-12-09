@@ -1570,9 +1570,9 @@ test('bucketHistoryLinks opens a whole 학기 in the 학기 list by semester_id,
 test('jigiEntries gives each 지기 and 견습 with its flag, in jigiNames order', () => {
 	const play = { jigi_names: ['가상일', '가상이'], mentee_names: ['가상사'] };
 	assert.deepEqual(jigiEntries(play), [
-		{ name: '가상일', mentee: false, text: '가상일' },
-		{ name: '가상이', mentee: false, text: '가상이' },
-		{ name: '가상사', mentee: true, text: '가상사(견습)' }
+		{ name: '가상일', mentee: false, text: '가상일', id: null },
+		{ name: '가상이', mentee: false, text: '가상이', id: null },
+		{ name: '가상사', mentee: true, text: '가상사(견습)', id: null }
 	]);
 	assert.deepEqual(
 		jigiEntries(play).map((entry) => entry.text),
@@ -1580,8 +1580,31 @@ test('jigiEntries gives each 지기 and 견습 with its flag, in jigiNames order
 	);
 	assert.deepEqual(jigiEntries({}), []);
 	assert.deepEqual(jigiEntries({ mentee_names: ['가상사'] }), [
-		{ name: '가상사', mentee: true, text: '가상사(견습)' }
+		{ name: '가상사', mentee: true, text: '가상사(견습)', id: null }
 	]);
+});
+
+test("jigiEntries pairs each name with the row's id at the same place, only when the lengths match", () => {
+	const play = {
+		jigi_names: ['가상동', '가상동'],
+		jigi_ids: [7, 8],
+		mentee_names: ['가상사'],
+		mentee_ids: [4]
+	};
+	assert.deepEqual(jigiEntries(play), [
+		{ name: '가상동', mentee: false, text: '가상동', id: 7 },
+		{ name: '가상동', mentee: false, text: '가상동', id: 8 },
+		{ name: '가상사', mentee: true, text: '가상사(견습)', id: 4 }
+	]);
+	// 이전 백엔드(id 목록 없음), 길이가 다른 목록, 목록이 아닌 값: 그 목록의 이름은 id 없이(null).
+	const ids = (row) => jigiEntries(row).map((entry) => entry.id);
+	assert.deepEqual(ids({ ...play, jigi_ids: undefined }), [null, null, 4]);
+	assert.deepEqual(ids({ ...play, jigi_ids: [7] }), [null, null, 4]);
+	assert.deepEqual(ids({ ...play, jigi_ids: [7, 8, 9] }), [null, null, 4]);
+	assert.deepEqual(ids({ ...play, mentee_ids: [] }), [7, 8, null]);
+	assert.deepEqual(ids({ ...play, mentee_ids: '4' }), [7, 8, null]);
+	assert.deepEqual(jigiEntries({ jigi_names: [], jigi_ids: [] }), []);
+	assert.deepEqual(jigiEntries({ jigi_ids: [7] }), []);
 });
 
 test("jigiHistoryHref opens one 지기's plays and keeps the rest of the list", () => {
@@ -1678,6 +1701,70 @@ test('jigiHistoryHref never guesses: unknown, duplicated or missing users give n
 		jigiHistoryHref('가상영', false, [{ id: '9', name: '가상영' }], view),
 		'/stat/history?period=all&user_id=9'
 	);
+});
+
+test("jigiHistoryHref links by the row's id: same names apart, no wait for the 지기 list", () => {
+	const view = {
+		period: 'all',
+		start: '',
+		end: '',
+		q: '',
+		userId: null,
+		includeMentees: false,
+		requested: '',
+		targets: []
+	};
+	const users = [
+		{ id: 7, name: '가상동' },
+		{ id: 8, name: '가상동' }
+	];
+	// 동명이인도 저마다 자기 id 로.
+	assert.equal(
+		jigiHistoryHref('가상동', false, users, view, 7),
+		'/stat/history?period=all&user_id=7'
+	);
+	assert.equal(
+		jigiHistoryHref('가상동', false, users, view, 8),
+		'/stat/history?period=all&user_id=8'
+	);
+	// 지기 목록을 아직 못 받았거나 못 받았어도.
+	for (const none of [[], null, undefined]) {
+		assert.equal(
+			jigiHistoryHref('가상동', false, none, view, 7),
+			'/stat/history?period=all&user_id=7'
+		);
+	}
+	// 견습 id 는 견습 포함을 켠다.
+	assert.equal(
+		jigiHistoryHref('가상사', true, [], view, 4),
+		'/stat/history?period=all&user_id=4&include_mentees=true'
+	);
+	// 목록이 이미 그 id 의 지기면(견습 이름이면 견습 포함까지) 링크하지 않는다.
+	assert.equal(jigiHistoryHref('가상동', false, [], { ...view, userId: '7' }, 7), null);
+	assert.equal(
+		jigiHistoryHref('가상동', false, [], { ...view, userId: '8' }, 7),
+		'/stat/history?period=all&user_id=7'
+	);
+	assert.equal(
+		jigiHistoryHref('가상사', true, [], { ...view, userId: '4' }, 4),
+		'/stat/history?period=all&user_id=4&include_mentees=true'
+	);
+	assert.equal(
+		jigiHistoryHref('가상사', true, [], { ...view, userId: '4', includeMentees: true }, 4),
+		null
+	);
+	// 이름이 없으면 id 가 있어도 링크하지 않는다.
+	assert.equal(jigiHistoryHref('', false, [], view, 7), null);
+	// 쓸 수 없는 id 는 이름으로 찾는다: 하나뿐인 이름은 링크, 동명이인·빈 목록은 null.
+	const one = [{ id: 1, name: '가상일' }, ...users];
+	for (const bad of [0, -1, 'x', 1.5, null, undefined, NaN, [7], true]) {
+		assert.equal(
+			jigiHistoryHref('가상일', false, one, view, bad),
+			'/stat/history?period=all&user_id=1'
+		);
+		assert.equal(jigiHistoryHref('가상동', false, one, view, bad), null);
+		assert.equal(jigiHistoryHref('가상일', false, [], view, bad), null);
+	}
 });
 
 test('partialPrintText: 인쇄본에 불러온 행만 실릴 때의 말', () => {
