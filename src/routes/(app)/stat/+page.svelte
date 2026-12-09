@@ -422,8 +422,15 @@
 			loading[key] = true;
 			errors[key] = '';
 		}
+		// 아직 시작하지 않은 학기면 요약만 먼저 묻는다: 선곡이 0 이면(빈 보기는 요약만 읽는다) 다른 카드와
+		// 열린 패널(loadDrill 의 hold)은 묻지 않고, 선곡이 있거나 요약이 실패하면 그때 지금처럼 부른다.
+		// 그동안 카드와 패널은 불러오는 중이다. 학기 목록이 아직 없으면 모르므로 지금처럼 모두 묻는다.
+		const later =
+			keys.includes('summary') && upcomingNow() ? keys.filter((key) => key !== 'summary') : [];
+		const drillId = later.length ? heldDrill : null;
+		if (later.length) heldDrill = null;
 		await Promise.allSettled(
-			requestGroups(keys).map(async ([request, cards]) => {
+			requestGroups(keys.filter((key) => !later.includes(key))).map(async ([request, cards]) => {
 				// 주별/월별로 다양성만 다시 부르면 시대·장르 카드는 덮이지 않으므로, 진행 중인 전체 로드의
 				// 다양성 응답이 그 카드들을 채운다(summary 는 버킷과 무관하다).
 				const latest = () => cards.filter((key) => requests.isLatest(key, id));
@@ -454,6 +461,15 @@
 				}
 			})
 		);
+		if (!later.length) return;
+		const none = requests.isLatest('summary', id) && data.summary?.total_plays === 0;
+		if (drillId != null && requests.isLatest('drill', drillId)) {
+			if (none) drillLoading = false;
+			else loadDrill();
+		}
+		const waiting = later.filter((key) => requests.isLatest(key, id));
+		if (none) for (const key of waiting) loading[key] = false;
+		else if (waiting.length) await load(waiting);
 	}
 	// 취향 카드는 지기의 작곡가(많이 튼 작곡가와 같은 요청)와 클럽의 작곡가로 그린다: 실패한 쪽만 다시 부른다.
 	function retryTaste() {
@@ -484,7 +500,7 @@
 	let tilesRow;
 	const loadAll = () => {
 		timelineBucket = nextTimelineBucket();
-		loadDrill();
+		loadDrill(upcomingNow());
 		return load(CARD_KEYS);
 	};
 
@@ -909,7 +925,9 @@
 	// 링크로 연 학기는 학기 목록이 온 뒤에야 앞 학기를 안다(요약의 previousId 와 같다).
 	$: if (drill && previousId !== previousDrillFor) loadPreviousDrill();
 
-	async function loadDrill() {
+	// hold: 아직 시작하지 않은 학기면 패널을 불러오는 중으로 비우기만 하고, 묻는 것은 요약을 받은 load 에 맡긴다.
+	let heldDrill = null;
+	async function loadDrill(hold = false) {
 		if (!drill || (scope === 'individual' && !userId)) return;
 		loadPreviousDrill();
 		const id = requests.begin(['drill', ...DRILL_EMPTY_KEYS]);
@@ -918,6 +936,10 @@
 		drillEmptyEra = drillEmptyRequested = null;
 		drillLoading = true;
 		drillError = '';
+		if (hold) {
+			heldDrill = id;
+			return;
+		}
 		try {
 			const result = await getJson(
 				'works',

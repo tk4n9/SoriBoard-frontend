@@ -271,7 +271,8 @@
 		}
 	}
 
-	function loadCard(key, id, gen) {
+	// next: 이 세대의 응답(실패면 undefined)이 끝나면 부른다(아래 loadCards 의 시작 전인 학기).
+	function loadCard(key, id, gen, next = undefined) {
 		cardRequests[key](id, cardAbort.signal)
 			.then((result) => {
 				if (gen !== cardGeneration) return;
@@ -296,7 +297,9 @@
 				errors[key] = '불러오지 못했습니다';
 			})
 			.finally(() => {
-				if (gen === cardGeneration) loading[key] = false;
+				if (gen !== cardGeneration) return;
+				loading[key] = false;
+				next?.(data[key]);
 			});
 	}
 
@@ -465,7 +468,16 @@
 		if (!id || notFound) return;
 		const firsts = asksFirsts(period, customStart);
 		if (!firsts) loading.firstWorks = false;
-		for (const key of CARD_KEYS) if (key !== 'firstWorks' || firsts) loadCard(key, id, gen);
+		const keys = CARD_KEYS.filter((key) => key !== 'firstWorks' || firsts);
+		// 아직 시작하지 않은 학기면 요약만 먼저 묻는다: 선곡이 0 이면(빈 보기는 요약만 읽는다) 다른 카드는 묻지
+		// 않고, 선곡이 있거나 요약이 실패하면 그때 지금처럼 부른다. 그동안 카드는 불러오는 중이다.
+		if (upcomingNow()) {
+			const rest = keys.filter((key) => key !== 'summary');
+			loadCard('summary', id, gen, (answer) => {
+				if (answer?.total_plays === 0) for (const key of rest) loading[key] = false;
+				else for (const key of rest) loadCard(key, id, gen);
+			});
+		} else for (const key of keys) loadCard(key, id, gen);
 		// 아직 시작하지 않은 학기면 순위 줄·클럽 몫을 쓰지 않으므로(빈 말도 클럽 수를 읽지 않는다) 묻지 않는다.
 		if (!upcomingNow()) {
 			loadRank(gen);

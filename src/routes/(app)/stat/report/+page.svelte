@@ -476,7 +476,8 @@
 	// '다시 시도'는 세대를 그대로 두므로 지금의 signal 을 쓰고, 아무것도 끊지 않는다.
 	let abort = new AbortController();
 
-	function loadCard(key, gen) {
+	// next: 이 세대의 응답(실패면 undefined)이 끝나면 부른다(아래 loadAll 의 시작 전인 학기).
+	function loadCard(key, gen, next = undefined) {
 		cardRequests[key](abort.signal)
 			.then((result) => {
 				if (gen !== generation) return;
@@ -505,7 +506,9 @@
 				errors[key] = '불러오지 못했습니다';
 			})
 			.finally(() => {
-				if (gen === generation) loading[key] = false;
+				if (gen !== generation) return;
+				loading[key] = false;
+				next?.(data[key]);
 			});
 	}
 
@@ -537,7 +540,15 @@
 		firstPerformers = {};
 		// 개인에서 지기를 고르지 않았으면 부르지 않는다(카드 대신 안내 문구).
 		if (scope === 'individual' && !userId) return;
-		for (const key of CARD_KEYS) loadCard(key, gen);
+		// 아직 시작하지 않은 학기면 요약만 먼저 묻는다: 선곡이 0 이면(빈 결산은 요약만 읽는다) 다른 카드는 묻지
+		// 않고, 선곡이 있거나 요약이 실패하면 그때 지금처럼 부른다. 그동안 카드는 불러오는 중이다.
+		if (semesterUpcoming(semester, today)) {
+			const rest = CARD_KEYS.filter((key) => key !== 'summary');
+			loadCard('summary', gen, (answer) => {
+				if (answer?.current?.total_plays === 0) for (const key of rest) loading[key] = false;
+				else for (const key of rest) loadCard(key, gen);
+			});
+		} else for (const key of CARD_KEYS) loadCard(key, gen);
 		if (previous) loadFirstPerformers(gen);
 		if (scope === 'individual') {
 			// 시작 전인 학기의 빈 말은 클럽 수를 쓰지 않으므로 묻지 않는다(지난 학기와 같은 시험).
