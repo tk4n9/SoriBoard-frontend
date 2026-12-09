@@ -15,6 +15,7 @@ import {
 	placeholderText,
 	PERFORMER_EMPTY,
 	unknownEraNote,
+	eraOnlyText,
 	topOf,
 	rankCapNote,
 	rankCapSubtitle
@@ -297,4 +298,14 @@ test("a 작곡가 page's capped 많이 튼 곡 subtitle says out of how many", (
 	assert.equal(rankCapSubtitle(envelope(100), 100, 100, '곡'), '');
 	assert.equal(rankCapSubtitle(envelope(99), 100, 212, '곡'), '');
 	assert.equal(rankCapSubtitle(null, 100, 212, '곡'), '');
+});
+
+test('under one 시대 the 시대별 분포 card says why it shows no 비율', () => {
+	assert.equal(eraOnlyText('바로크'), '바로크만 보고 있습니다 · 비율은 모든 시대에서 보입니다');
+	assert.equal(
+		eraOnlyText('시대 미상'),
+		'시대 미상만 보고 있습니다 · 비율은 모든 시대에서 보입니다'
+	);
+	// 모든 시대: 말이 없고 카드는 그대로다.
+	assert.equal(eraOnlyText(''), '');
 });

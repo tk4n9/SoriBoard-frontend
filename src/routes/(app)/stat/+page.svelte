@@ -71,6 +71,7 @@
 		formatEvenness,
 		groupEvenness,
 		unknownEraNote,
+		eraOnlyText,
 		topOf,
 		rankCapNote,
 		PERFORMER_EMPTY
@@ -1389,6 +1390,8 @@
 	// 시대의 조각(과 이름표)은 그 시대의 선곡 기록을 열므로 손가락 커서다(장르 도넛은 그대로 화살표).
 	$: eraOpt = eras && eraPieOption(eras, '시대별 분포', subtitleFor(eras), { clickable: true });
 	$: eraNote = unknownEraNote(eras);
+	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 그리지 않고 이 말을 보인다(시대 다양성 칸도 '—').
+	$: eraOnly = eraOnlyText(eraName);
 	$: genreOpt = genres && eraPieOption(genres, '장르별 분포', subtitleFor(genres));
 	// 표로 보기와 CSV 저장은 같은 표다(앞 학기가 있으면 지난 학기·변화 열까지, 학기 결산과 같다).
 	$: eraTable =
@@ -1554,24 +1557,28 @@
 		diversityLineOption(
 			diversityLabels,
 			[
-				{ name: '시대 다양성', values: diversity.timeline.era_evenness },
+				...(eraName ? [] : [{ name: '시대 다양성', values: diversity.timeline.era_evenness }]),
 				{ name: '장르 다양성', values: diversity.timeline.genre_evenness }
 			],
 			`${bucketLabel} 다양성 추이`,
 			`${viewLabel} · 0%=편중 · 100%=고름`,
 			{ tipNames: diversityTipNames }
 		);
-	// 다양성 추이: 차트의 data(PNG·CSV 저장의 빈 데이터 판단용).
+	// 다양성 추이: 차트의 data(PNG·CSV 저장의 빈 데이터 판단용). 시대 하나만 보면 시대 계열이 없으니 장르로.
 	$: diversityCsvData = diversity && {
 		labels: diversityLabels,
-		values: diversity.timeline.era_evenness
+		values: eraName ? diversity.timeline.genre_evenness : diversity.timeline.era_evenness
 	};
-	// 표로 보기: 다양성 추이는 두 계열을 모두 싣는다(그 밖의 시계열 카드는 data 로 만든다).
+	// 표로 보기: 다양성 추이는 두 계열을 모두 싣는다(시대 하나만 보면 장르만; 그 밖의 시계열 카드는 data 로 만든다).
 	// CSV 는 이 표를 화면 그대로(41%) 저장한다.
 	$: diversityTable =
 		diversity &&
 		seriesTable(diversityTipNames ?? diversityLabels, '기간', [
-			{ name: '시대 다양성', values: diversity.timeline.era_evenness, format: formatEvenness },
+			...(eraName
+				? []
+				: [
+						{ name: '시대 다양성', values: diversity.timeline.era_evenness, format: formatEvenness }
+					]),
 			{ name: '장르 다양성', values: diversity.timeline.genre_evenness, format: formatEvenness }
 		]);
 	$: pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
@@ -2247,15 +2254,16 @@
 					on:tabletoggle={(e) => toggleCard('eras', e.detail)}
 					bind:tableSort={tableSorts.eras}
 					title="시대별 분포"
-					option={eraOpt}
-					data={eras}
+					option={eraOnly ? null : eraOpt}
+					data={eraOnly ? null : eras}
+					emptyText={eraOnly}
 					loading={loading.eras}
 					error={errors.eras}
 					retry={() => retry('eras')}
 					{fileTag}
-					note={eraNote}
+					note={eraOnly ? '' : eraNote}
 					noteLink={{ href: unknownEraHref, text: '작곡가 정리' }}
-					table={eraTable}
+					table={eraOnly ? null : eraTable}
 					links={eraLinks}
 					linkTitle="작곡가 정리에서 이 시대의 작곡가 보기 (모든 기간)"
 					on:itemclick={(e) => openBucket(eraSliceLinks, e)}
@@ -2439,7 +2447,9 @@
 			<div class="kpi-row diversity-kpi" bind:this={tilesRow} tabindex="-1">
 				<div class="kpi">
 					<div class="kpi-value">
-						{#if eraEvenness != null}
+						{#if eraName}
+							<span title="{eraName}만 보고 있어 시대 다양성을 재지 않습니다">—</span>
+						{:else if eraEvenness != null}
 							<button
 								type="button"
 								class="kpi-link kpi-open"
@@ -2453,7 +2463,7 @@
 						{/if}
 					</div>
 					<div class="kpi-label">시대 다양성</div>
-					{#if tileChanges.era}
+					{#if tileChanges.era && !eraName}
 						<div class="kpi-change">
 							<span>{tileChanges.era.diff} ·</span>
 							<span>{tileChanges.era.before}</span>

@@ -165,6 +165,12 @@ export function unknownEraNote(eras) {
 	return `시대 미상 비율 ${formatShare(share)} — 일부 작곡가 데이터 미반영`;
 }
 
+// 시대 하나를 골랐을 때(?era=바로크) 시대별 분포 카드가 보이는 말: 한 시대만 세므로 비율은 늘 100%다.
+// eraName 은 화면의 이름(시대 미상은 '시대 미상'), 모든 시대('')면 ''. 통계와 학기 결산이 같이 쓴다.
+/** @param {string} eraName */
+export const eraOnlyText = (eraName) =>
+	eraName ? `${eraName}만 보고 있습니다 · 비율은 모든 시대에서 보입니다` : '';
+
 // 시계열(선곡 추이·선곡 수·다양성 추이): 기간과 계열마다 한 칸.
 /**
  * @param {string[]} labels
