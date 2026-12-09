@@ -2814,9 +2814,10 @@
 	.kpi.span2 {
 		grid-column: span 2;
 	}
-	/* 좁은 화면(1024px 의 개인 보기: 총 선곡·타임의 클럽 몫 줄이 제 칸을 넓힌다)에서도 날짜 칸이 잘리지 않게:
-	   날짜 칸을 제 열(2fr)에 두어 그 내용의 폭을 지키고, 칸 사이와 칸 안 좌우 여백을 줄인다. 1280px 은 위 그대로 */
-	@media screen and (max-width: 1180px) {
+	/* 좁은 화면(1024px 의 개인 보기: 총 선곡·타임의 클럽 몫 줄이 제 칸을 넓힌다)과 A4 인쇄에서도 날짜 칸이 잘리지 않게:
+	   날짜 칸을 제 열(2fr)에 두어 그 내용의 폭을 지키고, 칸 사이와 칸 안 좌우 여백을 줄인다(인쇄는 아래 @media print
+	   의 여백). 1280px 화면은 위 그대로 */
+	@media screen and (max-width: 1180px), print {
 		.kpi-row {
 			grid-template-columns: repeat(8, 1fr) 2fr;
 			gap: 8px;
@@ -3035,12 +3036,16 @@
 		.print-only {
 			display: inline !important;
 		}
-		/* 학기 결산과 같은 작은 칸: A4 폭의 열 칸에서 '오케스트라'가 글자 사이에서 줄을 바꾸지 않게 */
+		/* 학기 결산보다 조금 더 작은 칸: A4 폭의 열 칸에서 '오케스트라'가 글자 사이에서 줄을 바꾸지 않고,
+		   개인 보기(클럽 몫 줄)에서도 날짜 칸이 제 폭을 갖게 */
 		.kpi-row {
-			gap: 6px;
+			gap: 4px;
 		}
 		.kpi {
-			padding: 10px 4px;
+			padding: 10px 3px;
+		}
+		.kpi-change {
+			font-size: 11px;
 		}
 		.kpi-value {
 			font-size: 20px;
