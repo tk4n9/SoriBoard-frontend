@@ -33,7 +33,8 @@
 		sortSemesters,
 		semesterLabel,
 		currentSemesterRange,
-		periodRangeText
+		periodRangeText,
+		CUSTOM
 	} from '$lib/statPeriod.js';
 	import { composerHref, composerMemberParams } from '$lib/composerStats.js';
 	import {
@@ -986,14 +987,21 @@
 		}
 	].map((card) => ({
 		...card,
-		cellLinks: previousCellLinks(card, previousListHref, previousListName, previousShown)
+		cellLinks: previousCellLinks(
+			card,
+			previousListHref,
+			previousListName,
+			previousShown,
+			{ composers, soloists, works, conductors, orchestras }[card.key],
+			previousHistory
+		)
 	}));
 	// 지난 학기 칸 링크의 제목에 쓰는 이름: 같은 기간이면 '지난 학기 같은 기간(2026-03-01 ~ 2026-05-09)'.
 	$: previousListName = span
 		? `지난 학기 같은 기간(${periodRangeText(span)})`
 		: `지난 학기(${previousLabel})`;
 	// 상위 10 표의 지난 학기 칸: 순위('23위')인 칸만 통계의 지난 학기, 같은 카드의 표로 가는 링크(없음·첫 선곡은 글자).
-	// 통계의 지난 학기 표는 WORKS_LIMIT 행까지 실으므로, 그 안에 든 행(previousShown)의 순위만 링크다('140위'는 글자).
+	// 통계의 지난 학기 표는 WORKS_LIMIT 행까지 실으므로, 그 안에 든 행(previousShown)의 순위만 그 표로 간다.
 	$: previousShown = {
 		composers: rankedWithin(composers, data.composers?.previous, WORKS_LIMIT),
 		soloists: rankedWithin(soloists, data.soloists?.previous, WORKS_LIMIT),
@@ -1001,15 +1009,42 @@
 		conductors: rankedWithin(conductors, data.conductors?.previous, WORKS_LIMIT),
 		orchestras: rankedWithin(orchestras, data.orchestras?.previous, WORKS_LIMIT)
 	};
-	const previousCellLinks = (card, listHref, listName, shown) =>
-		card.table && listHref
+	// 그 밖의 순위('140위')는 그 순위를 센 지난 학기(같은 기간이면 그 날짜의 직접 지정)에서 그 대상의 선곡 기록이다
+	// (통계와 같다): 머리말의 '선곡 기록'과 같은 지기·견습·시대·신청곡이라 '총 N곡'이 그 순위의 횟수다.
+	$: previousHistory =
+		previous && historyFilter
 			? {
-					[card.table.columns.length - 1]: {
-						hrefs: previousRankHrefs(card.table, cardHref(listHref, card.key), shown[card.key]),
-						title: `통계에서 ${listName}의 ${card.title} 표 보기`
-					}
+					...historyFilter,
+					period: span ? CUSTOM : String(previous.id),
+					start: span?.start ?? '',
+					end: span?.end ?? ''
 				}
-			: {};
+			: null;
+	const isItemId = (id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
+	// list 는 표를 만든 목록(topOf, 행과 같은 순서), history 는 previousHistory: 인자로 받아야 topCards 가 다시 돈다.
+	const previousCellLinks = (card, listHref, listName, shown, list, history) => {
+		if (!card.table || !listHref) return {};
+		const { param, noun } = DRILL_CARDS[card.key] ?? { param: 'music_id', noun: '곡' };
+		const outside = (list?.items ?? []).map(({ id }) =>
+			history && isItemId(id)
+				? historyHref({ ...history, targets: [{ param, id: String(id) }] })
+				: null
+		);
+		const hrefs = previousRankHrefs(
+			card.table,
+			cardHref(listHref, card.key),
+			shown[card.key],
+			outside
+		);
+		const historyTitle = `${listName}의 이 ${noun} 선곡 기록 보기`;
+		return {
+			[card.table.columns.length - 1]: {
+				hrefs,
+				title: `통계에서 ${listName}의 ${card.title} 표 보기`,
+				titles: hrefs.map((href, i) => (href && href === outside[i] ? historyTitle : null))
+			}
+		};
+	};
 
 	// 취향 카드(개인만, 많이 튼 오케스트라와 시대별 분포 사이): 표·링크는 많이 튼 작곡가와 같이 이 학기와 지기의
 	// 작곡가 페이지로 간다. 부제는 학기와 규칙(statTaste.js 의 기준).

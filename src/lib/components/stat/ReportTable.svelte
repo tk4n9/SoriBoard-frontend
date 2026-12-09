@@ -10,7 +10,8 @@
 	// 주면 그 링크들의 툴팁(통계의 DataTable 과 같다). 비우면 툴팁이 없다.
 	export let linkTitle = '';
 	// 주면 이름이 아닌 칸도 링크가 된다: 열의 위치 → { hrefs: 행마다 주소(없는 행은 글자 그대로), title }.
-	/** @type {Record<number, { hrefs: (string | null)[], title: string }>} */
+	// titles(행마다, 선택)를 주면 그 행의 툴팁은 그것이고, 비었으면 title 이다(통계의 DataTable 과 같다).
+	/** @type {Record<number, { hrefs: (string | null)[], title: string, titles?: (string | null)[] }>} */
 	export let cellLinks = {};
 </script>
 
@@ -33,8 +34,9 @@
 						</th>
 					{:else}
 						<td class:numeric={table.columns[i].numeric}>
-							{#if cellLinks[i]?.hrefs[r]}<a href={cellLinks[i].hrefs[r]} title={cellLinks[i].title}
-									>{cell}</a
+							{#if cellLinks[i]?.hrefs[r]}<a
+									href={cellLinks[i].hrefs[r]}
+									title={cellLinks[i].titles?.[r] ?? cellLinks[i].title}>{cell}</a
 								>{:else}{cell}{/if}
 						</td>
 					{/if}
