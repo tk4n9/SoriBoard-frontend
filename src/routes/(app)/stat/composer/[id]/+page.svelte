@@ -960,8 +960,17 @@
 			})
 		: '';
 	// 칸마다 { diff: '+3', before: '지난 학기 9' }. 앞 학기가 없거나 아직 없으면 null.
+	const CHANGE_KEYS = [
+		'total_plays',
+		'sessions',
+		'requested',
+		'works',
+		'players',
+		'conductors',
+		'orchestras'
+	];
 	$: changes = Object.fromEntries(
-		['total_plays', 'sessions', 'requested', 'works'].map((key) => {
+		CHANGE_KEYS.map((key) => {
 			const text = emptyViewChangeText(
 				summary?.[key],
 				previousSummary?.[key],
@@ -1136,6 +1145,9 @@
 		composerWorksTable(works, composer, previousEmpty ? null : previousWorks);
 	// 곡 타일의 숫자가 이 카드의 표를 연다(통계의 KPI 숫자와 같다): 카드로 스크롤해 표(없으면 카드)에 포커스를 둔다.
 	let worksCard;
+	// 연주자·지휘자·오케스트라 타일의 숫자는 많이 튼 독주자·지휘자·오케스트라 카드의 표를 연다(통계와 같다).
+	// 카드는 선곡이 있는 보기에만 있으므로 부를 때 ?. 로 부른다.
+	let cards = {};
 	async function openWorks() {
 		await tick();
 		worksCard?.scrollIntoView({ block: 'start' });
@@ -1500,7 +1512,7 @@
 					</div>
 				{/if}
 			</div>
-			<!-- 신청곡만이면 총 선곡과 같고 신청곡 제외면 늘 0 이라, 신청곡 필터가 있으면 칸을 두지 않는다(그 줄은 다섯 칸) -->
+			<!-- 신청곡만이면 총 선곡과 같고 신청곡 제외면 늘 0 이라, 신청곡 필터가 있으면 칸을 두지 않는다(그 줄은 여덟 칸) -->
 			{#if !requested}
 				<div class="kpi">
 					<!-- 신청곡 숫자는 그 신청곡의 선곡 기록을 연다. requested 가 없는 예전 백엔드에서는 '—' -->
@@ -1555,6 +1567,77 @@
 					<div class="kpi-change">
 						<span>{changes.works.diff} ·</span>
 						<span>{changes.works.before}</span>
+					</div>
+				{/if}
+			</div>
+			<!-- 연주자·지휘자·오케스트라: 아래 많이 튼 독주자·지휘자·오케스트라 표의 행 수(stats/summary). 숫자는 그 표를 연다
+			     (0 이면 표가 비어 글자 그대로, 키가 없는 예전 백엔드에서는 '—') -->
+			<div class="kpi">
+				<div class="kpi-value">
+					{#if summary?.players > 0}
+						<button
+							type="button"
+							class="kpi-link kpi-open"
+							on:click={() => cards.soloists?.openTable()}
+							title="많이 튼 독주자 표로 보기"
+							aria-label="연주자 {count(summary.players)} 명 — 많이 튼 독주자 표로 보기"
+							>{count(summary.players)}</button
+						>
+					{:else}
+						{count(summary?.players)}
+					{/if}
+				</div>
+				<div class="kpi-label">연주자</div>
+				{#if changes.players}
+					<div class="kpi-change">
+						<span>{changes.players.diff} ·</span>
+						<span>{changes.players.before}</span>
+					</div>
+				{/if}
+			</div>
+			<div class="kpi">
+				<div class="kpi-value">
+					{#if summary?.conductors > 0}
+						<button
+							type="button"
+							class="kpi-link kpi-open"
+							on:click={() => cards.conductors?.openTable()}
+							title="많이 튼 지휘자 표로 보기"
+							aria-label="지휘자 {count(summary.conductors)} 명 — 많이 튼 지휘자 표로 보기"
+							>{count(summary.conductors)}</button
+						>
+					{:else}
+						{count(summary?.conductors)}
+					{/if}
+				</div>
+				<div class="kpi-label">지휘자</div>
+				{#if changes.conductors}
+					<div class="kpi-change">
+						<span>{changes.conductors.diff} ·</span>
+						<span>{changes.conductors.before}</span>
+					</div>
+				{/if}
+			</div>
+			<div class="kpi">
+				<div class="kpi-value">
+					{#if summary?.orchestras > 0}
+						<button
+							type="button"
+							class="kpi-link kpi-open"
+							on:click={() => cards.orchestras?.openTable()}
+							title="많이 튼 오케스트라 표로 보기"
+							aria-label="오케스트라 {count(summary.orchestras)} 곳 — 많이 튼 오케스트라 표로 보기"
+							>{count(summary.orchestras)}</button
+						>
+					{:else}
+						{count(summary?.orchestras)}
+					{/if}
+				</div>
+				<div class="kpi-label">오케스트라</div>
+				{#if changes.orchestras}
+					<div class="kpi-change">
+						<span>{changes.orchestras.diff} ·</span>
+						<span>{changes.orchestras.before}</span>
 					</div>
 				{/if}
 			</div>
@@ -1833,6 +1916,7 @@
 					{/if}
 				</section>
 				<ChartCard
+					bind:this={cards.soloists}
 					showTable={allTables !== toggledCards.includes('soloists')}
 					on:tabletoggle={(e) => toggleCard('soloists', e.detail)}
 					bind:tableSort={tableSorts.soloists}
@@ -1864,6 +1948,7 @@
 					csvHeaders={['연주자', '횟수']}
 				/>
 				<ChartCard
+					bind:this={cards.conductors}
 					showTable={allTables !== toggledCards.includes('conductors')}
 					on:tabletoggle={(e) => toggleCard('conductors', e.detail)}
 					bind:tableSort={tableSorts.conductors}
@@ -1895,6 +1980,7 @@
 					csvHeaders={['지휘자', '횟수']}
 				/>
 				<ChartCard
+					bind:this={cards.orchestras}
 					showTable={allTables !== toggledCards.includes('orchestras')}
 					on:tabletoggle={(e) => toggleCard('orchestras', e.detail)}
 					bind:tableSort={tableSorts.orchestras}
@@ -2071,15 +2157,16 @@
 	.empty-hint .tool-btn {
 		margin-left: 12px;
 	}
+	/* 아홉 칸 가운데 끝의 두 날짜 칸은 조금 넓게: 날짜가 줄 안에서 끊기지 않게(아래 nowrap) */
 	.kpi-row {
 		display: grid;
-		grid-template-columns: repeat(6, 1fr);
+		grid-template-columns: repeat(7, 1fr) repeat(2, 1.4fr);
 		gap: 12px;
 		margin-bottom: 20px;
 	}
 	/* 신청곡 필터가 있으면 신청곡 칸이 없다 */
 	.kpi-row.no-requested {
-		grid-template-columns: repeat(5, 1fr);
+		grid-template-columns: repeat(6, 1fr) repeat(2, 1.4fr);
 	}
 	/* 신청곡 select: 통계의 시대·신청곡 select 와 같은 모양 */
 	.requested-select {
@@ -2097,6 +2184,16 @@
 		border-radius: 8px;
 		padding: 14px 10px;
 		text-align: center;
+	}
+	/* 좁은 창(1200px 미만): 칸 사이와 칸 안 좌우 여백을 줄여 아홉 칸에서도 날짜 칸이 제 폭을 갖게(인쇄는 아래
+	   @media print 의 여백) */
+	@media screen and (max-width: 1199px) {
+		.kpi-row {
+			gap: 8px;
+		}
+		.kpi {
+			padding: 14px 6px;
+		}
 	}
 	.kpi-value {
 		font-family: var(--large-font-family, 'Noto Sans KR', sans-serif);
@@ -2128,6 +2225,11 @@
 		line-height: var(--large-font-size, 24px);
 		padding: 4px 0;
 	}
+	/* 날짜는 '-'에서 줄을 바꾸지 않는다: '2026-03-11' 은 한 줄, '전체 기록 2025-09-08' 은 '전체 기록' 뒤에서만 바뀐다 */
+	.kpi-value.small,
+	.kpi-change .kpi-link {
+		white-space: nowrap;
+	}
 	.kpi-label {
 		margin-top: 4px;
 		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
@@ -2146,6 +2248,14 @@
 	/* 좁은 칸에서도 '52곡' 같은 낱말 안에서는 줄을 바꾸지 않는다 */
 	.kpi-share {
 		word-break: keep-all;
+	}
+	/* 좁은 창(1200px 미만)과 인쇄의 아홉 칸에서는 클럽 몫 줄의 괄호('(지난 학기 100.0%)')가 제 줄에서 '학기' 뒤로
+	   줄을 바꿀 수 있다: 한 줄로 두면 지기 보기의 총 선곡·타임·신청곡 칸이 넓어져 줄이 화면·종이 밖으로 나간다 */
+	@media screen and (max-width: 1199px), print {
+		.kpi-share span {
+			display: inline-block;
+			white-space: normal;
+		}
 	}
 	.kpi-error,
 	.kpi-note {
@@ -2333,13 +2443,13 @@
 			color: inherit;
 			text-decoration: none;
 		}
-		/* 통계와 같은 작은 칸: A4 폭의 여섯 칸에서 '마지막으로 튼 날'이 낱말 사이에서만 줄을 바꾸게.
-		   날짜(.kpi-value.small)는 제 크기 그대로 */
+		/* 통계와 같은 작은 칸: A4 폭의 아홉 칸에서 '마지막으로 튼 날'이 낱말 사이에서만 줄을 바꾸고, 지기 보기
+		   (클럽 몫 줄)에서도 날짜 칸이 제 폭을 갖게. 날짜(.kpi-value.small)는 제 크기 그대로 */
 		.kpi-row {
-			gap: 6px;
+			gap: 4px;
 		}
 		.kpi {
-			padding: 10px 4px;
+			padding: 10px 3px;
 		}
 		.kpi-value {
 			font-size: 20px;
@@ -2348,9 +2458,11 @@
 			font-size: 12px;
 			word-break: keep-all;
 		}
-		/* 좁은 칸의 '전체 기록 2026-03-02'는 날짜의 '-'가 아니라 '전체 기록' 뒤에서 줄을 바꾼다 */
+		/* 좁은 칸의 '전체 기록 2026-03-02'는 날짜의 '-'나 '기록' 안이 아니라 '전체 기록' 뒤에서 줄을 바꾼다 */
 		.kpi-change {
+			font-size: 11px;
 			text-wrap: balance;
+			word-break: keep-all;
 		}
 		/* 카드는 한 줄에 하나, 쪽 사이에서 자르지 않는다(표가 든 카드는 길면 다음 쪽으로 이어진다) */
 		.chart-grid {
