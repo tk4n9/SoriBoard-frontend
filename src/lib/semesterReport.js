@@ -159,22 +159,37 @@ export function semesterOptionLabel(semester, today) {
 // 같은 말: '이 학기에는 바로크 선곡이 없습니다.', 신청곡만 '… 바로크 신청곡이 …', 개인 '… 이 지기가 튼 바로크 곡이 …'),
 // '모든 시대에서 보기'(widenEra)를 '신청곡 포함해 보기'보다도 먼저 보인다(통계와 같은 차례). 시작 전 학기면 보이지
 // 않는다. 견습·클럽의 수는 페이지가 같은 시대로 센 것이다. era 가 없거나 ''이면 위의 말 그대로이고 widenEra 가 없다.
+// 두 단추가 열 결산의 선곡 수를 알면(선곡 기록·통계와 같은 말) 첫 문장 바로 뒤, 단추의 차례로 넣는다:
+// 시대를 뺀 같은 학기·범위·지기·견습·신청곡의 수(eraWideCount)는 '· 모든 시대 41곡', 신청곡 필터를 뺀(시대는 둔)
+// 수(requestedWideCount)는 '· 신청곡 포함 7곡'. 그 수가 0 이면 그 단추를 숨기고(또 빈 결산을 열 뿐이다), 모르면
+// (불러오는 중이거나 실패했으면) 수 없이 단추를 보인다. 끝의 '.'은 뒤에 수가 없을 때만 찍는다(클럽의 수와 같다).
+// 시작 전 학기는 수를 쓰지 않는다.
 /**
  * @param {{ upcoming: boolean, userId?: number | string | null, includeMentees?: boolean, requested?: string, era?: string }} view
  * @param {number | null | undefined} clubCount 같은 학기(지기 파라미터 없이) 클럽의 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 학기 이 지기의 견습 포함 선곡 수
+ * @param {number | null | undefined} [eraWideCount] 시대만 뺀 같은 결산의 선곡 수
+ * @param {number | null | undefined} [requestedWideCount] 신청곡 필터만 뺀 같은 결산의 선곡 수
  * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenEra?: boolean, widenRequested?: boolean }}
  */
 export function reportEmptyText(
 	{ upcoming, userId = null, includeMentees = false, requested = '', era = '' },
 	clubCount,
-	menteeCount
+	menteeCount,
+	eraWideCount,
+	requestedWideCount
 ) {
 	const narrowed = requested === 'true' || requested === 'false';
 	const widen = {
-		...(era ? { widenEra: !upcoming } : {}),
-		...(narrowed ? { widenRequested: !upcoming } : {})
+		...(era ? { widenEra: !upcoming && eraWideCount !== 0 } : {}),
+		...(narrowed ? { widenRequested: !upcoming && requestedWideCount !== 0 } : {})
 	};
+	const counted = (count) => typeof count === 'number' && count > 0;
+	const wide =
+		(era && counted(eraWideCount) ? ` · 모든 시대 ${eraWideCount.toLocaleString('ko-KR')}곡` : '') +
+		(narrowed && counted(requestedWideCount)
+			? ` · 신청곡 포함 ${requestedWideCount.toLocaleString('ko-KR')}곡`
+			: '');
 	const what = era ? `${era} ` : '';
 	if (upcoming)
 		return {
@@ -186,11 +201,11 @@ export function reportEmptyText(
 	if (!userId)
 		return {
 			text:
-				requested === 'true'
-					? `이 학기에는 ${what}신청곡이 없습니다.`
+				(requested === 'true'
+					? `이 학기에는 ${what}신청곡이 없습니다`
 					: requested === 'false'
-						? `이 학기에는 신청곡 말고는 ${what}선곡이 없습니다.`
-						: `이 학기에는 ${what}선곡이 없습니다.`,
+						? `이 학기에는 신청곡 말고는 ${what}선곡이 없습니다`
+						: `이 학기에는 ${what}선곡이 없습니다`) + (wide || '.'),
 			widenMember: false,
 			widenMentees: false,
 			...widen
@@ -205,6 +220,7 @@ export function reportEmptyText(
 				: `${how}튼 ${what}곡이`;
 	const text =
 		`이 학기에 이 지기가 ${played} 없습니다` +
+		wide +
 		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '');
 	const widenMember = clubCount !== 0;
 	if (widenMember && typeof clubCount === 'number')

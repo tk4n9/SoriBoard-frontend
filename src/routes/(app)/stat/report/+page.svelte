@@ -162,11 +162,12 @@
 	// '다시 시도'는 늘 서버에 묻는다. 통계의 레이아웃이 건네는 기억이라(stat/+layout.svelte) 통계에 갔다가
 	// 돌아와도 남아 있다.
 	// 시대·신청곡 필터는 여기서 붙인다: 이 페이지의 모든 stats/ 요청이 이것을 거치므로 빠지는 요청이 없다. 열쇠가
-	// 주소이므로 거른 응답과 거르지 않은 응답은 섞이지 않는다.
+	// 주소이므로 거른 응답과 거르지 않은 응답은 섞이지 않는다. filters 를 주면 페이지의 필터 대신 그것을 붙인다
+	// (빈 결산의 '모든 시대'·'신청곡 포함' 수, 아래 loadWideSummary). 기본값은 부를 때마다 지금의 era·requested 다.
 	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
-	const cachedJson = async (endpoint, params, signal) => {
-		writeStatEra(params, era);
-		writeStatRequested(params, requested);
+	const cachedJson = async (endpoint, params, signal, filters = { era, requested }) => {
+		writeStatEra(params, filters.era);
+		writeStatRequested(params, filters.requested);
 		const url = `/api/stats/${endpoint}?${params}`;
 		const kept = answers.get(url);
 		if (kept !== undefined) return kept;
@@ -245,6 +246,26 @@
 			.catch((e) => {
 				if (gen !== generation) return;
 				console.error('학기 결산 로딩 실패 (견습 포함 요약)', e);
+			});
+	}
+	// 시대나 신청곡 필터로 좁힌 결산이 비면(요약의 총 선곡 0, 시작한 학기), 그 필터만 뺀 같은 결산(같은 학기·범위·
+	// 지기·견습, 다른 필터는 그대로)의 요약을 한 번 더 부른다: 빈 결산의 말에 '· 모든 시대 41곡'·'· 신청곡 포함 7곡'을
+	// 넣고, 0 이면 그 단추를 숨긴다(reportEmptyText). 주소가 그 단추가 열 결산의 요약과 같으므로 단추를 누르면
+	// 기억한 응답(answers)으로 그린다. 실패하면 수만 없다(오류 줄은 없다, 견습 포함 요약과 같다).
+	let eraWideSummary = null;
+	let requestedWideSummary = null;
+	function loadWideSummary(gen, filters, apply, what) {
+		const params = new URLSearchParams({
+			...thisPeriod(),
+			...composerMemberParams(memberOf(scope, userId, includeMentees))
+		});
+		cachedJson('summary', params, abort.signal, filters)
+			.then((result) => {
+				if (gen === generation) apply(result);
+			})
+			.catch((e) => {
+				if (gen !== generation) return;
+				console.error(`학기 결산 로딩 실패 (${what} 요약)`, e);
 			});
 	}
 	// 취향(개인만, 통계와 같다): 지기를 뺀 같은 학기 클럽 전체의 작곡가 상위 100(지기 파라미터 없이, askClub 처럼).
@@ -460,6 +481,17 @@
 				data[key] = result;
 				if (key === 'summary' && menteeSummary === null && soloEmpty(result.current))
 					loadMenteeSummary(gen);
+				if (key === 'summary' && begunEmpty(result.current)) {
+					if (era && eraWideSummary === null)
+						loadWideSummary(gen, { era: '', requested }, (r) => (eraWideSummary = r), '모든 시대');
+					if (requested && requestedWideSummary === null)
+						loadWideSummary(
+							gen,
+							{ era, requested: '' },
+							(r) => (requestedWideSummary = r),
+							'신청곡 포함'
+						);
+				}
 				if (key === 'composers' && scope === 'individual' && tasteCandidates(result.current)) {
 					loadClubComposers(gen);
 					if (previous) loadPreviousClubComposers(gen);
@@ -475,13 +507,12 @@
 			});
 	}
 
+	// 시작한 학기의 요약이 0 곡이다(빈 결산, 위 loadWideSummary 를 부를 때).
+	const begunEmpty = (current) =>
+		current?.total_plays === 0 && !upcomingText(reportRange(current, semester), today);
 	// 견습 포함을 끈 개인 보기에서 시작한 학기의 요약이 0 곡이다(위 loadMenteeSummary 를 부를 때).
 	const soloEmpty = (current) =>
-		scope === 'individual' &&
-		!!userId &&
-		!includeMentees &&
-		current?.total_plays === 0 &&
-		!upcomingText(reportRange(current, semester), today);
+		scope === 'individual' && !!userId && !includeMentees && begunEmpty(current);
 
 	function loadAll() {
 		const gen = ++generation;
@@ -495,6 +526,8 @@
 		clubFailed = false;
 		previousClubFailed = false;
 		menteeSummary = null;
+		eraWideSummary = null;
+		requestedWideSummary = null;
 		clubComposers = null;
 		clubComposersError = '';
 		previousClubComposers = null;
@@ -1290,6 +1323,7 @@
 	// 견습으로 들어간 타임에서 튼 곡이 있으면(menteeSummary) 그 수와 '견습 포함해 보기'를 먼저 둔다.
 	// 신청곡 필터로 좁힌 결산이면 그렇다고 말하고 '신청곡 포함해 보기'를 먼저 둔다(수는 같은 필터로 센 것이다).
 	// 시대로 좁힌 결산이면 그 시대를 말하고 '모든 시대에서 보기'를 그보다도 먼저 둔다(통계와 같은 차례).
+	// 두 단추가 열 결산의 수(eraWideSummary·requestedWideSummary)를 알면 그 차례로 말에 넣고, 0 이면 단추를 숨긴다.
 	$: emptyState = reportEmptyText(
 		{
 			upcoming: !!upcoming,
@@ -1299,7 +1333,9 @@
 			era: eraName
 		},
 		clubSummary?.total_plays,
-		menteeSummary?.total_plays
+		menteeSummary?.total_plays,
+		eraWideSummary?.total_plays,
+		requestedWideSummary?.total_plays
 	);
 	$: emptyText = emptyState.text;
 	// 로드 상태에 이름을 대는 카드(페이지 순서). 한 요청이 여러 카드를 그린다: 다양성 응답은
