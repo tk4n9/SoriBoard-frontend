@@ -34,6 +34,8 @@
 		clubPlaysParams,
 		menteePlaysParams,
 		wholePeriodPlaysParams,
+		eraWidePlaysParams,
+		requestedWidePlaysParams,
 		appendPage,
 		fetchAllPlays,
 		playCsvRow,
@@ -122,6 +124,13 @@
 	// 둔다. 없으면(목록에 행이 있다·전체 기간·불러오는 중·실패) null.
 	/** @type {number | null} */
 	let wholeCount = null;
+	// 시대를 고른 빈 목록에서 같은 조건으로 시대만 모든 시대로 바꿨을 때의 선곡 수, 신청곡 필터가 있는 빈 목록에서
+	// 신청곡 필터만 풀었을 때의 선곡 수. 보이는 목록의 것만 둔다. 없으면(목록에 행이 있다·그 필터가 없다·시작하지
+	// 않은 학기·불러오는 중·실패) null.
+	/** @type {number | null} */
+	let eraWideCount = null;
+	/** @type {number | null} */
+	let requestedWideCount = null;
 	let shownList = 0; // 보이는 목록을 부른 load 의 requestId
 	let offset = 0; // 지금까지 받은 행 수(다음 쪽의 offset)
 	let loading = false;
@@ -227,13 +236,23 @@
 				shownClubQuery = clubQuery;
 				menteeCount = null;
 				wholeCount = null;
+				eraWideCount = null;
+				requestedWideCount = null;
 				// 새 목록은 맨 위부터 보인다(상자가 남아 있으면 스크롤을 되돌린다).
 				if (listScroll) listScroll.scrollTop = 0;
 			}
 			count = result.count;
 			if (!more && result.count === 0) {
-				if (!upcoming)
+				if (!upcoming) {
 					loadCount(menteePlaysParams(wanted, current), clubSignal, id, (n) => (menteeCount = n));
+					loadCount(
+						requestedWidePlaysParams(wanted, current),
+						clubSignal,
+						id,
+						(n) => (requestedWideCount = n)
+					);
+					loadCount(eraWidePlaysParams(wanted, current), clubSignal, id, (n) => (eraWideCount = n));
+				}
 				loadCount(wholePeriodPlaysParams(wanted, current), clubSignal, id, (n) => (wholeCount = n));
 			}
 		} catch (e) {
@@ -252,6 +271,8 @@
 				shownClubQuery = null;
 				menteeCount = null;
 				wholeCount = null;
+				eraWideCount = null;
+				requestedWideCount = null;
 			}
 		} finally {
 			if (id === requestId) {
@@ -262,8 +283,9 @@
 		return true;
 	}
 
-	// 빈 목록이면 같은 조건에서 견습 포함을 켠 선곡 수(지기를 골랐고 견습 포함이 꺼짐)와, 기간만 전체 기간으로
-	// 바꾼 선곡 수(전체 기간이 아님)를 묻는다. 클럽 수와 같은 신호(clubSignal)를 써서 다음 새 목록이 끊고, 그
+	// 빈 목록이면 같은 조건에서 견습 포함을 켠 선곡 수(지기를 골랐고 견습 포함이 꺼짐), 기간만 전체 기간으로
+	// 바꾼 선곡 수(전체 기간이 아님), 신청곡 필터만 푼 수(신청곡 필터가 있음), 시대만 모든 시대로 바꾼 수(시대를
+	// 고름)를 묻는다. 클럽 수와 같은 신호(clubSignal)를 써서 다음 새 목록이 끊고, 그
 	// 목록(id)이 아직 보일 때만 set 으로 쓴다. 실패하면 null 로 둔다. query 가 null 이면 묻지 않는다.
 	/**
 	 * @param {URLSearchParams | null} query
@@ -724,16 +746,18 @@
 	// 행이 있는 목록에서만 몫 대신 실패를 말한다: 빈 목록의 말은 클럽 수 없이 쓰고(통계의 빈 화면과 같다),
 	// 목록 자체가 실패하면 count 가 null 이라 목록의 '다시 시도'만 남는다.
 	$: clubShareFailed = clubFailed && count !== null && count > 0;
-	// 빈 목록의 말과 '견습 포함해 찾기'·'전체 기간에서 찾기'·'전체 지기에서 찾기'·'신청곡 포함해 찾기'.
-	// clubCount·menteeCount·wholeCount 는 보이는 목록의 것이라 늦게 와도 그 목록과 맞는다.
+	// 빈 목록의 말과 '견습 포함해 찾기'·'전체 기간에서 찾기'·'전체 지기에서 찾기'·'신청곡 포함해 찾기'·
+	// '모든 시대에서 찾기'(시대를 골랐고 시작하지 않은 학기가 아니면 보이고, 모든 시대에도 없으면 감춘다).
+	// clubCount·menteeCount·wholeCount·eraWideCount·requestedWideCount 는 보이는 목록의 것이라 늦게 와도 그 목록과
+	// 맞는다.
 	$: emptyList = emptyListText(
-		{ period, userId, upcoming, requested, includeMentees },
+		{ period, userId, upcoming, requested, includeMentees, era },
 		clubCount,
 		menteeCount,
-		wholeCount
+		wholeCount,
+		eraWideCount,
+		requestedWideCount
 	);
-	// '모든 시대에서 찾기': 시대를 골랐으면 보인다. 시작하지 않은 학기면 '신청곡 포함해 찾기'처럼 보이지 않는다.
-	$: showWidenEra = !!era && !(upcoming && period !== ALL);
 	// 인쇄본에만: 불러온 행만 실린다는 말('n / N'과 더 보기·모두 보기가 보일 때와 같은 조건).
 	$: printNote = hasMore ? partialPrintText(rows.length, count) : '';
 	// 탭 제목: id 필터(이름을 찾기 전에는 '작곡가 #12'), 음반('음반 DG-4471'), 시대(모든 시대는 빼고), 신청곡(신청곡 포함은 빼고),
@@ -974,7 +998,7 @@
 						>신청곡 포함해 찾기</button
 					>
 				{/if}
-				{#if showWidenEra}
+				{#if emptyList.widenEra}
 					<button class="tool-btn" on:click={widenEra} title="시대 필터만 풀어 다시 찾기"
 						>모든 시대에서 찾기</button
 					>

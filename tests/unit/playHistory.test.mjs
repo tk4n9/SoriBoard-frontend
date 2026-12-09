@@ -13,6 +13,8 @@ import {
 	clubPlaysParams,
 	menteePlaysParams,
 	wholePeriodPlaysParams,
+	eraWidePlaysParams,
+	requestedWidePlaysParams,
 	appendPage,
 	targetLookup,
 	targetName,
@@ -2248,4 +2250,236 @@ test('historyFileTags names the 음반 after the id filters, before 시대', () 
 	assert.deepEqual(historyFileTags({ ...DEFAULT, cd: 'PH-100' }), ['음반 PH-100', '', '']);
 	const long = '가'.repeat(45);
 	assert.deepEqual(historyFileTags({ ...DEFAULT, cd: long }), [`음반 ${'가'.repeat(40)}…`, '', '']);
+});
+
+// #364: 빈 목록의 '· 모든 시대 12곡'·'· 신청곡 포함 3곡'
+const eraWide = (filter) => {
+	const p = eraWidePlaysParams({ ...DEFAULT, ...filter }, CURRENT_RANGE);
+	return p && Object.fromEntries(p);
+};
+const requestedWide = (filter) => {
+	const p = requestedWidePlaysParams({ ...DEFAULT, ...filter }, CURRENT_RANGE);
+	return p && Object.fromEntries(p);
+};
+const WIDE_TARGETS = [
+	{ param: 'composer_id', id: '4' },
+	{ param: 'player_id', id: '12' }
+];
+
+test('the 모든 시대 count asks nothing without a 시대', () => {
+	assert.equal(eraWide({}), null);
+	assert.equal(eraWide({ era: '' }), null);
+	assert.equal(
+		eraWide({ period: '3', q: '바흐', userId: '2', requested: 'true', cd: 'DG-1' }),
+		null
+	);
+});
+
+test('the 모든 시대 count asks one row of the same plays, without the 시대 or the order', () => {
+	const rest = {
+		q: ' 첼로 ',
+		userId: '7',
+		includeMentees: true,
+		requested: 'false',
+		targets: WIDE_TARGETS,
+		cd: 'DG-4471',
+		order: 'oldest'
+	};
+	for (const [period, range] of [
+		[{ period: '3' }, { semester_id: '3' }],
+		[{ period: 'current' }, CURRENT_RANGE],
+		[
+			{ period: 'custom', start: '2025-03-01', end: '2025-06-30' },
+			{ start: '2025-03-01', end: '2025-06-30' }
+		],
+		[{ period: 'all' }, {}]
+	]) {
+		const p = eraWide({ ...period, ...rest, era: '바로크' });
+		assert.deepEqual(p, {
+			...range,
+			q: '첼로',
+			loose: 'true',
+			user_id: '7',
+			include_mentees: 'true',
+			requested: 'false',
+			composer_id: '4',
+			player_id: '12',
+			cd_id: 'DG-4471',
+			limit: '1'
+		});
+		// 모든 시대의 목록(최근 순)과 다른 것은 limit 뿐이다(offset 은 없다).
+		assert.deepEqual(p, { ...params({ ...period, ...rest, era: '', order: '' }), limit: '1' });
+		for (const key of ['era', 'order', 'offset']) assert.equal(key in p, false);
+	}
+	assert.deepEqual(eraWide({ era: '고전' }), { ...CURRENT_RANGE, limit: '1' });
+});
+
+test('the 신청곡 포함 count asks nothing without a 신청곡 filter', () => {
+	assert.equal(requestedWide({}), null);
+	assert.equal(
+		requestedWide({ period: '3', q: '바흐', userId: '2', era: '바로크', cd: 'DG-1' }),
+		null
+	);
+});
+
+test('the 신청곡 포함 count asks one row of the same plays, without 신청곡 or the order', () => {
+	for (const requested of ['true', 'false']) {
+		const filter = {
+			period: '3',
+			q: ' 첼로 ',
+			userId: '7',
+			requested,
+			era: '바로크',
+			targets: WIDE_TARGETS,
+			cd: 'DG-4471',
+			order: 'oldest'
+		};
+		const p = requestedWide(filter);
+		assert.deepEqual(p, {
+			semester_id: '3',
+			q: '첼로',
+			loose: 'true',
+			user_id: '7',
+			era: '바로크',
+			composer_id: '4',
+			player_id: '12',
+			cd_id: 'DG-4471',
+			limit: '1'
+		});
+		assert.deepEqual(p, { ...params({ ...filter, requested: '', order: '' }), limit: '1' });
+		for (const key of ['requested', 'order', 'offset']) assert.equal(key in p, false);
+	}
+	assert.deepEqual(requestedWide({ period: 'all', requested: 'true' }), { limit: '1' });
+});
+
+test('emptyListText: 시대를 고르면 모든 시대의 수를 넣고 모든 시대 버튼, 0이면 감추고, 모르면 수 없이', () => {
+	const view = { period: '12', userId: null, upcoming: '', era: '바로크' };
+	assert.deepEqual(emptyListText(view, null, null, null, 12), {
+		text: '이 기간에는 조건에 맞는 선곡이 없습니다 · 모든 시대 12곡',
+		widenMember: false,
+		widenRequested: false,
+		widenMentees: false,
+		widenPeriod: true,
+		widenEra: true
+	});
+	assert.deepEqual(emptyListText(view, null, null, null, 0), {
+		text: '이 기간에는 조건에 맞는 선곡이 없습니다',
+		widenMember: false,
+		widenRequested: false,
+		widenMentees: false,
+		widenPeriod: true,
+		widenEra: false
+	});
+	for (const unknown of [null, undefined])
+		assert.deepEqual(emptyListText(view, null, null, null, unknown), {
+			text: '이 기간에는 조건에 맞는 선곡이 없습니다',
+			widenMember: false,
+			widenRequested: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenEra: true
+		});
+	assert.equal(
+		emptyListText({ period: 'all', userId: 4, era: '고전' }, 40, null, null, 1234).text,
+		`이 지기의 선곡이 없습니다 · 모든 시대 ${(1234).toLocaleString('ko-KR')}곡 · 클럽 전체 40곡`
+	);
+});
+
+test('emptyListText: 시대를 고르지 않으면 widenEra 는 false, 넘기지 않으면 없다', () => {
+	const today = emptyListText({ period: '12', userId: 4, upcoming: '' }, 40, 3, 12);
+	assert.equal('widenEra' in today, false);
+	assert.deepEqual(
+		emptyListText({ period: '12', userId: 4, upcoming: '', era: '' }, 40, 3, 12, 7),
+		{
+			...today,
+			widenEra: false
+		}
+	);
+});
+
+test('emptyListText: 신청곡 필터가 있으면 신청곡 포함의 수와 버튼, 0이면 감추고, 모르면 수 없이', () => {
+	for (const [requested, noun] of [
+		['true', '신청곡'],
+		['false', '선곡']
+	]) {
+		const view = { period: '12', userId: null, upcoming: '', requested };
+		assert.deepEqual(emptyListText(view, null, null, null, undefined, 3), {
+			text: `이 기간에는 조건에 맞는 ${noun}이 없습니다 · 신청곡 포함 3곡`,
+			widenMember: false,
+			widenRequested: true,
+			widenMentees: false,
+			widenPeriod: true
+		});
+		assert.deepEqual(emptyListText(view, null, null, null, undefined, 0), {
+			text: `이 기간에는 조건에 맞는 ${noun}이 없습니다`,
+			widenMember: false,
+			widenRequested: false,
+			widenMentees: false,
+			widenPeriod: true
+		});
+		for (const unknown of [null, undefined])
+			assert.deepEqual(
+				emptyListText(view, null, null, null, undefined, unknown),
+				emptyListText(view, null)
+			);
+		assert.equal(emptyListText(view, null).widenRequested, true);
+	}
+	// 신청곡 필터가 없으면 그 수를 쓰지 않는다.
+	assert.deepEqual(
+		emptyListText({ period: '12', userId: null }, null, null, null, undefined, 3),
+		emptyListText({ period: '12', userId: null }, null)
+	);
+});
+
+test('emptyListText: 수의 차례는 견습·전체 기간·신청곡 포함·모든 시대·클럽 전체', () => {
+	const view = { period: '4', userId: 4, upcoming: '', requested: 'true', era: '바로크' };
+	assert.deepEqual(emptyListText(view, 40, 3, 12, 9, 5), {
+		text: '이 기간에는 이 지기의 신청곡이 없습니다 · 견습으로 3곡 · 전체 기간 12곡 · 신청곡 포함 5곡 · 모든 시대 9곡 · 클럽 전체 40곡',
+		widenMember: true,
+		widenRequested: true,
+		widenMentees: true,
+		widenPeriod: true,
+		widenEra: true
+	});
+	// 클럽 수 없이
+	assert.equal(
+		emptyListText(view, null, 3, 12, 9, 5).text,
+		'이 기간에는 이 지기의 신청곡이 없습니다 · 견습으로 3곡 · 전체 기간 12곡 · 신청곡 포함 5곡 · 모든 시대 9곡'
+	);
+	// 전체 지기
+	assert.equal(
+		emptyListText({ ...view, userId: null }, null, null, 12, 9, 5).text,
+		'이 기간에는 조건에 맞는 신청곡이 없습니다 · 전체 기간 12곡 · 신청곡 포함 5곡 · 모든 시대 9곡'
+	);
+	// 둘 다 0이면 두 버튼이 없고 오늘의 말이다.
+	assert.deepEqual(emptyListText(view, 40, 3, 12, 0, 0), {
+		...emptyListText({ ...view, era: undefined }, 40, 3, 12),
+		widenRequested: false,
+		widenEra: false
+	});
+});
+
+test('emptyListText: 시작하지 않은 학기는 두 수를 쓰지 않고 두 버튼도 없다', () => {
+	const view = {
+		period: '13',
+		userId: 4,
+		upcoming: '시작 전 · 2027-03-01부터',
+		requested: 'false',
+		era: '바로크'
+	};
+	for (const [eraCount, requestedCount] of [
+		[9, 5],
+		[0, 0],
+		[null, null]
+	])
+		assert.deepEqual(emptyListText(view, 40, 3, 12, eraCount, requestedCount), {
+			text: '아직 시작하지 않은 학기입니다 · 전체 기간 12곡',
+			widenMember: false,
+			widenRequested: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenEra: false
+		});
+	// 전체 기간은 시작하지 않은 학기가 아니다(오늘의 showWidenEra 와 같다).
+	assert.equal(emptyListText({ ...view, period: 'all' }, 40, 3, 12, 9, 5).widenEra, true);
 });

@@ -329,6 +329,28 @@ export function wholePeriodPlaysParams(filter, current) {
 	return playsParams({ ...filter, period: ALL, order: '' }, current, 0, 1);
 }
 
+// 빈 목록과 같은 조건(기간·검색·지기·견습 포함·신청곡·id 필터·음반)에서 시대만 모든 시대로 바꾼 선곡 수를 묻는
+// 쿼리. 수만 쓰므로 한 행(limit=1)만 받는다. 시대를 고르지 않았으면 null 이다.
+/**
+ * @param {HistoryFilter} filter
+ * @param {{ start: string, end: string }} current
+ */
+export function eraWidePlaysParams(filter, current) {
+	if (!filter.era) return null;
+	return playsParams({ ...filter, era: '', order: '' }, current, 0, 1);
+}
+
+// 빈 목록과 같은 조건(기간·검색·지기·견습 포함·시대·id 필터·음반)에서 신청곡 필터만 푼(신청곡 포함) 선곡 수를
+// 묻는 쿼리. 수만 쓰므로 한 행(limit=1)만 받는다. 신청곡 필터가 없으면 null 이다.
+/**
+ * @param {HistoryFilter} filter
+ * @param {{ start: string, end: string }} current
+ */
+export function requestedWidePlaysParams(filter, current) {
+	if (!filter.requested) return null;
+	return playsParams({ ...filter, requested: '', order: '' }, current, 0, 1);
+}
+
 // id 필터의 이름을 찾는 요청: 그 대상으로 거른 전체 기간의 순위(stats/<card>). 이름은 URL에
 // 두지 않는다(이름은 겹칠 수 있고, 링크가 틀린 이름을 보이면 안 된다). 필터가 없으면 null.
 /** @param {HistoryTarget | null | undefined} target */
@@ -446,20 +468,30 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
 // 견습 포함이 꺼져 있고 같은 조건에서 이 지기가 견습으로 들어간 타임까지 센 선곡 수(menteeCount)가 0 보다 크면
 // '· 견습으로 591곡'을 클럽의 수 앞에 넣고 '견습 포함해 찾기'(widenMentees)를 보인다(클럽 수를 몰라도 '이 지기의'
 // 말이다). 그 수가 0 이거나 모르면(불러오는 중·실패) 오늘의 말과 같다. 신청곡만이면 그 수도 견습 신청곡 수다.
+// 신청곡 필터가 있으면 같은 조건에서 신청곡 필터만 푼 선곡 수(requestedWideCount)가 0 이면 '신청곡 포함해
+// 찾기'를 감추고, 0 보다 크면 '· 신청곡 포함 3곡'을 전체 기간의 수 뒤에 넣는다. 시대(era)를 넘기면
+// '모든 시대에서 찾기'(widenEra)도 돌려준다: 시대를 골랐고 시작하지 않은 학기가 아니면 보이고, 같은 조건에서
+// 시대만 모든 시대로 바꾼 선곡 수(eraWideCount)가 0 이면 감추며, 0 보다 크면 '· 모든 시대 12곡'을 신청곡
+// 포함의 수 뒤, 클럽의 수 앞에 넣는다(버튼은 오늘의 차례 그대로다). 둘 다 모르면(불러오는 중·실패) 수 없이
+// 버튼을 보인다. 시작하지 않은 학기는 두 수를 쓰지 않는다. era 를 넘기지 않으면 widenEra 는 없다.
 /**
  * @param {{ period: string, userId: number | string | null, upcoming?: string | boolean,
- *   requested?: string, includeMentees?: boolean }} filter
+ *   requested?: string, includeMentees?: boolean, era?: string }} filter
  * @param {number | null | undefined} clubCount 같은 조건(지기·견습 없이)의 클럽 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 조건에서 이 지기의 견습 포함 선곡 수
  * @param {number | null | undefined} [wholeCount] 같은 조건에서 기간만 전체 기간으로 바꾼 선곡 수
+ * @param {number | null | undefined} [eraWideCount] 같은 조건에서 시대만 모든 시대로 바꾼 선곡 수
+ * @param {number | null | undefined} [requestedWideCount] 같은 조건에서 신청곡 필터만 푼 선곡 수
  * @returns {{ text: string, widenMember: boolean, widenRequested: boolean, widenMentees: boolean,
- *   widenPeriod: boolean }}
+ *   widenPeriod: boolean, widenEra?: boolean }}
  */
 export function emptyListText(
-	{ period, userId, upcoming, requested = '', includeMentees = false },
+	{ period, userId, upcoming, requested = '', includeMentees = false, era },
 	clubCount,
 	menteeCount,
-	wholeCount
+	wholeCount,
+	eraWideCount,
+	requestedWideCount
 ) {
 	const wholePeriod = period === ALL;
 	const widenPeriod = !wholePeriod && wholeCount !== 0;
@@ -467,30 +499,47 @@ export function emptyListText(
 		widenPeriod && typeof wholeCount === 'number' && wholeCount > 0
 			? ` · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡`
 			: '';
+	const eraFlag = era === undefined ? {} : { widenEra: false };
 	if (upcoming && !wholePeriod)
 		return {
 			text: whole ? `아직 시작하지 않은 학기입니다${whole}` : '아직 시작하지 않은 학기입니다.',
 			widenMember: false,
 			widenRequested: false,
 			widenMentees: false,
-			widenPeriod
+			widenPeriod,
+			...eraFlag
 		};
 	const where = wholePeriod ? '' : '이 기간에는 ';
 	const noun = requested === 'true' ? '신청곡' : '선곡';
 	const widenMember = !!userId && clubCount !== 0;
-	const widenRequested = requested === 'true' || requested === 'false';
+	const widenRequested =
+		(requested === 'true' || requested === 'false') && requestedWideCount !== 0;
 	const widenMentees =
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
+	const widenEra = !!era && eraWideCount !== 0;
 	const mine = `${where}이 지기의 ${noun}이 없습니다`;
 	const mentees = widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '';
-	const flags = { widenMember, widenRequested, widenMentees, widenPeriod };
+	const wider =
+		(widenRequested && typeof requestedWideCount === 'number' && requestedWideCount > 0
+			? ` · 신청곡 포함 ${requestedWideCount.toLocaleString('ko-KR')}곡`
+			: '') +
+		(widenEra && typeof eraWideCount === 'number' && eraWideCount > 0
+			? ` · 모든 시대 ${eraWideCount.toLocaleString('ko-KR')}곡`
+			: '');
+	const flags = {
+		widenMember,
+		widenRequested,
+		widenMentees,
+		widenPeriod,
+		...(era === undefined ? {} : { widenEra })
+	};
 	if (widenMember && typeof clubCount === 'number')
 		return {
-			text: `${mine}${mentees}${whole} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
+			text: `${mine}${mentees}${whole}${wider} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
 			...flags
 		};
-	if (widenMentees) return { text: `${mine}${mentees}${whole}`, ...flags };
-	return { text: `${where}조건에 맞는 ${noun}이 없습니다${whole}`, ...flags };
+	if (widenMentees) return { text: `${mine}${mentees}${whole}${wider}`, ...flags };
+	return { text: `${where}조건에 맞는 ${noun}이 없습니다${whole}${wider}`, ...flags };
 }
 
 // 조건에 맞는 선곡을 모두 받는다(CSV 저장). fetchPage(offset) 은 plays/ 의 한 쪽
