@@ -1621,6 +1621,13 @@
 		drill && item.id != null
 			? historyHref({ ...historyFilter, targets: drillWorkTargets(drill, item.id) })
 			: null;
+	// 패널의 지난 학기 칸(횟수): 그 횟수를 센 앞 학기(같은 기간이면 그 날짜, previousHistory)에서 그 대상이 그 곡을 튼 선곡.
+	$: drillPreviousWorkLink = previousHistory
+		? (item) =>
+				drill && item.id != null
+					? historyHref({ ...previousHistory, targets: drillWorkTargets(drill, item.id) })
+					: null
+		: null;
 	// 많이 튼 곡의 곡 하나: 같은 기간·지기에서 그 곡을 튼 선곡(표의 이름, 차트의 막대·이름).
 	$: worksLinks = works
 		? works.items.map((item) =>
@@ -2387,6 +2394,8 @@
 							: null}
 						historyLink={drillHistoryLink}
 						workLink={drillWorkLink}
+						previousWorkLink={drillPreviousWorkLink}
+						previousWorkTitle={previousLink ? `${previousLink.label}의 이 곡 선곡 기록 보기` : ''}
 						emptyText={drillEmpty.text.replace(/\.$/, '')}
 						widen={{
 							era: drillEmpty.widenEra,

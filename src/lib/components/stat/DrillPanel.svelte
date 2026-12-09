@@ -5,7 +5,8 @@
 		DRILL_EMPTY_TEXT,
 		drillStatusText,
 		drillSubtitle,
-		drillWorksTable
+		drillWorksTable,
+		previousCountLinks
 	} from '$lib/statDrill.js';
 	import { workDateLinks } from '$lib/statFirsts.js';
 	import { closeOnEscape } from '$lib/escapeKey.js';
@@ -27,6 +28,10 @@
 	// 주면 곡 이름이 그 곡의 선곡 기록으로 가는 링크가 된다(stats/works 의 항목 → 주소 또는 null).
 	/** @type {((item: { id: number | null }) => string | null) | null} */
 	export let workLink = null;
+	// 주면 지난 학기 칸의 횟수(1 이상)가 그 학기의 그 곡 선곡 기록으로 가는 링크가 된다(항목 → 주소 또는 null).
+	/** @type {((item: { id: number | null }) => string | null) | null} */
+	export let previousWorkLink = null;
+	export let previousWorkTitle = ''; // 그 링크의 툴팁
 	/** @type {(() => void) | null} */
 	export let retry = null; // 주면 불러오지 못한 패널에 '다시 시도' 단추가 보인다.
 	export let previousError = ''; // 불러오지 못한 앞 학기의 이름. 주면 표 아래에 알린다.
@@ -93,6 +98,11 @@
 	$: links = workLink ? items.map(workLink) : [];
 	// 처음·마지막 날 → 그 하루, 그 곡의 선곡 기록(지기 없이: 날짜가 클럽 전체 기준이다).
 	$: dateLinks = workDateLinks(items);
+	// 지난 학기 칸의 횟수 → 그 학기의 그 곡 선곡 기록(previousWorkLink 를 주었을 때만).
+	$: cellLinks = {
+		...dateLinks,
+		...previousCountLinks(table, items, previousWorkLink, previousWorkTitle)
+	};
 	// 화면 낭독기에 알리는 로드 상태. 줄은 처음부터(불러오는 중이라 빈 채로) 있어야 뒤의 문장이 읽힌다.
 	$: statusText = drillStatusText(target.name, {
 		loading,
@@ -143,7 +153,7 @@
 	</div>
 	{#if !loading && !error && table}
 		<!-- 표는 행만큼만 높다(DataTable 의 fit). 곡이 적은 이름의 패널이 빈 틀이 되지 않는다. -->
-		<DataTable {table} {title} {subtitle} {links} cellLinks={dateLinks} bind:sort={tableSort} fit />
+		<DataTable {table} {title} {subtitle} {links} {cellLinks} bind:sort={tableSort} fit />
 		{#if note}
 			<p class="note">
 				{note}{#if noteLink}&nbsp;· <a href={noteLink.href}>{noteLink.text}</a>{/if}

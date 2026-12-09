@@ -15,7 +15,7 @@
 		topOf,
 		PERFORMER_EMPTY
 	} from '$lib/statTable.js';
-	import { WORKS_LIMIT, barItemIndex } from '$lib/statDrill.js';
+	import { WORKS_LIMIT, barItemIndex, previousCountLinks } from '$lib/statDrill.js';
 	import { pageTitle, printViewText } from '$lib/statTitle.js';
 	import { memberFileText, downloadName } from '$lib/statFileName.js';
 	import { todayStamp } from '$lib/csv.js';
@@ -1144,7 +1144,29 @@
 	// 링크는 모두 같은 기간·지기를 연다. 곡 이름은 그 곡의 선곡 기록으로 간다.
 	$: worksLinks = works ? works.items.map((item) => composerWorkHref(item.id, filter)) : [];
 	// 처음·마지막 날 → 그 하루, 그 곡의 선곡 기록(지기 없이: 날짜가 클럽 전체 기준이다).
-	$: worksDateLinks = works ? workDateLinks(works.items) : {};
+	// 지난 학기 칸의 횟수(1 이상) → 그 횟수를 센 앞 학기(진행 중이면 같은 기간, previousStatLink 와 같다)의 그 곡 선곡 기록.
+	$: previousWorksFilter = previousTarget
+		? previousSpanRange
+			? { ...filter, period: CUSTOM, ...previousSpanRange }
+			: { ...filter, period: String(previousTarget.id), start: '', end: '' }
+		: null;
+	$: worksDateLinks = works
+		? {
+				...workDateLinks(works.items),
+				...(previousWorksFilter && !previousEmpty
+					? previousCountLinks(
+							worksTable,
+							works.items,
+							(item) => composerWorkHref(item.id, previousWorksFilter),
+							`${
+								previousSpanRange
+									? `지난 학기 같은 기간(${periodRangeText(previousSpanRange)})`
+									: `지난 학기(${semesterLabel(previousTarget)})`
+							}의 이 곡 선곡 기록 보기`
+						)
+					: {})
+			}
+		: {};
 	// 처음 튼 곡의 '많이 튼 순'(TableCard, 통계와 같다). 기간·지기를 바꿔도 남는다. 표와 링크는 같은 보이는 목록에서 만든다.
 	// 통계처럼 URL의 by_count=works 에 둔다. 누를 때만 URL에 쓴다:
 	// firstWorksByCountKey 는 URL에 있는 값이고, afterNavigate 가 둘을 함께 URL에서 읽는다.
