@@ -180,6 +180,31 @@ export function drillWorksTable(works, target, previous = null) {
 	};
 }
 
+// 곡 표(drillWorksTable, 작곡가 페이지의 composerWorksTable)의 지난 학기 칸 중 1 이상의 횟수('3', '1,268')
+// → hrefOf(items[i])(그 횟수를 센 앞 학기의 그 곡 선곡 기록, DataTable 의 cellLinks). '0'·'첫 선곡'은 글자.
+// 마지막 열이 지난 학기가 아니거나(앞 학기 목록이 없다) hrefOf 가 없으면 {}.
+const COUNT_CELL = /^[1-9]\d{0,2}(,\d{3})*$/;
+/**
+ * @param {import('./statTable.js').Table | null | false | undefined} table
+ * @param {unknown[]} items
+ * @param {((item: any) => string | null) | null | undefined} hrefOf
+ * @param {string} title
+ * @returns {Record<number, { hrefs: (string | null)[], title: string }>}
+ */
+export function previousCountLinks(table, items, hrefOf, title) {
+	if (!table || !hrefOf) return {};
+	const last = table.columns.length - 1;
+	if (last < 0 || table.columns[last].name !== '지난 학기') return {};
+	return {
+		[last]: {
+			hrefs: table.rows.map((row, i) =>
+				COUNT_CELL.test(String(row[last])) && items[i] != null ? hrefOf(items[i]) ?? null : null
+			),
+			title
+		}
+	};
+}
+
 // 열린 패널은 URL의 drill(카드)·drill_id 에 둔다(링크로 같은 패널을 연다). 이름은 싣지 않는다:
 // 링크로 열면 그 카드의 응답에서 id 로 항목을 찾는다(drillItemIndex). 형식이 틀린 값은 없음(null).
 const DRILL_KEYS = ['drill', 'drill_id'];

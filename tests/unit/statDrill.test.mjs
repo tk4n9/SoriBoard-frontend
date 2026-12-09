@@ -16,9 +16,11 @@ import {
 	readDrillQuery,
 	writeDrillQuery,
 	drillItemIndex,
-	drillMark
+	drillMark,
+	previousCountLinks
 } from '../../src/lib/statDrill.js';
 import { tableCsv } from '../../src/lib/csvTable.js';
+import { composerWorksTable } from '../../src/lib/composerStats.js';
 
 const composers = {
 	labels: ['가', '나', '다'],
@@ -716,4 +718,85 @@ test('drillMark marks only the row of a name below the chart’s top N', () => {
 		row: 10,
 		bar: -1
 	});
+});
+
+test('previousCountLinks links only 지난 학기 counts of 1 or more, from hrefOf(items[i])', () => {
+	const works = {
+		filters: { start: '2026-09-01' },
+		items: [
+			{ id: 1, name: '가', count: 4, first_played: '2025-03-04' },
+			{ id: 2, name: '나', count: 3, first_played: '2025-03-05' },
+			{ id: 3, name: '다', count: 2, first_played: '2025-03-06' },
+			{ id: 4, name: '라', count: 1, first_played: '2026-09-07' }
+		]
+	};
+	const previous = {
+		items: [
+			{ id: 1, count: 3 },
+			{ id: 2, count: 1268 }
+		]
+	};
+	const table = drillWorksTable(works, { card: 'conductors', id: 9, name: '케이' }, previous);
+	assert.deepEqual(
+		table.rows.map((row) => row[5]),
+		['3', '1,268', '0', '첫 선곡']
+	);
+	const seen = [];
+	const links = previousCountLinks(
+		table,
+		works.items,
+		(item) => {
+			seen.push(item.id);
+			return `/stat/history?music_id=${item.id}`;
+		},
+		'지난 학기(2026-1학기)의 이 곡 선곡 기록 보기'
+	);
+	assert.deepEqual(links, {
+		5: {
+			hrefs: ['/stat/history?music_id=1', '/stat/history?music_id=2', null, null],
+			title: '지난 학기(2026-1학기)의 이 곡 선곡 기록 보기'
+		}
+	});
+	// '0'·'첫 선곡'의 행은 hrefOf 를 부르지 않는다.
+	assert.deepEqual(seen, [1, 2]);
+});
+
+test('previousCountLinks keeps a null href and gives {} without a 지난 학기 column or hrefOf', () => {
+	const works = { items: [{ id: 1, name: '가', count: 2 }] };
+	const target = { card: 'composers', id: 7, name: '가' };
+	const withPrevious = drillWorksTable(works, target, { items: [{ id: 1, count: 5 }] });
+	assert.deepEqual(
+		previousCountLinks(withPrevious, works.items, () => null, 't'),
+		{
+			5: { hrefs: [null], title: 't' }
+		}
+	);
+	assert.deepEqual(
+		previousCountLinks(drillWorksTable(works, target), works.items, () => 'x', 't'),
+		{}
+	);
+	assert.deepEqual(previousCountLinks(withPrevious, works.items, null, 't'), {});
+	assert.deepEqual(
+		previousCountLinks(false, [], () => 'x', 't'),
+		{}
+	);
+});
+
+test('previousCountLinks finds 지난 학기 at column 5 of a 작곡가 page’s 많이 튼 곡', () => {
+	const works = {
+		items: [
+			{ id: 1, name: 'C - 가', count: 2, composer_id: 1 },
+			{ id: 2, name: 'C - 나', count: 1, composer_id: 1 }
+		]
+	};
+	const table = composerWorksTable(works, { id: 1, name: 'C' }, { items: [{ id: 2, count: 7 }] });
+	assert.equal(table.columns[5].name, '지난 학기');
+	assert.deepEqual(
+		previousCountLinks(table, works.items, (item) => `#${item.id}`, 't'),
+		{ 5: { hrefs: [null, '#2'], title: 't' } }
+	);
+	assert.deepEqual(
+		previousCountLinks(composerWorksTable(works, null), works.items, () => 'x', 't'),
+		{}
+	);
 });
