@@ -510,6 +510,64 @@ test('a line chart with one point writes its value beside a larger dot, as the t
 	assert.equal(era.connectNulls, true);
 });
 
+test('under one 시대 the lone 장르 series keeps its own dashed line, point colour and label side', () => {
+	const style = ({ lineStyle, itemStyle, label }) => ({
+		lineStyle,
+		color: itemStyle.color,
+		side: label?.position
+	});
+	// 한 달뿐이라 점마다 이름표가 붙는다: 이름표 쪽도 모양 자리를 따른다.
+	const [, genre] = diversityLineOption(
+		['2026-03'],
+		[
+			{ name: '시대 다양성', values: [0.74], slot: 0 },
+			{ name: '장르 다양성', values: [0.55], slot: 1 }
+		],
+		'월별 다양성 추이',
+		''
+	).series;
+	const [alone] = diversityLineOption(
+		['2026-03'],
+		[{ name: '장르 다양성', values: [0], slot: 1 }],
+		'월별 다양성 추이',
+		''
+	).series;
+	assert.deepEqual(style(alone), style(genre));
+	assert.equal(alone.lineStyle.type, 'dashed');
+	assert.equal(alone.label.position, 'left');
+});
+
+test('series without a slot keep their order-based styles', () => {
+	const [era, genre] = diversityLineOption(labels, series, '월별 다양성 추이', '').series;
+	assert.deepEqual(era.lineStyle, { color: '#2B2C30', width: 2, type: 'solid' });
+	assert.deepEqual(genre.lineStyle, { color: '#656667', width: 2, type: 'dashed' });
+	assert.equal(era.itemStyle.color, '#DBD2DB');
+	assert.equal(genre.itemStyle.color, '#D3E4F1');
+	// 순서와 같은 slot 은 slot 이 없는 것과 같다(통계가 두 계열 모두 그릴 때).
+	const slotted = series.map((s, i) => ({ ...s, slot: i }));
+	const plain = diversityLineOption(
+		['2026-03'],
+		series.map((s) => ({ ...s, values: [0.5] })),
+		'',
+		''
+	);
+	const same = diversityLineOption(
+		['2026-03'],
+		slotted.map((s) => ({ ...s, values: [0.5] })),
+		'',
+		''
+	);
+	for (const [a, b] of plain.series.map((s, i) => [s, same.series[i]])) {
+		assert.deepEqual(
+			{ lineStyle: b.lineStyle, itemStyle: b.itemStyle, position: b.label.position },
+			{ lineStyle: a.lineStyle, itemStyle: a.itemStyle, position: a.label.position }
+		);
+	}
+	// 시대 없이 혼자인 계열(slot 없음)은 오늘처럼 첫 자리의 모양
+	const [lone] = diversityLineOption(labels, [series[1]], '월별 다양성 추이', '').series;
+	assert.deepEqual(lone.lineStyle, era.lineStyle);
+});
+
 test('a series with one value among nulls gets its label; two or more points get none', () => {
 	const lone = diversityLineOption(
 		['2026-03', '2026-04', '2026-05'],

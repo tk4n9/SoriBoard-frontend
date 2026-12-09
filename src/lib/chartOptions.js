@@ -356,6 +356,8 @@ export function countBarOption({ labels, values }, title, subtitle, { tipNames =
 // 다양성 추이 라인 (0~1 고른정도 여러 계열, 축과 툴팁은 칸처럼 % 로). tipNames: 툴팁의 이름(timeTooltip).
 export function diversityLineOption(labels, series, title, subtitle, { tipNames = null } = {}) {
 	const evenness = (v) => formatEvenness(Number.isFinite(v) ? v : null);
+	// 계열의 모양 자리: s.slot 이 있으면 그것, 없으면 순서. 시대 하나만 보면 장르만 남아도 장르의 모양을 지킨다.
+	const slot = (s, i) => (Number.isInteger(s.slot) ? s.slot : i);
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
@@ -408,15 +410,15 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 			symbol: 'circle',
 			symbolSize: 9,
 			connectNulls: true,
-			lineStyle: LINE_STYLES[i % LINE_STYLES.length],
+			lineStyle: LINE_STYLES[slot(s, i) % LINE_STYLES.length],
 			itemStyle: {
-				color: CATEGORICAL[i % CATEGORICAL.length],
+				color: CATEGORICAL[slot(s, i) % CATEGORICAL.length],
 				borderColor: OUTLINE,
 				borderWidth: 1
 			},
 			emphasis: NO_EMPHASIS,
 			// 두 계열의 값이 같아도(둘 다 0%) 겹치지 않게 시대는 오른쪽, 장르는 왼쪽에 쓴다.
-			...lonePoint(s.values, i % 2 ? 'left' : 'right', evenness)
+			...lonePoint(s.values, slot(s, i) % 2 ? 'left' : 'right', evenness)
 		}))
 	};
 }

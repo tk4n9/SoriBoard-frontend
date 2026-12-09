@@ -1585,8 +1585,11 @@
 		diversityLineOption(
 			diversityLabels,
 			[
-				...(eraName ? [] : [{ name: '시대 다양성', values: diversity.timeline.era_evenness }]),
-				{ name: '장르 다양성', values: diversity.timeline.genre_evenness }
+				...(eraName
+					? []
+					: [{ name: '시대 다양성', values: diversity.timeline.era_evenness, slot: 0 }]),
+				// 시대 하나만 보면 장르가 첫 계열이 되지만, 모양은 늘 장르의 것(점선)으로.
+				{ name: '장르 다양성', values: diversity.timeline.genre_evenness, slot: 1 }
 			],
 			`${bucketLabel} 다양성 추이`,
 			`${viewLabel} · 0%=편중 · 100%=고름`,
