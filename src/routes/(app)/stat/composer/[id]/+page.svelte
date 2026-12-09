@@ -379,8 +379,21 @@
 	// 단다(composerEmptyText, 학기 결산과 같다). 카드가 아니다: 실패하면 수만 없다(클럽 요약과 같다).
 	let menteeSummary = null;
 	// 아직 시작하지 않은 학기(머리말의 '시작 전')인가: 부르는 그때의 기간·학기 목록으로 잰다. 목록이 아직
-	// 없으면 모르므로 false 이고, 순위·클럽·견습 수를 지금처럼 묻는다.
+	// 없으면(unsureNow) 모르므로 false 다: loadCards 가 목록이나 요약을 기다렸다가 순위·클럽 몫을 묻는다. 견습·신청곡
+	// 포함 수는 요약이 0 일 때 부르므로, 그때도 목록이 없으면(요약이 먼저 왔거나 목록을 못 받았으면) 지금처럼 묻는다.
 	const upcomingNow = () => !!upcomingText(semesterRangeOf(period, semesters), current.end);
+	const unsureNow = () => ![CURRENT, ALL, CUSTOM].includes(period) && !semesters.length;
+	// 학기 목록이 오면 부를 일: 받은 그때, 목록으로 부르는 앞 학기 요청보다 먼저 부른다(카드가 그 뒤에 서지 않게).
+	/** @type {Array<() => unknown>} */
+	const listWaiters = [];
+	const whenList = (fn) => (semesters.length ? fn() : listWaiters.push(fn));
+	$: if (semesters.length) for (const fn of listWaiters.splice(0)) fn();
+	// 순위 줄·클럽 몫: 아직 시작하지 않은 학기면 쓰지 않으므로(빈 말도 클럽 수를 읽지 않는다) 묻지 않는다.
+	function loadExtras(id, gen) {
+		if (upcomingNow()) return;
+		loadRank(gen);
+		if (userId) loadClubSummary(id, gen);
+	}
 	async function loadMenteeSummary(id, gen) {
 		try {
 			const result = await getJson(
@@ -471,17 +484,23 @@
 		const keys = CARD_KEYS.filter((key) => key !== 'firstWorks' || firsts);
 		// 아직 시작하지 않은 학기면 요약만 먼저 묻는다: 선곡이 0 이면(빈 보기는 요약만 읽는다) 다른 카드는 묻지
 		// 않고, 선곡이 있거나 요약이 실패하면 그때 지금처럼 부른다. 그동안 카드는 불러오는 중이다.
-		if (upcomingNow()) {
+		// 학기 목록이 아직 없으면(링크·새로 고침·뒤로) 목록과 요약 가운데 먼저 오는 쪽을 따른다: 목록이 먼저 와
+		// 시작한 학기면 요약을 기다리지 않는다. 순위·클럽 몫도 함께 기다린다(빈 보기도 읽으므로 0 이어도 묻는다).
+		if (upcomingNow() || unsureNow()) {
 			const rest = keys.filter((key) => key !== 'summary');
-			loadCard('summary', id, gen, (answer) => {
-				if (answer?.total_plays === 0) for (const key of rest) loading[key] = false;
-				else for (const key of rest) loadCard(key, id, gen);
-			});
-		} else for (const key of keys) loadCard(key, id, gen);
-		// 아직 시작하지 않은 학기면 순위 줄·클럽 몫을 쓰지 않으므로(빈 말도 클럽 수를 읽지 않는다) 묻지 않는다.
-		if (!upcomingNow()) {
-			loadRank(gen);
-			if (userId) loadClubSummary(id, gen);
+			let decided = false;
+			const decide = (ask) => {
+				if (decided || gen !== cardGeneration) return;
+				decided = true;
+				if (ask) for (const key of rest) loadCard(key, id, gen);
+				else for (const key of rest) loading[key] = false;
+				loadExtras(id, gen);
+			};
+			if (unsureNow()) whenList(() => !upcomingNow() && decide(true));
+			loadCard('summary', id, gen, (answer) => decide(answer?.total_plays !== 0));
+		} else {
+			for (const key of keys) loadCard(key, id, gen);
+			loadExtras(id, gen);
 		}
 		// filter 는 아직 이전 값일 수 있으므로 기간·지기 변수를 바로 쓴다(nextTimelineBucket 과 같다).
 		if (

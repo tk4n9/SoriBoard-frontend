@@ -404,9 +404,11 @@
 	async function load(keys) {
 		// 개인 범위인데 지기 미선택이면 로드 보류.
 		if (scope === 'individual' && !userId) return;
+		// 링크·새로 고침·뒤로로 처음 열면 학기 목록이 아직 없어 그 학기가 시작 전인지 모른다(unsureNow).
+		const unsure = keys.includes('summary') && unsureNow();
 		if (keys.includes('summary')) {
 			loadPreviousSummary();
-			loadClubSummary();
+			loadClubSummary(unsure);
 			// 견습 포함·전체 기간·모든 시대·신청곡 포함 선곡은 새 요약이 0 일 때만 부른다: 그 전에는 이전 보기의
 			// 수가 남지 않게 비운다.
 			requests.begin(['menteeSummary', 'wholeSummary', 'eraWideSummary', 'requestedWideSummary']);
@@ -424,12 +426,15 @@
 		}
 		// 아직 시작하지 않은 학기면 요약만 먼저 묻는다: 선곡이 0 이면(빈 보기는 요약만 읽는다) 다른 카드와
 		// 열린 패널(loadDrill 의 hold)은 묻지 않고, 선곡이 있거나 요약이 실패하면 그때 지금처럼 부른다.
-		// 그동안 카드와 패널은 불러오는 중이다. 학기 목록이 아직 없으면 모르므로 지금처럼 모두 묻는다.
+		// 그동안 카드와 패널은 불러오는 중이다. 학기 목록이 아직 없으면 목록과 요약 가운데 먼저 오는 쪽을
+		// 기다린다: 목록이 먼저 와 시작한 학기면 요약을 기다리지 않고 바로 묻는다(클럽 몫도 같다).
 		const later =
-			keys.includes('summary') && upcomingNow() ? keys.filter((key) => key !== 'summary') : [];
+			keys.includes('summary') && (unsure || upcomingNow())
+				? keys.filter((key) => key !== 'summary')
+				: [];
 		const drillId = later.length ? heldDrill : null;
 		if (later.length) heldDrill = null;
-		await Promise.allSettled(
+		const asked = Promise.allSettled(
 			requestGroups(keys.filter((key) => !later.includes(key))).map(async ([request, cards]) => {
 				// 주별/월별로 다양성만 다시 부르면 시대·장르 카드는 덮이지 않으므로, 진행 중인 전체 로드의
 				// 다양성 응답이 그 카드들을 채운다(summary 는 버킷과 무관하다).
@@ -461,15 +466,24 @@
 				}
 			})
 		);
-		if (!later.length) return;
-		const none = requests.isLatest('summary', id) && data.summary?.total_plays === 0;
-		if (drillId != null && requests.isLatest('drill', drillId)) {
-			if (none) drillLoading = false;
-			else loadDrill();
-		}
-		const waiting = later.filter((key) => requests.isLatest(key, id));
-		if (none) for (const key of waiting) loading[key] = false;
-		else if (waiting.length) await load(waiting);
+		// 미룬 카드·패널·클럽 몫을 이 보기의 것만 놓는다. none(요약이 0)이면 카드·패널은 묻지 않는다. 클럽 몫은
+		// 빈 줄도 읽으므로 그때 부른다(시작 전인지는 loadClubSummary 가 그때의 목록으로 잰다).
+		let released = false;
+		const release = async (none) => {
+			released = true;
+			if (unsure && requests.isLatest('summary', id)) loadClubSummary();
+			if (drillId != null && requests.isLatest('drill', drillId)) {
+				if (none) drillLoading = false;
+				else loadDrill();
+			}
+			const waiting = later.filter((key) => requests.isLatest(key, id));
+			if (none) for (const key of waiting) loading[key] = false;
+			else if (waiting.length) await load(waiting);
+		};
+		if (unsure && later.length) whenList(() => !released && !upcomingNow() && release(false));
+		await asked;
+		if (!released && (later.length || unsure))
+			await release(requests.isLatest('summary', id) && data.summary?.total_plays === 0);
 	}
 	// 취향 카드는 지기의 작곡가(많이 튼 작곡가와 같은 요청)와 클럽의 작곡가로 그린다: 실패한 쪽만 다시 부른다.
 	function retryTaste() {
@@ -500,7 +514,7 @@
 	let tilesRow;
 	const loadAll = () => {
 		timelineBucket = nextTimelineBucket();
-		loadDrill(upcomingNow());
+		loadDrill(upcomingNow() || unsureNow());
 		return load(CARD_KEYS);
 	};
 
@@ -680,13 +694,21 @@
 	let clubSummary = null;
 	let clubFailed = false;
 	// 아직 시작하지 않은 학기(머리말의 '시작 전')면 빈 줄은 클럽·견습 수를 쓰지 않으므로 묻지 않는다.
-	// 부르는 그때의 기간·학기 목록으로 잰다: 목록이 아직 없으면 모르므로 지금처럼 묻는다.
+	// 부르는 그때의 기간·학기 목록으로 잰다. 목록이 아직 없으면(unsureNow) 모르므로, load 가 목록과 요약 가운데
+	// 먼저 오는 쪽을 기다렸다가 부른다(hold 면 비우기만 한다). 견습·모든 시대·신청곡 포함 수는 요약이 0 일 때
+	// 부르므로, 그때도 목록이 없으면(요약이 먼저 왔거나 목록을 못 받았으면) 지금처럼 묻는다.
 	const upcomingNow = () => !!upcomingText(semesterRangeOf(period, semesters), endDate);
-	async function loadClubSummary() {
+	const unsureNow = () => ![CURRENT, ALL, CUSTOM].includes(period) && !semesters.length;
+	// 학기 목록이 오면 부를 일: 받은 그때, 목록으로 부르는 앞 학기 요청보다 먼저 부른다(카드가 그 뒤에 서지 않게).
+	/** @type {Array<() => unknown>} */
+	const listWaiters = [];
+	const whenList = (fn) => (semesters.length ? fn() : listWaiters.push(fn));
+	$: if (semesters.length) for (const fn of listWaiters.splice(0)) fn();
+	async function loadClubSummary(hold = false) {
 		const id = requests.begin(['clubSummary']);
 		clubSummary = null;
 		clubFailed = false;
-		if (scope !== 'individual' || !userId || upcomingNow()) return;
+		if (hold || scope !== 'individual' || !userId || upcomingNow()) return;
 		try {
 			const result = await getJson('summary', {}, false, requests.signal(id, ['clubSummary']));
 			if (requests.isLatest('clubSummary', id)) clubSummary = result;
@@ -932,7 +954,8 @@
 	// 링크로 연 학기는 학기 목록이 온 뒤에야 앞 학기를 안다(요약의 previousId 와 같다).
 	$: if (drill && previousId !== previousDrillFor) loadPreviousDrill();
 
-	// hold: 아직 시작하지 않은 학기면 패널을 불러오는 중으로 비우기만 하고, 묻는 것은 요약을 받은 load 에 맡긴다.
+	// hold: 아직 시작하지 않은 학기(또는 목록이 아직 없는 학기)면 패널을 불러오는 중으로 비우기만 하고, 묻는 것은
+	// 요약이나 학기 목록을 받은 load 에 맡긴다.
 	let heldDrill = null;
 	async function loadDrill(hold = false) {
 		if (!drill || (scope === 'individual' && !userId)) return;
