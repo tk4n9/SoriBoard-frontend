@@ -1778,7 +1778,14 @@
 						soloistSplit
 					)}
 					noteLink={splitLink(soloistSplit, 'player')}
-					chartNote={chartTieNote(soloists, LIMITS.soloists, WORKS_LIMIT, '독주자가', '명')}
+					chartNote={chartTieNote(
+						soloists,
+						LIMITS.soloists,
+						WORKS_LIMIT,
+						'독주자가',
+						'명',
+						summary?.players
+					)}
 					option={soloistOpt}
 					data={soloists}
 					loading={loading.soloists}
@@ -1802,7 +1809,14 @@
 						conductorSplit
 					)}
 					noteLink={splitLink(conductorSplit, 'conductor')}
-					chartNote={chartTieNote(conductors, LIMITS.conductors, WORKS_LIMIT, '지휘자가', '명')}
+					chartNote={chartTieNote(
+						conductors,
+						LIMITS.conductors,
+						WORKS_LIMIT,
+						'지휘자가',
+						'명',
+						summary?.conductors
+					)}
 					option={conductorOpt}
 					data={conductors}
 					loading={loading.conductors}
@@ -1826,7 +1840,14 @@
 						orchestraSplit
 					)}
 					noteLink={splitLink(orchestraSplit, 'orchestra')}
-					chartNote={chartTieNote(orchestras, LIMITS.orchestras, WORKS_LIMIT, '오케스트라가', '곳')}
+					chartNote={chartTieNote(
+						orchestras,
+						LIMITS.orchestras,
+						WORKS_LIMIT,
+						'오케스트라가',
+						'곳',
+						summary?.orchestras
+					)}
 					option={orchestraOpt}
 					data={orchestras}
 					loading={loading.orchestras}

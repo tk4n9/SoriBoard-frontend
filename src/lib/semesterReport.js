@@ -566,6 +566,9 @@ export function moreRowsText(envelope, shown, cap, noun, unit, total = null) {
 // 순위 차트(통계, 작곡가 페이지)가 마지막 막대에서 동점을 자르면 차트 아래에 적는 말(ChartCard 의 chartNote).
 // tieNote 와 같은 말에, 잘린 행이 모두 표로 보기에 있으면 ' · 표로 보기에 모두 있습니다'를 붙인다.
 // 목록이 cap 행까지 찼고 동점이 그 끝까지 이어지면('… 이상') 표도 거기서 끝나므로 붙이지 않는다.
+// total 은 목록 전체의 행 수(카드의 rankCapNote 가 쓰는 요약의 수, '연주자 131명 중'): 주면 1회 동점이
+// cap 끝까지 이어질 때 tieNote 처럼 정확한 수를 쓴다('… 119명 더 있습니다'). 그때도 표는 cap 에서 끝나므로
+// 꼬리는 붙이지 않는다. 요약이 아직 없거나 실패했으면(null) 오늘의 '… 이상'.
 // 잘린 동점이 없거나 목록이 없으면 ''.
 /**
  * @param {{ values: number[], items: unknown[] } | null | undefined} envelope
@@ -573,10 +576,11 @@ export function moreRowsText(envelope, shown, cap, noun, unit, total = null) {
  * @param {number} cap
  * @param {string} noun
  * @param {string} unit
+ * @param {number | null} [total]
  * @returns {string}
  */
-export function chartTieNote(envelope, shown, cap, noun, unit) {
-	const note = tieNote(envelope, shown, cap, noun, unit);
+export function chartTieNote(envelope, shown, cap, noun, unit, total = null) {
+	const note = tieNote(envelope, shown, cap, noun, unit, total);
 	if (!note || !envelope) return note;
 	const { values, items } = envelope;
 	const cutAtCap = items.length >= cap && values[values.length - 1] === values[shown - 1];

@@ -1326,6 +1326,46 @@ test('chartTieNote leaves out 표로 보기 when the tie runs to the end of a fu
 	);
 });
 
+// 독주자 131명 중 다섯이 2회, 나머지가 1회: 목록은 100행에서 잘리고 차트는 12개.
+const soloists131 = [...Array(5).fill(2), ...Array(95).fill(1)];
+
+test('chartTieNote says the exact count of a 1회 tie to the cap when the total is known', () => {
+	assert.equal(
+		chartTieNote(envelope(soloists131), 12, 100, '독주자가', '명', 131),
+		'1회로 공동 6위인 독주자가 119명 더 있습니다'
+	);
+});
+
+test('chartTieNote keeps 이상 without a usable total', () => {
+	const today = '1회로 공동 6위인 독주자가 88명 이상 더 있습니다';
+	assert.equal(chartTieNote(envelope(soloists131), 12, 100, '독주자가', '명'), today);
+	assert.equal(chartTieNote(envelope(soloists131), 12, 100, '독주자가', '명', null), today);
+	assert.equal(chartTieNote(envelope(soloists131), 12, 100, '독주자가', '명', undefined), today);
+	// 목록의 행 수보다 작은 total 은 쓰지 않는다.
+	assert.equal(chartTieNote(envelope(soloists131), 12, 100, '독주자가', '명', 99), today);
+});
+
+test('chartTieNote keeps 이상 for a 2회 tie to the cap, even with a total', () => {
+	const full = [20, 15, 10, 5, ...Array(96).fill(2)];
+	assert.equal(
+		chartTieNote(envelope(full), 10, 100, '곡이', '곡', 212),
+		'2회로 공동 5위인 곡이 90곡 이상 더 있습니다'
+	);
+});
+
+test('chartTieNote ignores the total when the tie ends inside the list', () => {
+	const ended = [20, 15, 10, 5, 2, 2, 2, 2, 2, 2, 2, 2, ...Array(88).fill(1)];
+	assert.equal(
+		chartTieNote(envelope(ended), 10, 100, '곡이', '곡', 212),
+		'2회로 공동 5위인 곡이 2곡 더 있습니다 · 표로 보기에 모두 있습니다'
+	);
+	const short = [5, 4, 4, 3, 3, 2, 2, 2, 2, 2, 2, 2, 1, 1];
+	assert.equal(
+		chartTieNote(envelope(short), 10, 100, '곡이', '곡', 14),
+		'2회로 공동 6위인 곡이 2곡 더 있습니다 · 표로 보기에 모두 있습니다'
+	);
+});
+
 test('chartTieNote is empty without a list', () => {
 	assert.equal(chartTieNote(null, 12, 100, '작곡가가', '명'), '');
 	assert.equal(chartTieNote(undefined, 10, 100, '곡이', '곡'), '');
