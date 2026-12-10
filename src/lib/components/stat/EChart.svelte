@@ -1,5 +1,28 @@
 <script>
-	import * as echarts from 'echarts';
+	import * as echarts from 'echarts/core';
+	import { BarChart, LineChart, PieChart } from 'echarts/charts';
+	import {
+		GridComponent,
+		LegendComponent,
+		TitleComponent,
+		TooltipComponent
+	} from 'echarts/components';
+	import { LegacyGridContainLabel } from 'echarts/features';
+	import { CanvasRenderer } from 'echarts/renderers';
+
+	// 통계의 차트가 쓰는 부분만 싣는다(echarts 전체의 절반 크기). 새 차트 종류·컴포넌트(markLine, dataZoom 등)를
+	// 쓰면 여기에 더해야 한다: 빠진 부분은 경고 없이 그려지지 않는다. grid.containLabel 은 LegacyGridContainLabel 이 맡는다.
+	echarts.use([
+		BarChart,
+		LineChart,
+		PieChart,
+		GridComponent,
+		LegendComponent,
+		TitleComponent,
+		TooltipComponent,
+		LegacyGridContainLabel,
+		CanvasRenderer
+	]);
 	import { onMount, onDestroy, createEventDispatcher } from 'svelte';
 	import { axisLabelTipAction } from '$lib/axisLabelTip.js';
 	import { markBar } from '$lib/chartOptions.js';
