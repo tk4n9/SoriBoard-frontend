@@ -334,7 +334,15 @@
 		// 시작이 없는 기간이면 firsts 는 지금까지 튼 모든 것을 주므로 부르지 않는다(null, statFirsts.js).
 		firstComposers: (signal) =>
 			hasFirsts() ? getJson('firsts', { kind: 'composer' }, true, signal) : null,
-		firstWorks: (signal) => (hasFirsts() ? getJson('firsts', { kind: 'work' }, true, signal) : null)
+		firstWorks: (signal) =>
+			hasFirsts() ? getJson('firsts', { kind: 'work' }, true, signal) : null,
+		// 처음 튼 연주자·지휘자·오케스트라: 그 카드의 표, 그리고 많이 튼 독주자·지휘자·오케스트라의 '첫 선곡'.
+		firstPlayers: (signal) =>
+			hasFirsts() ? getJson('firsts', { kind: 'player' }, true, signal) : null,
+		firstConductors: (signal) =>
+			hasFirsts() ? getJson('firsts', { kind: 'conductor' }, true, signal) : null,
+		firstOrchestras: (signal) =>
+			hasFirsts() ? getJson('firsts', { kind: 'orchestra' }, true, signal) : null
 	};
 	const hasFirsts = () =>
 		hasPeriodStart({ period, start: period === CUSTOM ? customStart : startDate });
@@ -526,10 +534,8 @@
 	// 선곡 다양성의 칸도 앞 학기의 다양성 응답과 견준다(summary 는 버킷과 무관하므로 월별로 부른다).
 	// 많이 튼 표에는 앞 학기의 모든 행(limit=all)에서의 순위를 붙인다(학기 결산의 rankChangeTable): 동점은 같은
 	// 순위이고, 목록에 없으면 '없음'이다.
-	// 처음 튼 작곡가·곡의 부제에는 앞 학기에 처음 튼 수를 붙인다(같은 firsts 를 kind 별로 부른다).
-	// 많이 튼 독주자·지휘자·오케스트라의 지난 학기 칸은 이 기간에 클럽에서 처음 튼 행을 '첫 선곡'으로 적는다:
-	// 그 목록(firsts 의 kind=player·conductor·orchestra)은 앞 학기가 아닌 이 보기의 기간으로, 지난 학기 칸이 있을
-	// 때만 같은 토큰으로 부른다(firstPerformers). 실패하면 조용히 둔다: 표는 '없음' 그대로이고 오류 줄도 없다.
+	// 처음 튼 작곡가·곡·연주자·지휘자·오케스트라의 부제에는 앞 학기에 처음 튼 수를 붙인다(같은 firsts 를 kind 별로
+	// 부른다). 많이 튼 독주자·지휘자·오케스트라의 지난 학기 칸의 '첫 선곡'은 이 보기의 처음 튼 카드가 읽는다.
 	// 진행 중인 학기면 앞 학기도 첫날부터 같은 날수만큼만 센다(previousSpan): 모든 앞 학기 요청과 drill-down,
 	// 지난 학기 칸의 링크가 같은 기간을 쓴다.
 	let previousSummary = null;
@@ -538,6 +544,9 @@
 	let previousTiles = null;
 	let previousFirstComposers = null;
 	let previousFirstWorks = null;
+	let previousFirstPlayers = null;
+	let previousFirstConductors = null;
+	let previousFirstOrchestras = null;
 	let previousClubSummary = null; // 개인 범위에서 앞 학기 클럽 전체의 요약(지난 학기의 몫)
 	let previousClubComposers = null; // 개인 범위에서 앞 학기 클럽 전체의 작곡가(취향의 지난 학기 배율)
 	/** @type {Record<string, any>} 순위 카드별 앞 학기의 목록(LIMITS 의 키) */
@@ -548,14 +557,6 @@
 	let previousToken = 0; // 이전 보기의 늦은 응답은 버린다.
 	/** @type {string[]} 실패한 앞 학기 요청(엔드포인트). KPI 칸 아래에 다시 시도와 함께 알린다. */
 	let previousFailed = [];
-	// 순위 카드(LIMITS 의 키)별 firsts 의 kind. 받은 목록은 firstPerformers 에 같은 키로 둔다.
-	const FIRST_PERFORMER_KINDS = {
-		soloists: 'player',
-		conductors: 'conductor',
-		orchestras: 'orchestra'
-	};
-	/** @type {Record<string, any>} */
-	let firstPerformers = {};
 	// 이번 학기는 id 가 아닌 날짜 범위라, 그 시작일의 학기보다 앞선 가장 최근 학기와 견준다(statBucket.js).
 	const previousOf = (p, list) => {
 		if (p === CURRENT) return semesterBefore(semesterOf(startDate), list);
@@ -611,6 +612,21 @@
 			extra: { kind: 'work' },
 			apply: (result) => (previousFirstWorks = result)
 		},
+		firstPlayers: {
+			endpoint: 'firsts',
+			extra: { kind: 'player' },
+			apply: (result) => (previousFirstPlayers = result)
+		},
+		firstConductors: {
+			endpoint: 'firsts',
+			extra: { kind: 'conductor' },
+			apply: (result) => (previousFirstConductors = result)
+		},
+		firstOrchestras: {
+			endpoint: 'firsts',
+			extra: { kind: 'orchestra' },
+			apply: (result) => (previousFirstOrchestras = result)
+		},
 		...Object.fromEntries(
 			Object.keys(LIMITS).map((key) => [
 				key,
@@ -659,36 +675,19 @@
 		previousTiles = null;
 		previousFirstComposers = null;
 		previousFirstWorks = null;
+		previousFirstPlayers = null;
+		previousFirstConductors = null;
+		previousFirstOrchestras = null;
 		previousClubSummary = null;
 		previousClubComposers = null;
 		previousRanks = {};
-		firstPerformers = {};
 		if (!previous || (scope === 'individual' && !userId)) return;
 		const individual = scope === 'individual' && userId;
-		await Promise.allSettled([
-			...Object.keys(previousRequests)
+		await Promise.allSettled(
+			Object.keys(previousRequests)
 				.filter((key) => !['clubSummary', 'clubComposers'].includes(key) || individual)
-				.map(askPrevious),
-			...Object.keys(FIRST_PERFORMER_KINDS).map(askFirstPerformers)
-		]);
-	}
-	// 이 보기의 기간에 처음 튼 연주자·지휘자·오케스트라(askPrevious 와 달리 기간을 바꾸지 않는다).
-	async function askFirstPerformers(key) {
-		const id = previousToken;
-		const kind = FIRST_PERFORMER_KINDS[key];
-		try {
-			const result = await getJson(
-				'firsts',
-				{ kind },
-				true,
-				requests.signal(id, ['previousSummary'])
-			);
-			if (requests.isLatest('previousSummary', id))
-				firstPerformers = { ...firstPerformers, [key]: result };
-		} catch (e) {
-			if (requests.isLatest('previousSummary', id))
-				console.error(`통계 로딩 실패 (처음 튼 ${kind})`, e);
-		}
+				.map(askPrevious)
+		);
 	}
 	// 개인 범위에서 지기를 고르면 KPI 칸 아래에 같은 기간 클럽 전체에서의 몫을 쓴다('클럽 342곡 중 12.3%').
 	// 클럽의 요약은 지기를 뺀 같은 기간으로 요약과 함께 부르고, 실패하면 줄 대신 KPI 칸 아래에 그렇다고 쓴다.
@@ -1206,6 +1205,25 @@
 		FIRST_MUSIC_LEAD,
 		'곡'
 	);
+	// 처음 튼 연주자·지휘자·오케스트라도 작곡가처럼 3까지('카라얀'과 'Karajan').
+	$: firstPlayerSpelling = firstSpellingNote(
+		firstSpellingSplits(duplicates.player, firstPlayers),
+		3,
+		FIRST_SPELLING_LEAD,
+		'명'
+	);
+	$: firstConductorSpelling = firstSpellingNote(
+		firstSpellingSplits(duplicates.conductor, firstConductors),
+		3,
+		FIRST_SPELLING_LEAD,
+		'명'
+	);
+	$: firstOrchestraSpelling = firstSpellingNote(
+		firstSpellingSplits(duplicates.orchestra, firstOrchestras),
+		3,
+		FIRST_SPELLING_LEAD,
+		'곳'
+	);
 
 	function onScopeChange(e) {
 		scope = e.detail;
@@ -1430,7 +1448,10 @@
 		['diversityTiles', '선곡 다양성'],
 		['diversity', '선곡 다양성'],
 		['firstComposers', '처음 튼 작곡가'],
-		['firstWorks', '처음 튼 곡']
+		['firstWorks', '처음 튼 곡'],
+		['firstPlayers', '처음 튼 연주자'],
+		['firstConductors', '처음 튼 지휘자'],
+		['firstOrchestras', '처음 튼 오케스트라']
 	];
 	// 실패한 카드의 이름(불러오는 동안은 비어 있다). 둘 이상이면 '모두 다시 시도' 줄을 보인다(하나면 카드의 단추로 족하다).
 	// 지기 미선택이면 비어 있다(아래 loadStatus 와 같다).
@@ -1496,7 +1517,7 @@
 	// 많이 튼 표도 같다: 순위·이름·횟수(앞 학기가 있으면 지난 학기 열까지). 앞 학기의 목록은 모두 받으므로
 	// limit 은 Infinity: 목록에 없는 행은 '100위 밖'이 아니라 '없음'이다.
 	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 기간에 처음 튼 행을 '첫 선곡'으로 적는다
-	// (독주자·지휘자·오케스트라의 목록은 firstPerformers).
+	// (독주자·지휘자·오케스트라의 목록은 처음 튼 연주자·지휘자·오케스트라 카드의 것).
 	$: composerTable =
 		composers &&
 		rankChangeTable(
@@ -1508,13 +1529,7 @@
 		);
 	$: soloistTable =
 		soloists &&
-		rankChangeTable(
-			soloists,
-			previousRanks.soloists,
-			'연주자',
-			Infinity,
-			firstIdSet(firstPerformers.soloists)
-		);
+		rankChangeTable(soloists, previousRanks.soloists, '연주자', Infinity, firstIdSet(firstPlayers));
 	$: conductorTable =
 		conductors &&
 		rankChangeTable(
@@ -1522,7 +1537,7 @@
 			previousRanks.conductors,
 			'지휘자',
 			Infinity,
-			firstIdSet(firstPerformers.conductors)
+			firstIdSet(firstConductors)
 		);
 	$: orchestraTable =
 		orchestras &&
@@ -1531,7 +1546,7 @@
 			previousRanks.orchestras,
 			'오케스트라',
 			Infinity,
-			firstIdSet(firstPerformers.orchestras)
+			firstIdSet(firstOrchestras)
 		);
 	$: worksTable =
 		works && rankChangeTable(works, previousRanks.works, '곡', Infinity, firstIdSet(firstWorks));
@@ -1773,6 +1788,28 @@
 	$: firstWorkDayLinks = shownFirstWorks
 		? shownFirstWorks.items.map((item) => firstDayHref('work', item.id, item.first_played))
 		: [];
+	// 처음 튼 연주자·지휘자·오케스트라(받은 순서 그대로): 이름은 이 보기의 그 대상의 선곡 기록(drill-down 과 같은
+	// 파라미터), 처음 튼 날은 그 날 그 대상의 선곡(지기 없이).
+	$: firstPlayers = data.firstPlayers;
+	$: firstConductors = data.firstConductors;
+	$: firstOrchestras = data.firstOrchestras;
+	const firstPerformerLinks = (filter, firsts, card) =>
+		firsts
+			? firsts.items.map((item) =>
+					historyHref({
+						...filter,
+						targets: [{ param: DRILL_CARDS[card].param, id: String(item.id) }]
+					})
+				)
+			: [];
+	const firstPerformerDayLinks = (firsts, kind) =>
+		firsts ? firsts.items.map((item) => firstDayHref(kind, item.id, item.first_played)) : [];
+	$: firstPlayerLinks = firstPerformerLinks(historyFilter, firstPlayers, 'soloists');
+	$: firstConductorLinks = firstPerformerLinks(historyFilter, firstConductors, 'conductors');
+	$: firstOrchestraLinks = firstPerformerLinks(historyFilter, firstOrchestras, 'orchestras');
+	$: firstPlayerDayLinks = firstPerformerDayLinks(firstPlayers, 'player');
+	$: firstConductorDayLinks = firstPerformerDayLinks(firstConductors, 'conductor');
+	$: firstOrchestraDayLinks = firstPerformerDayLinks(firstOrchestras, 'orchestra');
 	const firstDayTitle = '이 날 처음 튼 선곡 보기';
 	// 시계열 카드의 주·월·학기마다: 같은 지기의 그 기간 선곡 기록(표의 기간, 차트의 막대·점).
 	$: timelineLinks = bucketHistoryLinks(historyFilter, timeline, semesters);
@@ -2739,6 +2776,97 @@
 						? '기간의 시작을 정하면 그 뒤에 처음 튼 곡을 봅니다'
 						: firstWorks?.items.length === 0
 							? firstsEmptyText('처음 튼 곡', '곡', previousEmpty ? null : previousFirstWorks)
+							: ''}
+				/>
+			</div>
+
+			<!-- 처음 튼 연주자·지휘자·오케스트라: 처음 튼 작곡가·곡과 같다(stats/firsts 의 kind=player·conductor·orchestra).
+			     표는 받은 순서(처음 튼 날, 이름 순)이고 '많이 튼 순'은 없다(횟수 머리글로 정렬한다) -->
+			<div class="section-head">
+				<h2>처음 튼 연주자·지휘자·오케스트라</h2>
+			</div>
+			<div class="chart-grid">
+				<TableCard
+					title="처음 튼 연주자"
+					headingLevel={3}
+					subtitle={firstsSubtitle(
+						viewLabel,
+						firstPlayers,
+						'연주자',
+						'명',
+						previousEmpty ? null : previousFirstPlayers
+					)}
+					table={firstPlayers?.items.length ? firstsTable(firstPlayers, '연주자') : null}
+					links={firstPlayerLinks}
+					cellLinks={{ 1: { hrefs: firstPlayerDayLinks, title: firstDayTitle } }}
+					note={firstPlayerSpelling}
+					noteLink={splitLink(firstPlayerSpelling, 'player')}
+					loading={loading.firstPlayers}
+					error={errors.firstPlayers}
+					retry={() => retry('firstPlayers')}
+					{fileTag}
+					emptyText={!firstsAsked
+						? '기간의 시작을 정하면 그 뒤에 처음 튼 연주자를 봅니다'
+						: firstPlayers?.items.length === 0
+							? firstsEmptyText('처음 튼 연주자', '명', previousEmpty ? null : previousFirstPlayers)
+							: ''}
+				/>
+				<TableCard
+					title="처음 튼 지휘자"
+					headingLevel={3}
+					subtitle={firstsSubtitle(
+						viewLabel,
+						firstConductors,
+						'지휘자',
+						'명',
+						previousEmpty ? null : previousFirstConductors
+					)}
+					table={firstConductors?.items.length ? firstsTable(firstConductors, '지휘자') : null}
+					links={firstConductorLinks}
+					cellLinks={{ 1: { hrefs: firstConductorDayLinks, title: firstDayTitle } }}
+					note={firstConductorSpelling}
+					noteLink={splitLink(firstConductorSpelling, 'conductor')}
+					loading={loading.firstConductors}
+					error={errors.firstConductors}
+					retry={() => retry('firstConductors')}
+					{fileTag}
+					emptyText={!firstsAsked
+						? '기간의 시작을 정하면 그 뒤에 처음 튼 지휘자를 봅니다'
+						: firstConductors?.items.length === 0
+							? firstsEmptyText(
+									'처음 튼 지휘자',
+									'명',
+									previousEmpty ? null : previousFirstConductors
+								)
+							: ''}
+				/>
+				<TableCard
+					title="처음 튼 오케스트라"
+					headingLevel={3}
+					subtitle={firstsSubtitle(
+						viewLabel,
+						firstOrchestras,
+						'오케스트라',
+						'곳',
+						previousEmpty ? null : previousFirstOrchestras
+					)}
+					table={firstOrchestras?.items.length ? firstsTable(firstOrchestras, '오케스트라') : null}
+					links={firstOrchestraLinks}
+					cellLinks={{ 1: { hrefs: firstOrchestraDayLinks, title: firstDayTitle } }}
+					note={firstOrchestraSpelling}
+					noteLink={splitLink(firstOrchestraSpelling, 'orchestra')}
+					loading={loading.firstOrchestras}
+					error={errors.firstOrchestras}
+					retry={() => retry('firstOrchestras')}
+					{fileTag}
+					emptyText={!firstsAsked
+						? '기간의 시작을 정하면 그 뒤에 처음 튼 오케스트라를 봅니다'
+						: firstOrchestras?.items.length === 0
+							? firstsEmptyText(
+									'처음 튼 오케스트라',
+									'곳',
+									previousEmpty ? null : previousFirstOrchestras
+								)
 							: ''}
 				/>
 			</div>
