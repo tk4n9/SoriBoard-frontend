@@ -53,7 +53,7 @@ const readId = (raw) => (raw && ID.test(raw) && Number.isSafeInteger(Number(raw)
 // 음반 번호 필터: 앞뒤 공백을 뺀 값. 비었거나 CD_MAX_LENGTH 자(백엔드처럼 UTF-16 단위가 아니라 글자로 센다)보다
 // 길면 ''(필터 없음): 틀린 링크가 백엔드의 400 을 부르지 않는다.
 /** @param {unknown} raw */
-function readCd(raw) {
+export function readCd(raw) {
 	const cd = typeof raw === 'string' ? raw.trim() : '';
 	return Array.from(cd).length <= CD_MAX_LENGTH ? cd : '';
 }
@@ -351,6 +351,19 @@ export function requestedWidePlaysParams(filter, current) {
 	return playsParams({ ...filter, requested: '', order: '' }, current, 0, 1);
 }
 
+// 빈 목록의 검색어를 음반 번호로 읽은 선곡 수를 묻는 쿼리: 같은 조건(기간·지기·견습 포함·신청곡·시대·id 필터)에서
+// 검색어 대신 cd_id(음반 번호, 백엔드가 대소문자·앞뒤 공백을 가리지 않고 통째로 맞춘다)로 거른다. 수만 쓰므로
+// 한 행(limit=1)만 받는다. 검색어가 비었거나 음반 번호로 못 읽거나(20자 넘음) 음반 필터가 이미 있으면 null 이다.
+/**
+ * @param {HistoryFilter} filter
+ * @param {{ start: string, end: string }} current
+ */
+export function cdSearchPlaysParams(filter, current) {
+	const cd = readCd(filter.q);
+	if (!cd || filter.cd) return null;
+	return playsParams({ ...filter, q: '', cd, order: '' }, current, 0, 1);
+}
+
 // id 필터의 이름을 찾는 요청: 그 대상으로 거른 전체 기간의 순위(stats/<card>). 이름은 URL에
 // 두지 않는다(이름은 겹칠 수 있고, 링크가 틀린 이름을 보이면 안 된다). 필터가 없으면 null.
 /** @param {HistoryTarget | null | undefined} target */
@@ -474,6 +487,9 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
 // 시대만 모든 시대로 바꾼 선곡 수(eraWideCount)가 0 이면 감추며, 0 보다 크면 '· 모든 시대 12곡'을 신청곡
 // 포함의 수 뒤, 클럽의 수 앞에 넣는다(버튼은 오늘의 차례 그대로다). 둘 다 모르면(불러오는 중·실패) 수 없이
 // 버튼을 보인다. 시작하지 않은 학기는 두 수를 쓰지 않는다. era 를 넘기지 않으면 widenEra 는 없다.
+// 검색어를 음반 번호로 읽은 선곡 수(cdSearch: { cd, count })를 넘기면 '음반 번호로 찾기'(searchCd)도 돌려준다:
+// 그 수가 0 보다 크고 시작하지 않은 학기가 아니면 보이고, 첫 문장 바로 뒤(견습으로·전체 기간 등의 앞)에
+// '· 음반 번호 DG-4471 3곡'을 넣는다. 0 이거나 모르면 감추고 말도 오늘과 같다. 넘기지 않으면 searchCd 는 없다.
 /**
  * @param {{ period: string, userId: number | string | null, upcoming?: string | boolean,
  *   requested?: string, includeMentees?: boolean, era?: string }} filter
@@ -482,8 +498,9 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
  * @param {number | null | undefined} [wholeCount] 같은 조건에서 기간만 전체 기간으로 바꾼 선곡 수
  * @param {number | null | undefined} [eraWideCount] 같은 조건에서 시대만 모든 시대로 바꾼 선곡 수
  * @param {number | null | undefined} [requestedWideCount] 같은 조건에서 신청곡 필터만 푼 선곡 수
+ * @param {{ cd: string, count: number | null | undefined }} [cdSearch] 검색어를 음반 번호로 읽은 선곡 수
  * @returns {{ text: string, widenMember: boolean, widenRequested: boolean, widenMentees: boolean,
- *   widenPeriod: boolean, widenEra?: boolean }}
+ *   widenPeriod: boolean, widenEra?: boolean, searchCd?: boolean }}
  */
 export function emptyListText(
 	{ period, userId, upcoming, requested = '', includeMentees = false, era },
@@ -491,7 +508,8 @@ export function emptyListText(
 	menteeCount,
 	wholeCount,
 	eraWideCount,
-	requestedWideCount
+	requestedWideCount,
+	cdSearch
 ) {
 	const wholePeriod = period === ALL;
 	const widenPeriod = !wholePeriod && wholeCount !== 0;
@@ -500,6 +518,7 @@ export function emptyListText(
 			? ` · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡`
 			: '';
 	const eraFlag = era === undefined ? {} : { widenEra: false };
+	const cdFlag = cdSearch === undefined ? {} : { searchCd: false };
 	if (upcoming && !wholePeriod)
 		return {
 			text: whole ? `아직 시작하지 않은 학기입니다${whole}` : '아직 시작하지 않은 학기입니다.',
@@ -507,7 +526,8 @@ export function emptyListText(
 			widenRequested: false,
 			widenMentees: false,
 			widenPeriod,
-			...eraFlag
+			...eraFlag,
+			...cdFlag
 		};
 	const where = wholePeriod ? '' : '이 기간에는 ';
 	const noun = requested === 'true' ? '신청곡' : '선곡';
@@ -517,7 +537,13 @@ export function emptyListText(
 	const widenMentees =
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
 	const widenEra = !!era && eraWideCount !== 0;
-	const mine = `${where}이 지기의 ${noun}이 없습니다`;
+	const cdCount = cdSearch?.count;
+	const byCd =
+		cdSearch?.cd && typeof cdCount === 'number' && cdCount > 0
+			? ` · 음반 번호 ${cdSearch.cd} ${cdCount.toLocaleString('ko-KR')}곡`
+			: '';
+	const searchCd = byCd !== '';
+	const mine = `${where}이 지기의 ${noun}이 없습니다${byCd}`;
 	const mentees = widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '';
 	const wider =
 		(widenRequested && typeof requestedWideCount === 'number' && requestedWideCount > 0
@@ -531,7 +557,8 @@ export function emptyListText(
 		widenRequested,
 		widenMentees,
 		widenPeriod,
-		...(era === undefined ? {} : { widenEra })
+		...(era === undefined ? {} : { widenEra }),
+		...(cdSearch === undefined ? {} : { searchCd })
 	};
 	if (widenMember && typeof clubCount === 'number')
 		return {
@@ -539,7 +566,7 @@ export function emptyListText(
 			...flags
 		};
 	if (widenMentees) return { text: `${mine}${mentees}${whole}${wider}`, ...flags };
-	return { text: `${where}조건에 맞는 ${noun}이 없습니다${whole}${wider}`, ...flags };
+	return { text: `${where}조건에 맞는 ${noun}이 없습니다${byCd}${whole}${wider}`, ...flags };
 }
 
 // 조건에 맞는 선곡을 모두 받는다(CSV 저장). fetchPage(offset) 은 plays/ 의 한 쪽

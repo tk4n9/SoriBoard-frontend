@@ -36,6 +36,8 @@
 		wholePeriodPlaysParams,
 		eraWidePlaysParams,
 		requestedWidePlaysParams,
+		cdSearchPlaysParams,
+		readCd,
 		appendPage,
 		fetchAllPlays,
 		playCsvRow,
@@ -131,6 +133,10 @@
 	let eraWideCount = null;
 	/** @type {number | null} */
 	let requestedWideCount = null;
+	// 검색어가 있는 빈 목록에서 같은 조건으로 그 검색어를 음반 번호(cd_id)로 읽었을 때의 선곡 수. 보이는 목록의 것만
+	// 둔다. 없으면(목록에 행이 있다·검색어가 없다·음반 필터가 있다·시작하지 않은 학기·불러오는 중·실패) null.
+	/** @type {number | null} */
+	let cdSearchCount = null;
 	let shownList = 0; // 보이는 목록을 부른 load 의 requestId
 	let offset = 0; // 지금까지 받은 행 수(다음 쪽의 offset)
 	let loading = false;
@@ -238,6 +244,7 @@
 				wholeCount = null;
 				eraWideCount = null;
 				requestedWideCount = null;
+				cdSearchCount = null;
 				// 새 목록은 맨 위부터 보인다(상자가 남아 있으면 스크롤을 되돌린다).
 				if (listScroll) listScroll.scrollTop = 0;
 			}
@@ -252,6 +259,12 @@
 						(n) => (requestedWideCount = n)
 					);
 					loadCount(eraWidePlaysParams(wanted, current), clubSignal, id, (n) => (eraWideCount = n));
+					loadCount(
+						cdSearchPlaysParams(wanted, current),
+						clubSignal,
+						id,
+						(n) => (cdSearchCount = n)
+					);
 				}
 				loadCount(wholePeriodPlaysParams(wanted, current), clubSignal, id, (n) => (wholeCount = n));
 			}
@@ -273,6 +286,7 @@
 				wholeCount = null;
 				eraWideCount = null;
 				requestedWideCount = null;
+				cdSearchCount = null;
 			}
 		} finally {
 			if (id === requestId) {
@@ -591,6 +605,15 @@
 		era = '';
 		apply();
 	}
+	// 빈 목록의 검색어를 음반 번호로 찾는다: 검색어를 지우고 음반 필터를 건다(표의 음반 링크와 같다). 보이는 목록이
+	// 답한 검색어(shownQ)를 쓴다: 새 검색을 부르는 중에 눌러도 말에 보인 음반 번호로 찾는다.
+	function searchCd(e) {
+		if (document.activeElement === e.currentTarget) listCard?.focus();
+		cd = readCd(shownQ);
+		q = '';
+		query = '';
+		apply();
+	}
 	function onMemberChange(e) {
 		userId = e.detail.userId;
 		includeMentees = e.detail.includeMentees;
@@ -748,15 +771,17 @@
 	$: clubShareFailed = clubFailed && count !== null && count > 0;
 	// 빈 목록의 말과 '견습 포함해 찾기'·'전체 기간에서 찾기'·'전체 지기에서 찾기'·'신청곡 포함해 찾기'·
 	// '모든 시대에서 찾기'(시대를 골랐고 시작하지 않은 학기가 아니면 보이고, 모든 시대에도 없으면 감춘다).
-	// clubCount·menteeCount·wholeCount·eraWideCount·requestedWideCount 는 보이는 목록의 것이라 늦게 와도 그 목록과
-	// 맞는다.
+	// 검색어를 음반 번호로 읽은 선곡이 있으면 그 수와 '음반 번호로 찾기'를 맨 앞에 둔다.
+	// clubCount·menteeCount·wholeCount·eraWideCount·requestedWideCount·cdSearchCount 는 보이는 목록의 것이라 늦게
+	// 와도 그 목록과 맞는다.
 	$: emptyList = emptyListText(
 		{ period, userId, upcoming, requested, includeMentees, era },
 		clubCount,
 		menteeCount,
 		wholeCount,
 		eraWideCount,
-		requestedWideCount
+		requestedWideCount,
+		{ cd: readCd(shownQ), count: cdSearchCount }
 	);
 	// 인쇄본에만: 불러온 행만 실린다는 말('n / N'과 더 보기·모두 보기가 보일 때와 같은 조건).
 	$: printNote = hasMore ? partialPrintText(rows.length, count) : '';
@@ -976,6 +1001,11 @@
 		{:else if count === 0}
 			<div class="placeholder">
 				{emptyList.text}
+				{#if emptyList.searchCd}
+					<button class="tool-btn" on:click={searchCd} title="검색어를 음반 번호로 찾기"
+						>음반 번호로 찾기</button
+					>
+				{/if}
 				{#if emptyList.widenMentees}
 					<button class="tool-btn" on:click={widenMentees} title="견습 포함을 켜고 다시 찾기"
 						>견습 포함해 찾기</button

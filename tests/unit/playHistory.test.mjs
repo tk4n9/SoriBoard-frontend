@@ -15,6 +15,7 @@ import {
 	wholePeriodPlaysParams,
 	eraWidePlaysParams,
 	requestedWidePlaysParams,
+	cdSearchPlaysParams,
 	appendPage,
 	targetLookup,
 	targetName,
@@ -2569,4 +2570,154 @@ test('emptyListText: 시작하지 않은 학기는 두 수를 쓰지 않고 두 
 		});
 	// 전체 기간은 시작하지 않은 학기가 아니다(오늘의 showWidenEra 와 같다).
 	assert.equal(emptyListText({ ...view, period: 'all' }, 40, 3, 12, 9, 5).widenEra, true);
+});
+
+// #384: 검색어가 음반 번호이면 빈 목록이 '· 음반 번호 DG-4471 3곡'과 '음반 번호로 찾기'를 보인다.
+const cdSearch = (filter) => {
+	const p = cdSearchPlaysParams({ ...DEFAULT, ...filter }, CURRENT_RANGE);
+	return p && Object.fromEntries(p);
+};
+
+test('the 음반 번호 count asks nothing without a search, with a 음반 filter, or past 20 characters', () => {
+	assert.equal(cdSearch({}), null);
+	assert.equal(cdSearch({ q: '   ' }), null);
+	assert.equal(cdSearch({ q: 'DG-4471', cd: 'PH-100' }), null);
+	assert.equal(cdSearch({ q: 'A'.repeat(21) }), null);
+	assert.equal(cdSearch({ q: `  ${'가'.repeat(21)}  ` }), null);
+	assert.deepEqual(cdSearch({ q: ` ${'가'.repeat(20)} ` }), {
+		...CURRENT_RANGE,
+		cd_id: '가'.repeat(20),
+		limit: '1'
+	});
+});
+
+test('the 음반 번호 count asks one row of the same plays, with the search as cd_id', () => {
+	const rest = {
+		userId: '7',
+		includeMentees: true,
+		requested: 'true',
+		era: '바로크',
+		targets: WIDE_TARGETS,
+		order: 'oldest'
+	};
+	for (const [period, range] of [
+		[{ period: '3' }, { semester_id: '3' }],
+		[{ period: 'current' }, CURRENT_RANGE],
+		[
+			{ period: 'custom', start: '2025-03-01', end: '2025-06-30' },
+			{ start: '2025-03-01', end: '2025-06-30' }
+		],
+		[{ period: 'all' }, {}]
+	]) {
+		const p = cdSearch({ ...period, ...rest, q: ' DG-4471 ' });
+		assert.deepEqual(p, {
+			...range,
+			user_id: '7',
+			include_mentees: 'true',
+			requested: 'true',
+			era: '바로크',
+			composer_id: '4',
+			player_id: '12',
+			cd_id: 'DG-4471',
+			limit: '1'
+		});
+		// 그 음반의 목록(최근 순)과 다른 것은 limit 뿐이다(offset 은 없다).
+		assert.deepEqual(p, {
+			...params({ ...period, ...rest, cd: 'DG-4471', order: '' }),
+			limit: '1'
+		});
+		for (const key of ['q', 'loose', 'order', 'offset']) assert.equal(key in p, false);
+	}
+	assert.deepEqual(cdSearch({ q: 'dg-4471' }), { ...CURRENT_RANGE, cd_id: 'dg-4471', limit: '1' });
+});
+
+test('emptyListText: 음반 번호의 수를 첫 문장 바로 뒤에 넣고 음반 번호로 찾기 버튼', () => {
+	const found = { cd: 'DG-4471', count: 3 };
+	assert.deepEqual(
+		emptyListText(
+			{ period: '12', userId: null, upcoming: '' },
+			null,
+			null,
+			null,
+			undefined,
+			undefined,
+			found
+		),
+		{
+			text: '이 기간에는 조건에 맞는 선곡이 없습니다 · 음반 번호 DG-4471 3곡',
+			widenMember: false,
+			widenRequested: false,
+			widenMentees: false,
+			widenPeriod: true,
+			searchCd: true
+		}
+	);
+	assert.deepEqual(
+		emptyListText(
+			{ period: '12', userId: 4, upcoming: '', requested: 'true', era: '바로크' },
+			40,
+			2,
+			12,
+			7,
+			5,
+			found
+		),
+		{
+			text:
+				'이 기간에는 이 지기의 신청곡이 없습니다 · 음반 번호 DG-4471 3곡 · 견습으로 2곡 · 전체 기간 12곡' +
+				' · 신청곡 포함 5곡 · 모든 시대 7곡 · 클럽 전체 40곡',
+			widenMember: true,
+			widenRequested: true,
+			widenMentees: true,
+			widenPeriod: true,
+			widenEra: true,
+			searchCd: true
+		}
+	);
+	assert.equal(
+		emptyListText({ period: 'all', userId: 4 }, 0, 2, null, undefined, undefined, {
+			cd: 'PH-100',
+			count: 1234
+		}).text,
+		`이 지기의 선곡이 없습니다 · 음반 번호 PH-100 ${(1234).toLocaleString('ko-KR')}곡 · 견습으로 2곡`
+	);
+});
+
+test('emptyListText: 음반 번호의 수가 0 이거나 모르거나 시작하지 않은 학기면 오늘의 말, 넘기지 않으면 searchCd 가 없다', () => {
+	for (const view of [
+		{ period: '12', userId: null, upcoming: '' },
+		{ period: 'all', userId: 4, upcoming: '', era: '고전' },
+		{ period: '13', userId: 4, upcoming: '시작 전 · 2027-03-01부터' }
+	]) {
+		const today = emptyListText(view, 40, 3, 12, 9, 5);
+		assert.equal('searchCd' in today, false);
+		for (const count of [0, null, undefined])
+			assert.deepEqual(emptyListText(view, 40, 3, 12, 9, 5, { cd: 'DG-4471', count }), {
+				...today,
+				searchCd: false
+			});
+		assert.deepEqual(emptyListText(view, 40, 3, 12, 9, 5, { cd: '', count: 3 }), {
+			...today,
+			searchCd: false
+		});
+	}
+	assert.deepEqual(
+		emptyListText(
+			{ period: '13', userId: 4, upcoming: '시작 전 · 2027-03-01부터' },
+			40,
+			3,
+			12,
+			9,
+			5,
+			{ cd: 'DG-4471', count: 3 }
+		),
+		{
+			text: '아직 시작하지 않은 학기입니다 · 전체 기간 12곡',
+			widenMember: false,
+			widenRequested: false,
+			widenMentees: false,
+			widenPeriod: true,
+			searchCd: false
+		}
+	);
 });
