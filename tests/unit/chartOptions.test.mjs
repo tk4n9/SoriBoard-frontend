@@ -645,3 +645,159 @@ test('the 취향 ratio axis keeps its fractional ticks (0.3배), unless its call
 	});
 	assert.equal(counted.xAxis.minInterval, 1);
 });
+
+// #385: 오늘이 든 마지막 버킷(' (진행 중)')은 덜 센 값이라, 끝난 버킷과 달리 빈 점·점선으로 그린다.
+const runningWeeks = ['2026-11-23', '2026-11-30', '2026-12-07 (진행 중)'];
+const runningNames = ['2026-11-23 ~ 11-29', '2026-11-30 ~ 12-06', '2026-12-07 ~ 12-13 (진행 중)'];
+// ECharts 의 축 툴팁은 tooltip.show 가 false 인 계열을 빼고, 남은 계열마다 한 줄을 쓴다.
+const tipSeries = (option) => option.series.filter((s) => s.tooltip?.show !== false);
+const itemValue = (item) => (item !== null && typeof item === 'object' ? item.value : item);
+
+test('a running last week is a hollow point at the end of a dashed segment, its area left unfilled', () => {
+	const option = timelineOption(
+		{ labels: runningWeeks, values: [16, 15, 4] },
+		'주별 선곡 추이',
+		's'
+	);
+	const [points, filled, dashed] = option.series;
+	assert.equal(option.series.length, 3);
+	// 점: 모든 버킷의 값(클릭·축 이름의 툴팁이 읽는 dataIndex), 진행 중인 점만 흰 안쪽에 윤곽선 그대로
+	assert.deepEqual(points.data, [16, 15, { value: 4, itemStyle: { color: '#FFFFFF' } }]);
+	assert.deepEqual(points.itemStyle, { color: '#DBD2DB', borderColor: '#2B2C30', borderWidth: 1 });
+	assert.equal(points.symbol, 'circle');
+	assert.equal(points.symbolSize, 6);
+	assert.equal(points.lineStyle.opacity, 0);
+	assert.equal('areaStyle' in points, false);
+	assert.ok(points.z > 2, 'the points are drawn over both lines');
+	// 끝난 버킷의 선과 면은 진행 중인 자리에서 끊긴다: 면은 마지막으로 끝난 버킷까지만
+	assert.deepEqual(filled.data, [16, 15, null]);
+	assert.deepEqual(filled.lineStyle, { color: '#2B2C30', width: 2 });
+	assert.deepEqual(filled.areaStyle, { color: '#DBD2DB', opacity: 1 });
+	assert.equal(filled.smooth, true);
+	// 앞 점에서 진행 중인 점까지 같은 색·굵기의 점선, 그 밑은 칠하지 않는다
+	assert.deepEqual(dashed.data, [null, 15, 4]);
+	assert.deepEqual(dashed.lineStyle, { color: '#2B2C30', width: 2, type: 'dashed' });
+	assert.equal('areaStyle' in dashed, false);
+	for (const s of [filled, dashed]) {
+		assert.equal(s.type, 'line');
+		assert.equal(s.symbol, 'none');
+		assert.equal(s.silent, true);
+		assert.deepEqual(s.emphasis, { disabled: true });
+	}
+	// 축 이름·표로 보기·CSV 가 읽는 카테고리는 그대로
+	assert.deepEqual(option.xAxis.data, runningWeeks);
+});
+
+test('a running week’s tooltip still reads one row per bucket, with its own count', () => {
+	for (const tipNames of [null, runningNames]) {
+		const option = timelineOption(
+			{ labels: runningWeeks, values: [16, 15, 4] },
+			'주별 선곡 추이',
+			's',
+			{
+				tipNames
+			}
+		);
+		const shown = tipSeries(option);
+		// 툴팁에 남는 계열은 점(seriesIndex 0) 하나: 축 이름의 showTip 도 그 계열로 띄운다
+		assert.equal(shown.length, 1);
+		assert.equal(shown[0], option.series[0]);
+		assert.deepEqual(shown[0].data.map(itemValue), [16, 15, 4]);
+		assert.equal(option.tooltip.valueFormatter(4), '4곡');
+		if (!tipNames) {
+			assert.equal('formatter' in option.tooltip, false);
+			continue;
+		}
+		const lines = (dataIndex) =>
+			option.tooltip
+				.formatter(
+					shown.map((s) => ({
+						name: runningWeeks[dataIndex],
+						value: itemValue(s.data[dataIndex]),
+						dataIndex,
+						seriesName: 'series\u00000',
+						marker: '<i></i>'
+					}))
+				)
+				.split(/<[^>]+>/)
+				.map((part) => part.trim())
+				.filter(Boolean);
+		assert.deepEqual(lines(1), ['2026-11-30 ~ 12-06', '15곡']);
+		assert.deepEqual(lines(2), ['2026-12-07 ~ 12-13 (진행 중)', '4곡']);
+	}
+});
+
+test('a chart with no running bucket is drawn as before, cut buckets included', () => {
+	const plain = ['2026-11-23', '2026-11-30', '2026-12-07'];
+	for (const cut of [
+		['2026-04 (4/15부터)', '2026-05', '2026-06'],
+		['2026-08-17', '2026-08-24', '2026-08-31 (8/31까지)'],
+		plain
+	]) {
+		for (const build of [timelineOption, countBarOption]) {
+			const option = build({ labels: cut, values: [16, 15, 4] }, 't', 's');
+			const before = build({ labels: plain, values: [16, 15, 4] }, 't', 's');
+			assert.deepEqual({ ...option, xAxis: { ...option.xAxis, data: plain } }, before);
+			assert.equal(option.series.length, 1);
+			assert.deepEqual(option.series[0].data, [16, 15, 4]);
+			const json = JSON.stringify(option);
+			assert.ok(!json.includes('dashed') && !json.includes('#FFFFFF'), json);
+		}
+	}
+	// 진행 중인 버킷이 마지막이 아니면(없는 일이지만) 지금 그대로
+	const early = timelineOption(
+		{ labels: ['2026-12-07 (진행 중)', '2026-12-14'], values: [4, 0] },
+		't',
+		's'
+	);
+	assert.equal(early.series.length, 1);
+	assert.deepEqual(early.series[0].data, [4, 0]);
+});
+
+test('a lone running week (the 학기’s first) is a hollow point that keeps its value label', () => {
+	const option = timelineOption(
+		{ labels: ['2026-12-07 (진행 중)'], values: [4] },
+		'주별 선곡 추이',
+		's'
+	);
+	assert.equal(option.series.length, 1);
+	const [series] = option.series;
+	assert.deepEqual(series.data, [{ value: 4, itemStyle: { color: '#FFFFFF' } }]);
+	assert.equal(series.symbolSize, 11);
+	assert.equal(series.label.show, true);
+	assert.equal(series.label.formatter({ value: 4 }), '4곡');
+	assert.equal(series.itemStyle.borderColor, '#2B2C30');
+});
+
+test('a running last month’s bar is white with a dashed outline, the others as before', () => {
+	const months = ['2026-09', '2026-10', '2026-11', '2026-12 (진행 중)'];
+	const option = countBarOption({ labels: months, values: [60, 60, 61, 19] }, '월별 선곡 수', 's');
+	const [series] = option.series;
+	assert.equal(option.series.length, 1);
+	assert.deepEqual(series.data, [
+		60,
+		60,
+		61,
+		{ value: 19, itemStyle: { color: '#FFFFFF', borderType: 'dashed' } }
+	]);
+	// 굵기·윤곽선·모서리는 계열의 것 그대로
+	assert.deepEqual(series.itemStyle, {
+		color: '#DBD2DB',
+		borderColor: '#2B2C30',
+		borderWidth: 1,
+		borderRadius: [4, 4, 0, 0]
+	});
+	assert.equal(series.barMaxWidth, 58);
+	assert.deepEqual(option.xAxis.data, months);
+	// 진행 중인 막대도 drill-down 의 Micron 으로 칠해지고, 점선 윤곽과 수인 값은 그대로
+	const marked = markBar(option, 3);
+	assert.deepEqual(marked.series[0].data[3], {
+		value: 19,
+		itemStyle: { color: '#656667', borderType: 'dashed' }
+	});
+	assert.deepEqual(markBar(option, 1).series[0].data.slice(0, 2), [
+		60,
+		{ value: 60, itemStyle: { color: '#656667' } }
+	]);
+	assert.deepEqual(option.series[0].data[3].itemStyle, { color: '#FFFFFF', borderType: 'dashed' });
+});

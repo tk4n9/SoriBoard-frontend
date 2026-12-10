@@ -14,6 +14,7 @@ const SUBTEXT = '#656667'; // Micron 20-0007 TPM (= --gray-gray-600)
 const GRID = '#D5D5D8'; // Nimbus Cloud 13-4108 TCX (= --gray-gray-300)
 const PANEL = '#F0EEE9'; // Cloud Dancer 11-4201 TCX (= --secondary-secondary-100)
 const OUTLINE = TEXT; // 옅은 파스텔 막대·조각이 흰 배경에서 보이도록 1px 윤곽선
+const PAGE = '#FFFFFF'; // 흰 페이지(= --secondary-secondary-50): 진행 중인 버킷의 빈 점·빈 막대 안쪽
 const FONT = "'Noto Sans KR', sans-serif";
 // 이름이 적은 카드도 가로 막대가 카드 높이만큼 두꺼워지지 않게, 이름 7개 카드의 굵기로 묶는다
 // (윤곽선까지 25px, 안쪽 색 22px).
@@ -223,7 +224,12 @@ export function markBar(option, dataIndex) {
 	if (!Array.isArray(series?.data) || !Number.isInteger(dataIndex)) return option;
 	if (dataIndex < 0 || dataIndex >= series.data.length) return option;
 	const data = [...series.data];
-	data[dataIndex] = { value: data[dataIndex], itemStyle: { color: SUBTEXT } };
+	// 이미 항목이면(진행 중인 막대의 점선 윤곽) 그 위에 색만 덧씌운다.
+	const item = data[dataIndex];
+	data[dataIndex] =
+		item !== null && typeof item === 'object'
+			? { ...item, itemStyle: { ...item.itemStyle, color: SUBTEXT } }
+			: { value: item, itemStyle: { color: SUBTEXT } };
 	return { ...option, series: [{ ...series, data }, ...option.series.slice(1)] };
 }
 
@@ -244,8 +250,71 @@ function lonePoint(values, position, format) {
 	};
 }
 
+// 오늘이 든 마지막 버킷(statBucket.js 의 timelineView 가 ' (진행 중)' 을 붙인 이름)의 자리, 없으면 -1.
+// 아직 덜 센 값이라 끝난 버킷과 달리 그린다(빈 점·점선). 진행 중인 버킷은 늘 마지막이다.
+/** @param {unknown[]} labels @param {unknown[]} values */
+function runningIndex(labels, values) {
+	const i = (labels?.length ?? 0) - 1;
+	return i >= 0 && / \(진행 중\)$/.test(String(labels[i])) && Number.isFinite(values?.[i]) ? i : -1;
+}
+
+// 진행 중인 점: 같은 크기의 빈 점(흰 안쪽, 윤곽선은 계열의 것).
+const RUNNING_POINT = { color: PAGE };
+// 진행 중인 막대: 흰 안쪽에 점선 윤곽(굵기·색·모서리는 계열의 것).
+const RUNNING_BAR = { color: PAGE, borderType: 'dashed' };
+
 // 추이 라인 (timeline). tipNames: 툴팁의 이름(timeTooltip, 주별이면 그 주의 날짜).
+// 마지막 버킷이 진행 중이면 그 점은 빈 점, 앞 점에서 그 점까지는 점선이고 그 밑은 칠하지 않는다(덜 센 값이
+// 줄어든 것으로 읽히지 않게). ECharts 는 계열의 한 구간만 점선으로 못 그리므로 계열을 셋으로 나눈다:
+//  0. 점: 모든 값(툴팁·클릭·축 이름의 showTip 이 읽는 계열, 선은 그리지 않는다).
+//  1. 끝난 버킷의 선과 면: 진행 중인 자리는 null.
+//  2. 점선: 앞 점과 진행 중인 점만.
+// 1·2 는 툴팁에서 빠지고(tooltip.show) 눌리지 않아(silent), 툴팁은 지금처럼 버킷마다 한 줄이다.
+// 진행 중인 버킷이 없으면 계열 하나로 지금 그대로다.
 export function timelineOption({ labels, values }, title, subtitle, { tipNames = null } = {}) {
+	const running = runningIndex(labels, values);
+	const lineStyle = { color: TEXT, width: 2 };
+	const area = { areaStyle: { color: ACCENT, opacity: 1 } };
+	const line = {
+		type: 'line',
+		data: values,
+		smooth: true,
+		symbol: 'circle',
+		symbolSize: 6,
+		// 선은 Stretch Limo, 점은 Orchid Tint + 윤곽선, 면은 불투명 Orchid Tint(그라데이션·투명도 없음)
+		lineStyle,
+		itemStyle: { color: ACCENT, borderColor: OUTLINE, borderWidth: 1 },
+		emphasis: NO_EMPHASIS,
+		...lonePoint(values, 'right', countTip)
+	};
+	let series = [{ ...line, ...area }];
+	if (running >= 0) {
+		const points = values.map((v, i) =>
+			i === running ? { value: v, itemStyle: RUNNING_POINT } : v
+		);
+		if (running === 0) {
+			// 첫 버킷부터 진행 중(학기 첫 주): 선도 면도 없으니 빈 점만, 값 이름표(lonePoint)는 그대로.
+			series = [{ ...line, ...area, data: points }];
+		} else {
+			const only = (keep) => values.map((v, i) => (keep(i) ? v : null));
+			const overlay = {
+				symbol: 'none',
+				silent: true,
+				tooltip: { show: false },
+				emphasis: NO_EMPHASIS
+			};
+			series = [
+				{ ...line, data: points, lineStyle: { ...lineStyle, opacity: 0 }, z: 3 },
+				{ ...line, ...area, ...overlay, data: only((i) => i !== running) },
+				{
+					...overlay,
+					type: 'line',
+					data: only((i) => i === running || i === running - 1),
+					lineStyle: { ...lineStyle, type: 'dashed' }
+				}
+			];
+		}
+	}
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
@@ -277,26 +346,18 @@ export function timelineOption({ labels, values }, title, subtitle, { tipNames =
 			axisLabel: { fontFamily: FONT, color: SUBTEXT },
 			splitLine: SPLIT_LINE
 		},
-		series: [
-			{
-				type: 'line',
-				data: values,
-				smooth: true,
-				symbol: 'circle',
-				symbolSize: 6,
-				// 선은 Stretch Limo, 점은 Orchid Tint + 윤곽선, 면은 불투명 Orchid Tint(그라데이션·투명도 없음)
-				lineStyle: { color: TEXT, width: 2 },
-				itemStyle: { color: ACCENT, borderColor: OUTLINE, borderWidth: 1 },
-				areaStyle: { color: ACCENT, opacity: 1 },
-				emphasis: NO_EMPHASIS,
-				...lonePoint(values, 'right', countTip)
-			}
-		]
+		series
 	};
 }
 
 // 세로 막대 (주/월별 선곡 수 등 시계열 카운트). tipNames: 툴팁의 이름(timeTooltip).
+// 마지막 버킷이 진행 중이면 그 막대만 흰 안쪽에 점선 윤곽이다(timelineOption 처럼, 덜 센 값이라).
 export function countBarOption({ labels, values }, title, subtitle, { tipNames = null } = {}) {
+	const running = runningIndex(labels, values);
+	const data =
+		running < 0
+			? values
+			: values.map((v, i) => (i === running ? { value: v, itemStyle: RUNNING_BAR } : v));
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
@@ -339,7 +400,7 @@ export function countBarOption({ labels, values }, title, subtitle, { tipNames =
 		series: [
 			{
 				type: 'bar',
-				data: values,
+				data,
 				barMaxWidth: COLUMN_MAX,
 				itemStyle: {
 					color: ACCENT,
