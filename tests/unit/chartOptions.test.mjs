@@ -109,6 +109,27 @@ test('the diversity chart keeps its 0~1 data but reads in %, as the tiles above 
 	assert.deepEqual(option.series[0].data, [0.8, 0.7, 0.9, 0.6]);
 });
 
+test('a two-line diversity subtitle moves the legend and the plot down by one line', () => {
+	const view = '2026-03-02 ~ 2026-06-19 · 가상일+견습 · 시대 미상 · 신청곡 제외';
+	const one = diversityLineOption(
+		labels,
+		series,
+		'월별 다양성 추이',
+		`${view} · 0%=편중 · 100%=고름`
+	);
+	assert.equal(one.legend.top, 66);
+	assert.equal(one.grid.top, 104);
+	const two = diversityLineOption(
+		labels,
+		series,
+		'월별 다양성 추이',
+		`${view}\n0%=편중 · 100%=고름`
+	);
+	assert.equal(two.title.subtext, `${view}\n0%=편중 · 100%=고름`);
+	assert.equal(two.legend.top, 78);
+	assert.equal(two.grid.top, 116);
+});
+
 test('without a subtitle the diversity legend stays right under the title', () => {
 	const option = diversityLineOption(labels, series, '월별 다양성 추이', '');
 	assert.equal(option.legend.top, 34);

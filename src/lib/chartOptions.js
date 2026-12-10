@@ -358,12 +358,14 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 	const evenness = (v) => formatEvenness(Number.isFinite(v) ? v : null);
 	// 계열의 모양 자리: s.slot 이 있으면 그것, 없으면 순서. 시대 하나만 보면 장르만 남아도 장르의 모양을 지킨다.
 	const slot = (s, i) => (Number.isInteger(s.slot) ? s.slot : i);
+	// 부제가 '\n' 으로 두 줄이면(보기 · 척도) 둘째 줄부터 한 줄마다 범례와 그래프를 12px 내린다(horizontalBarOption 과 같다).
+	const extra = subtitle ? 12 * (subtitle.split('\n').length - 1) : 0;
 	return {
 		title: titleBlock(title, subtitle),
 		textStyle: BASE_TEXT_STYLE,
 		color: CATEGORICAL,
 		// 범례는 부제(위에서 약 45~62px) 밑에 둔다. 48 이면 부제 위에 겹친다.
-		grid: { left: 8, right: 16, top: subtitle ? 104 : 72, bottom: 24, containLabel: true },
+		grid: { left: 8, right: 16, top: subtitle ? 104 + extra : 72, bottom: 24, containLabel: true },
 		tooltip: {
 			trigger: 'axis',
 			axisPointer: LINE_POINTER,
@@ -371,7 +373,7 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 			...timeTooltip(evenness, tipNames, true)
 		},
 		legend: {
-			top: subtitle ? 66 : 34,
+			top: subtitle ? 66 + extra : 34,
 			inactiveColor: GRID,
 			inactiveBorderColor: GRID,
 			itemStyle: { borderColor: OUTLINE, borderWidth: 1 },

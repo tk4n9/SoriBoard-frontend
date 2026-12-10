@@ -1634,6 +1634,7 @@
 	$: diversityGapNote =
 		diversity && gapNote(diversity.filters?.bucket ?? diversityBucket, diversity.timeline.labels);
 	// 부제는 다른 차트처럼 보기(기간 · 지기)를 먼저 말한다. 척도의 긴 풀이는 카드 위의 kpi-note 가 보인다.
+	// 척도는 둘째 줄에: 한 줄이면 1024px 의 두 칸 차트에서 긴 보기(직접 지정 · 견습 · 시대 · 신청곡)가 양 끝이 잘린다.
 	$: diversityOpt =
 		diversity &&
 		diversityLineOption(
@@ -1646,7 +1647,7 @@
 				{ name: '장르 다양성', values: diversity.timeline.genre_evenness, slot: 1 }
 			],
 			`${bucketLabel} 다양성 추이`,
-			`${viewLabel} · 0%=편중 · 100%=고름`,
+			`${viewLabel}\n0%=편중 · 100%=고름`,
 			{ tipNames: diversityTipNames }
 		);
 	// 다양성 추이: 차트의 data(PNG·CSV 저장의 빈 데이터 판단용). 시대 하나만 보면 시대 계열이 없으니 장르로.
