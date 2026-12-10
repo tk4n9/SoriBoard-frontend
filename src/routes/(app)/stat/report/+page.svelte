@@ -308,31 +308,8 @@
 				previousClubComposersFailed = true;
 			});
 	}
-	// 독주자·지휘자·오케스트라 상위 10 의 '첫 선곡'(작곡가·곡과 같다): 이 학기에 클럽에서 처음 튼 연주자·지휘자·
-	// 오케스트라(stats/firsts 의 kind=player·conductor·orchestra, 이 보기의 지기·견습 포함). 지난 학기 칸이 있을 때만
-	// (previous) 이 학기 것만 부른다(compared 에 넣으면 쓰지 않을 지난 학기 것까지 부른다). 실패하면 조용히 둔다:
-	// 표는 '없음' 그대로이고 오류 줄도 지난 학기 줄(previousFailed)도 없다.
-	const FIRST_PERFORMER_KINDS = {
-		soloists: 'player',
-		conductors: 'conductor',
-		orchestras: 'orchestra'
-	};
-	/** @type {Record<string, any>} */
-	let firstPerformers = {};
-	function loadFirstPerformers(gen) {
-		for (const [key, kind] of Object.entries(FIRST_PERFORMER_KINDS)) {
-			getJson('firsts', thisPeriod(), { kind }, abort.signal)
-				.then((result) => {
-					if (gen === generation) firstPerformers[key] = result;
-				})
-				.catch((e) => {
-					if (gen !== generation) return;
-					console.error(`학기 결산 로딩 실패 (처음 튼 ${kind})`, e);
-				});
-		}
-	}
 	const CLUB_UNITS = { total_plays: '곡', sessions: '타임', requested: '곡' };
-	// 요약·상위 10·시대·장르·처음 튼 작곡가·곡은 지난 학기와 견준다(지난 학기가 없으면 previous 는 null).
+	// 요약·상위 10·시대·장르·처음 튼 목록은 지난 학기와 견준다(지난 학기가 없으면 previous 는 null).
 	// 지난 학기는 previousExtra 로 부른다(상위 10 은 지난 학기의 목록 모두, 아래 compared).
 	// 지난 학기만 실패하면 이 학기만으로 그리고, KPI 칸 아래 줄(previousFailed)이 그렇다고 알린다.
 	// 그 줄의 '다시 시도'(retryPrevious)는 실패한 카드의 지난 학기 쪽만 다시 부른다.
@@ -370,7 +347,11 @@
 		// 선곡 다양성·시대·장르별 분포는 summary 를, 월별 선곡은 달마다 센 timeline 을 쓴다.
 		diversity: ['diversity', { bucket: 'month' }],
 		firstComposers: ['firsts', { kind: 'composer' }],
-		firstWorks: ['firsts', { kind: 'work' }]
+		firstWorks: ['firsts', { kind: 'work' }],
+		// 처음 튼 연주자·지휘자·오케스트라: 제 카드와 독주자·지휘자·오케스트라 상위 10 의 '첫 선곡'이 쓴다.
+		firstPlayers: ['firsts', { kind: 'player' }],
+		firstConductors: ['firsts', { kind: 'conductor' }],
+		firstOrchestras: ['firsts', { kind: 'orchestra' }]
 	};
 	const cardRequests = Object.fromEntries(
 		Object.keys(compared).map((key) => [key, (signal) => withPrevious(signal, ...compared[key])])
@@ -390,10 +371,16 @@
 	$: firstWorks = data.firstWorks?.current;
 	$: previousFirstComposers = data.firstComposers?.previous;
 	$: previousFirstWorks = data.firstWorks?.previous;
+	// 처음 튼 연주자·지휘자·오케스트라도 같다(stats/firsts 의 kind=player·conductor·orchestra).
+	$: firstPlayers = data.firstPlayers?.current;
+	$: firstConductors = data.firstConductors?.current;
+	$: firstOrchestras = data.firstOrchestras?.current;
+	$: previousFirstPlayers = data.firstPlayers?.previous;
+	$: previousFirstConductors = data.firstConductors?.previous;
+	$: previousFirstOrchestras = data.firstOrchestras?.previous;
 	// 상위 10 은 이 학기의 목록 앞 10 행을 그리고, 지난 학기의 목록 모두와 견준 칸을 붙인다(rankChangeTable 의
 	// limit 은 Infinity: 목록에 없는 행은 '100위 밖'이 아니라 '없음'이다). 표와 이름 링크는 같은 10 행이다.
-	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 학기에 처음 튼 행을 '첫 선곡'으로 적는다
-	// (독주자·지휘자·오케스트라의 목록은 firstPerformers).
+	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 학기에 처음 튼 행을 '첫 선곡'으로 적는다.
 	$: composers = topOf(data.composers?.current, TOP);
 	$: soloists = topOf(data.soloists?.current, TOP);
 	$: works = topOf(data.works?.current, TOP);
@@ -537,7 +524,6 @@
 		clubComposersError = '';
 		previousClubComposers = null;
 		previousClubComposersFailed = false;
-		firstPerformers = {};
 		// 개인에서 지기를 고르지 않았으면 부르지 않는다(카드 대신 안내 문구).
 		if (scope === 'individual' && !userId) return;
 		// 아직 시작하지 않은 학기면 요약만 먼저 묻는다: 선곡이 0 이면(빈 결산은 요약만 읽는다) 다른 카드는 묻지
@@ -549,7 +535,6 @@
 				else for (const key of rest) loadCard(key, gen);
 			});
 		} else for (const key of CARD_KEYS) loadCard(key, gen);
-		if (previous) loadFirstPerformers(gen);
 		if (scope === 'individual') {
 			// 시작 전인 학기의 빈 말은 클럽 수를 쓰지 않으므로 묻지 않는다(지난 학기와 같은 시험).
 			if (!semesterUpcoming(semester, today)) loadClubSummary(gen);
@@ -939,7 +924,7 @@
 						data.soloists.previous,
 						'연주자',
 						Infinity,
-						firstIdSet(firstPerformers.soloists)
+						firstIdSet(firstPlayers)
 					)
 				: null,
 			links: performerLinksOf('soloists', soloists, semesterId, linkMember),
@@ -971,7 +956,7 @@
 						data.conductors.previous,
 						'지휘자',
 						Infinity,
-						firstIdSet(firstPerformers.conductors)
+						firstIdSet(firstConductors)
 					)
 				: null,
 			links: performerLinksOf('conductors', conductors, semesterId, linkMember),
@@ -990,7 +975,7 @@
 						data.orchestras.previous,
 						'오케스트라',
 						Infinity,
-						firstIdSet(firstPerformers.orchestras)
+						firstIdSet(firstOrchestras)
 					)
 				: null,
 			links: performerLinksOf('orchestras', orchestras, semesterId, linkMember),
@@ -1203,41 +1188,72 @@
 		diversityTile('genres', diversity?.genre, previousDiversity?.genre)
 	];
 
-	// 처음 튼 작곡가·곡: 클럽 전체에서 처음 튼 날이 이 학기인 것. 부제는 그 개수와, 지난 학기의
-	// 같은 목록(before)을 받았으면 그 개수(통계의 부제처럼 '… 18곡 · 지난 학기 12곡').
-	// 카드마다 '많이 튼 순'(통계와 같다): 눌리면(sorted) 표와 링크를 횟수가 많은 것부터의 같은 목록에서
+	// 처음 튼 작곡가·곡·연주자·지휘자·오케스트라: 클럽 전체에서 처음 튼 날이 이 학기인 것. 부제는 그 개수와,
+	// 지난 학기의 같은 목록(before)을 받았으면 그 개수(통계의 부제처럼 '… 18곡 · 지난 학기 12곡').
+	// 작곡가·곡 카드는 '많이 튼 순'(통계와 같다): 눌리면(sorted) 표와 링크를 횟수가 많은 것부터의 같은 목록에서
 	// 만들고, 부제 끝에 ' · 많이 튼 순' 을 붙인다. CSV 저장은 card.table 을 읽으므로 보이는 순서 그대로다.
-	const firstsCard = (key, title, firsts, before, nameHeader, unit, semesterId, sorted, member) => {
+	// 연주자·지휘자·오케스트라는 통계처럼 그 단추가 없다: 받은 순서(처음 튼 날, 이름 순) 그대로다.
+	// stats/firsts 의 kind 마다: 이름 링크, 표기 정리의 종류(곡은 작품 번호가 같은 곡, kind=music)와 표 아래 줄의
+	// 행 수·머리말(곡은 이름이 길어 2곡까지), 많이 튼 순 단추. 연주자·지휘자·오케스트라의 이름은 상위 10 처럼
+	// 이 학기에 그 대상을 튼 선곡 기록으로 간다(card: DRILL_CARDS 의 카드).
+	const firstsKind = (card) => ({
+		links: (shown, semesterId, member) => performerLinksOf(card, shown, semesterId, member),
+		spellingKind: SPLIT_KINDS[card],
+		spellingMax: 3,
+		spellingLead: FIRST_SPELLING_LEAD,
+		sortable: false
+	});
+	const FIRSTS_KINDS = {
+		composer: {
+			links: (shown, semesterId, member) =>
+				linksOf(shown, semesterId, firstsByCount.firstComposers, firstsByCount.firstWorks, member),
+			spellingKind: 'composer',
+			spellingMax: 3,
+			spellingLead: FIRST_SPELLING_LEAD,
+			sortable: true
+		},
+		work: {
+			links: workLinksOf,
+			spellingKind: 'music',
+			spellingMax: 2,
+			spellingLead: FIRST_MUSIC_LEAD,
+			sortable: true
+		},
+		player: firstsKind('soloists'),
+		conductor: firstsKind('conductors'),
+		orchestra: firstsKind('orchestras')
+	};
+	const firstsCard = (
+		key,
+		kind,
+		title,
+		firsts,
+		before,
+		nameHeader,
+		unit,
+		semesterId,
+		sorted,
+		member
+	) => {
+		const spec = FIRSTS_KINDS[kind];
 		const shown = sorted ? byCount(firsts) : firsts;
 		return {
 			key,
 			title,
+			unit,
+			sortable: spec.sortable,
 			sorted,
 			shown,
-			// 표기 정리의 종류: 처음 튼 곡은 작품 번호가 같은 곡(kind=music)
-			spellingKind: nameHeader === '작곡가' ? 'composer' : 'music',
+			spellingKind: spec.spellingKind,
+			spellingMax: spec.spellingMax,
+			spellingLead: spec.spellingLead,
 			table: shown?.items.length ? firstsTable(shown, nameHeader) : null,
-			links:
-				nameHeader === '작곡가'
-					? linksOf(
-							shown,
-							semesterId,
-							firstsByCount.firstComposers,
-							firstsByCount.firstWorks,
-							member
-						)
-					: workLinksOf(shown, semesterId, member),
+			links: spec.links(shown, semesterId, member),
 			// 처음 튼 날마다: 그 날 처음 튼 선곡(지기 없이, statFirsts.js 의 firstDayHref). 보이는 순서의 행마다.
 			cellLinks: {
 				1: {
 					hrefs: shown
-						? shown.items.map((item) =>
-								firstDayHref(
-									nameHeader === '작곡가' ? 'composer' : 'work',
-									item.id,
-									item.first_played
-								)
-							)
+						? shown.items.map((item) => firstDayHref(kind, item.id, item.first_played))
 						: [],
 					title: '이 날 처음 튼 선곡 보기'
 				}
@@ -1282,6 +1298,7 @@
 	$: firstsCards = [
 		firstsCard(
 			'firstComposers',
+			'composer',
 			'처음 튼 작곡가',
 			firstComposers,
 			previousEmpty ? null : previousFirstComposers,
@@ -1293,6 +1310,7 @@
 		),
 		firstsCard(
 			'firstWorks',
+			'work',
 			'처음 튼 곡',
 			firstWorks,
 			previousEmpty ? null : previousFirstWorks,
@@ -1301,26 +1319,55 @@
 			semesterId,
 			firstsByCount.firstWorks,
 			linkMember
+		),
+		firstsCard(
+			'firstPlayers',
+			'player',
+			'처음 튼 연주자',
+			firstPlayers,
+			previousEmpty ? null : previousFirstPlayers,
+			'연주자',
+			'명',
+			semesterId,
+			false,
+			linkMember
+		),
+		firstsCard(
+			'firstConductors',
+			'conductor',
+			'처음 튼 지휘자',
+			firstConductors,
+			previousEmpty ? null : previousFirstConductors,
+			'지휘자',
+			'명',
+			semesterId,
+			false,
+			linkMember
+		),
+		firstsCard(
+			'firstOrchestras',
+			'orchestra',
+			'처음 튼 오케스트라',
+			firstOrchestras,
+			previousEmpty ? null : previousFirstOrchestras,
+			'오케스트라',
+			'곳',
+			semesterId,
+			false,
+			linkMember
 		)
 	];
-	// 처음 튼 작곡가·곡의 표 아래 줄(통계와 같다): 다른 표기(곡은 작품 번호가 같은 곡)가 먼저 튼 적이 있을 수
-	// 있는 행을 보이는 순서대로, 작곡가는 3명, 곡은 이름이 길어 2곡까지. 표기 정리를 못 받았으면 ''.
+	// 처음 튼 목록의 표 아래 줄(통계와 같다): 다른 표기(곡은 작품 번호가 같은 곡)가 먼저 튼 적이 있을 수
+	// 있는 행을 보이는 순서대로, 곡은 이름이 길어 2곡까지, 다른 것은 3까지. 표기 정리를 못 받았으면 ''.
 	$: firstsSpelling = Object.fromEntries(
 		firstsCards.map((card) => [
 			card.key,
-			card.spellingKind === 'music'
-				? firstSpellingNote(
-						firstSpellingSplits(duplicates.music, card.shown),
-						2,
-						FIRST_MUSIC_LEAD,
-						'곡'
-					)
-				: firstSpellingNote(
-						firstSpellingSplits(duplicates.composer, card.shown),
-						3,
-						FIRST_SPELLING_LEAD,
-						'명'
-					)
+			firstSpellingNote(
+				firstSpellingSplits(duplicates[card.spellingKind], card.shown),
+				card.spellingMax,
+				card.spellingLead,
+				card.unit
+			)
 		])
 	);
 
@@ -1411,7 +1458,10 @@
 		['diversity', '선곡 다양성'],
 		['diversity', '월별 선곡'],
 		['firstComposers', '처음 튼 작곡가'],
-		['firstWorks', '처음 튼 곡']
+		['firstWorks', '처음 튼 곡'],
+		['firstPlayers', '처음 튼 연주자'],
+		['firstConductors', '처음 튼 지휘자'],
+		['firstOrchestras', '처음 튼 오케스트라']
 	];
 	// 실패한 카드의 이름(불러오는 동안은 비어 있다, 로드 상태와 같은 카드). 둘 이상이면 '모두 다시 시도' 줄을
 	// 보인다(하나면 카드의 단추로 족하다, 통계와 같다). 선곡이 없는 학기면 카드가 없으므로 두지 않는다.
@@ -1922,8 +1972,8 @@
 
 				{#each firstsCards as card}
 					<section class="card wide breakable" tabindex="-1" aria-labelledby={`report-${card.key}`}>
-						<!-- 표가 보일 때만(불러오는 중·실패·빈 카드에는 없다). 인쇄에서는 숨고 부제가 순서를 밝힌다 -->
-						{#if !loading[card.key] && !errors[card.key] && card.table}
+						<!-- 작곡가·곡의 표가 보일 때만(불러오는 중·실패·빈 카드에는 없다). 인쇄에서는 숨고 부제가 순서를 밝힌다 -->
+						{#if card.sortable && !loading[card.key] && !errors[card.key] && card.table}
 							<button
 								class="tool-btn sort-btn"
 								class:active={card.sorted}
