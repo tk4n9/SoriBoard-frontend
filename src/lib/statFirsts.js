@@ -2,6 +2,7 @@
 
 import { CURRENT, ALL, CUSTOM, isIsoDate } from './statPeriod.js';
 import { historyHref } from './playHistory.js';
+import { DRILL_CARDS } from './statDrill.js';
 
 // 기간의 시작이 있는가. stats/firsts 는 시작(start)이 있을 때만 '그 뒤에 처음 튼 것'으로 거르고,
 // 없으면 지금까지 튼 모든 작곡가·곡을 준다. 그래서 시작이 없는 보기(전체 기간, 시작을 비운 직접 지정)는
@@ -59,7 +60,18 @@ export function byCount(firsts) {
 	return { ...firsts, items: [...firsts.items].sort((a, b) => b.count - a.count) };
 }
 
-// 표의 처음 튼 날 → 그 하루, 그 작곡가(composer_id)나 곡(music_id)의 선곡 기록(kind: 'composer' | 'work').
+// stats/firsts 의 kind → 선곡 기록의 id 파라미터. 연주자·지휘자·오케스트라는 drill-down 과 같다(DRILL_CARDS).
+/** @type {Record<string, string>} */
+const FIRST_DAY_PARAMS = {
+	composer: 'composer_id',
+	work: 'music_id',
+	player: DRILL_CARDS.soloists.param,
+	conductor: DRILL_CARDS.conductors.param,
+	orchestra: DRILL_CARDS.orchestras.param
+};
+
+// 표의 처음 튼 날 → 그 하루, 그 작곡가(composer_id)·곡(music_id)·연주자(player_id)·지휘자(conductor_id)·
+// 오케스트라(orchestra_id)의 선곡 기록(kind: 'composer' | 'work' | 'player' | 'conductor' | 'orchestra').
 // 처음 튼 날은 클럽 전체의 첫 선곡일이라 지기를 두면 그 선곡이 빠질 수 있으므로, 지기 없이(전체) 연다.
 // kind 를 모르거나 id 가 양의 정수가 아니거나 날짜가 YYYY-MM-DD 가 아니면 null(글자 그대로).
 /**
@@ -69,7 +81,9 @@ export function byCount(firsts) {
  * @returns {string | null}
  */
 export function firstDayHref(kind, id, date) {
-	const param = kind === 'composer' ? 'composer_id' : kind === 'work' ? 'music_id' : null;
+	const param = Object.prototype.hasOwnProperty.call(FIRST_DAY_PARAMS, kind)
+		? FIRST_DAY_PARAMS[kind]
+		: null;
 	if (!param || !Number.isSafeInteger(id) || Number(id) <= 0) return null;
 	if (typeof date !== 'string' || !isIsoDate(date)) return null;
 	return historyHref({

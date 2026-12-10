@@ -166,8 +166,30 @@ test('a 처음 튼 날 opens that one day of the composer or piece in 선곡 기
 	}
 });
 
+test('a 처음 튼 날 opens that one day of the 연주자, 지휘자 or 오케스트라, with every 지기', () => {
+	for (const [kind, param] of [
+		['player', 'player_id'],
+		['conductor', 'conductor_id'],
+		['orchestra', 'orchestra_id']
+	]) {
+		const url = new URL(firstDayHref(kind, 20, '2026-03-12'), 'http://x');
+		assert.equal(url.pathname, '/stat/history', kind);
+		assert.deepEqual(
+			Object.fromEntries(url.searchParams),
+			{ start: '2026-03-12', end: '2026-03-12', [param]: '20' },
+			kind
+		);
+		for (const key of ['user_id', 'include_mentees', 'q']) {
+			assert.equal(url.searchParams.has(key), false, `${kind} ${key}`);
+		}
+		assert.deepEqual(readHistoryQuery(url.searchParams).targets, [{ param, id: '20' }], kind);
+	}
+});
+
 test('a 처음 튼 날 without a known kind, a positive id or a YYYY-MM-DD date stays text', () => {
-	assert.equal(firstDayHref('player', 20, '2026-03-12'), null);
+	for (const kind of ['soloist', '', 'toString', '__proto__']) {
+		assert.equal(firstDayHref(kind, 20, '2026-03-12'), null, kind);
+	}
 	for (const id of [0, -1, 1.5, '20', null, undefined, NaN, Number.MAX_SAFE_INTEGER + 1]) {
 		assert.equal(firstDayHref('work', id, '2026-03-12'), null, String(id));
 	}
