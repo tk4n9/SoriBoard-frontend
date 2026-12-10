@@ -327,9 +327,10 @@
 		timeline: (signal) => getJson('timeline', { bucket: timelineBucket }, true, signal),
 		diversity: (signal) => getJson('diversity', { bucket: diversityBucket }, true, signal),
 		works: (signal) => getJson('works', { limit: WORKS_LIMIT }, true, signal),
-		// 개인 범위만: 지기를 뺀 같은 기간 클럽 전체의 작곡가. 취향 카드가 지기의 작곡가(위 composers)와 견준다.
+		// 개인 범위만: 지기를 뺀 같은 기간 클럽 전체의 작곡가 모두(limit=all). 취향 카드가 지기의 작곡가(위
+		// composers)와 견준다: 상위 100에서 자르면 클럽이 드물게 튼 작곡가(지기의 취향)를 견주지 못한다.
 		clubComposers: (signal) =>
-			scope === 'individual' ? getJson('composers', { limit: WORKS_LIMIT }, false, signal) : null,
+			scope === 'individual' ? getJson('composers', { limit: 'all' }, false, signal) : null,
 		// 시작이 없는 기간이면 firsts 는 지금까지 튼 모든 것을 주므로 부르지 않는다(null, statFirsts.js).
 		firstComposers: (signal) =>
 			hasFirsts() ? getJson('firsts', { kind: 'composer' }, true, signal) : null,

@@ -1,6 +1,6 @@
 // 통계 개인 범위의 '취향' 카드: 이 지기가 클럽보다 눈에 띄게 많이 튼 작곡가.
 // 같은 기간의 stats/composers 응답 두 개(많이 튼 작곡가 카드가 부르는 지기의 것과, 지기를 뺀 클럽 전체의 것)를
-// 견준다. 둘 다 백엔드의 상한(WORKS_LIMIT, 100)까지 부른다.
+// 견준다. 지기의 것은 백엔드의 상한(WORKS_LIMIT, 100)까지, 클럽의 것은 모두(limit=all) 부른다.
 // 배율 = (지기의 선곡 / 지기의 전체 선곡) ÷ (클럽의 선곡 / 클럽의 전체 선곡).
 import { formatCount, formatShare, competitionRanks } from './statTable.js';
 import { WORKS_LIMIT, drillItemIndex } from './statDrill.js';
@@ -31,7 +31,8 @@ const roundRatio = (ratio) => Math.round(ratio * 10) / 10;
 export const formatRatio = (ratio) => `${roundRatio(ratio).toFixed(1)}배`;
 
 // 지기의 응답과 클럽의 응답 → 취향 카드의 봉투. 배율이 높은 순, 같으면 지기가 많이 튼 순, 이름 순.
-// 클럽의 목록(상위 WORKS_LIMIT 명)에 없는 작곡가는 견줄 수 없으므로 빼고 skipped 로 센다.
+// 클럽의 목록은 모두(limit=all)라 지기가 같은 보기에서 튼 작곡가를 다 담는다. 그래도 목록에 없는 작곡가(어긋난
+// 데이터)는 견줄 수 없으므로 빼고 skipped 로 센다.
 /**
  * @param {Envelope} mine
  * @param {Envelope} club
@@ -216,5 +217,5 @@ export function tasteDrillIndex(view, composers, index) {
  */
 export function tasteNote(view) {
 	if (!view || !(view.skipped > 0)) return '';
-	return `클럽 상위 ${WORKS_LIMIT}명에 없는 작곡가 ${view.skipped}명은 견주지 않았습니다`;
+	return `클럽 목록에 없는 작곡가 ${view.skipped}명은 견주지 않았습니다`;
 }

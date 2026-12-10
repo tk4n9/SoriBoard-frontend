@@ -270,7 +270,7 @@
 				console.error(`학기 결산 로딩 실패 (${what} 요약)`, e);
 			});
 	}
-	// 취향(개인만, 통계와 같다): 지기를 뺀 같은 학기 클럽 전체의 작곡가 상위 100(지기 파라미터 없이, askClub 처럼).
+	// 취향(개인만, 통계와 같다): 지기를 뺀 같은 학기 클럽 전체의 작곡가 모두(limit=all, 지기 파라미터 없이, askClub 처럼).
 	// 지기의 작곡가(많이 튼 작곡가의 응답, 상위 100)를 받은 뒤에, 그중 TASTE_MIN_PLAYS 번 이상 튼 작곡가가
 	// 있을 때만 부른다: 없으면 클럽과 견줄 행이 없어 카드는 묻지 않고 TASTE_EMPTY 를 쓴다(빈 학기도 그렇다).
 	let clubComposers = null;
@@ -278,7 +278,7 @@
 	const tasteCandidates = (mine) => !!mine?.items.some((item) => item.count >= TASTE_MIN_PLAYS);
 	function loadClubComposers(gen) {
 		clubComposersError = '';
-		const params = new URLSearchParams({ semester_id: String(semester.id), ...top100 });
+		const params = new URLSearchParams({ semester_id: String(semester.id), ...allRows });
 		cachedJson('composers', params, abort.signal)
 			.then((result) => {
 				if (gen === generation) clubComposers = result;

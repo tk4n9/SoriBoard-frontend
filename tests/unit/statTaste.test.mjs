@@ -121,7 +121,40 @@ test('composers missing from the club list are skipped and counted', () => {
 	const view = tasteComposers(mine, club);
 	assert.deepEqual(view.labels, ['가상 가']);
 	assert.equal(view.skipped, 1);
-	assert.equal(tasteNote(view), `클럽 상위 ${WORKS_LIMIT}명에 없는 작곡가 1명은 견주지 않았습니다`);
+	assert.equal(tasteNote(view), '클럽 목록에 없는 작곡가 1명은 견주지 않았습니다');
+});
+
+// 클럽 130명, 백엔드의 _top_by 처럼 횟수가 많은 순·이름 순. 91–130위는 모두 3번(동점)이라 상위 100에서 자르면
+// 가상작곡가120 은 이름만으로 잘린다. 지기(40번)는 그 작곡가를 클럽이 튼 3번 모두 틀었다.
+const bigClubItems = Array.from({ length: 130 }, (_, i) => ({
+	id: i + 1,
+	name: `가상작곡가${String(i + 1).padStart(3, '0')}`,
+	count: i + 1 <= 90 ? Math.max(4, 63 - i) : 3
+}));
+const bigClubTotal = bigClubItems.reduce((sum, item) => sum + item.count, 0);
+const rareMine = envelope(40, [
+	[1, '가상작곡가001', 20],
+	[2, '가상작곡가002', 17],
+	[120, '가상작곡가120', 3]
+]);
+
+test('the whole club list compares a composer the club rarely plays', () => {
+	assert.equal(bigClubTotal, 2250);
+	const view = tasteComposers(rareMine, { total_plays: bigClubTotal, items: bigClubItems });
+	assert.deepEqual(view.labels, ['가상작곡가120', '가상작곡가001', '가상작곡가002']);
+	assert.equal(formatRatio(view.items[0].ratio), '56.3배');
+	assert.equal(view.skipped, 0);
+	assert.equal(tasteNote(view), '');
+});
+
+test('a club list cut at 100 rows drops that composer (why the club list is asked whole)', () => {
+	const view = tasteComposers(rareMine, {
+		total_plays: bigClubTotal,
+		items: bigClubItems.slice(0, WORKS_LIMIT)
+	});
+	assert.deepEqual(view.labels, ['가상작곡가001', '가상작곡가002']);
+	assert.equal(view.skipped, 1);
+	assert.equal(tasteNote(view), '클럽 목록에 없는 작곡가 1명은 견주지 않았습니다');
 });
 
 test('no plays by the 지기 gives an empty card with no note', () => {
@@ -151,7 +184,7 @@ test('an empty card says why in its placeholder, not in the note', () => {
 test('an empty card with skipped composers keeps the skipped note', () => {
 	const view = tasteComposers(envelope(10, [[9, '가상 없음', 5]]), club);
 	assert.deepEqual(view.labels, []);
-	assert.equal(tasteNote(view), `클럽 상위 ${WORKS_LIMIT}명에 없는 작곡가 1명은 견주지 않았습니다`);
+	assert.equal(tasteNote(view), '클럽 목록에 없는 작곡가 1명은 견주지 않았습니다');
 });
 
 test('no note before the card has loaded', () => {
