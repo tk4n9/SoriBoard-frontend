@@ -473,6 +473,27 @@ test('table sorts drop malformed entries and keep the rest', () => {
 	});
 });
 
+test('table sorts keep the 처음 튼 연주자·지휘자·오케스트라 cards under snake_case keys', () => {
+	const read = sorts('sort=first_players:횟수:desc,first_orchestras:처음 튼 날:asc');
+	assert.deepEqual(read, { first_players: DESC('횟수'), first_orchestras: ASC('처음 튼 날') });
+	const params = new URLSearchParams();
+	writeTableSorts(params, { ...read, first_conductors: DESC('지휘자') });
+	assert.equal(
+		params.get('sort'),
+		'first_conductors:지휘자:desc,first_orchestras:처음 튼 날:asc,first_players:횟수:desc'
+	);
+	assert.deepEqual(sorts(params.toString()), {
+		first_players: DESC('횟수'),
+		first_conductors: DESC('지휘자'),
+		first_orchestras: ASC('처음 튼 날')
+	});
+	// 카드 이름은 소문자와 _ 만 읽고 쓴다: camelCase 는 버린다.
+	assert.deepEqual(sorts('sort=firstPlayers:횟수:desc'), {});
+	const camel = new URLSearchParams();
+	writeTableSorts(camel, { firstPlayers: DESC('횟수') });
+	assert.equal(camel.get('sort'), null);
+});
+
 test('table sorts read a card given twice as its later entry', () => {
 	assert.deepEqual(sorts('sort=works:마지막:asc,works:곡:desc'), { works: DESC('곡') });
 	assert.deepEqual(sorts('sort=works:마지막:asc,works:곡:up'), { works: ASC('마지막') });

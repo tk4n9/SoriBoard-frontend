@@ -5,7 +5,7 @@
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
 	import { downloadName } from '$lib/statFileName.js';
 
-	// 차트 없이 표만 있는 통계 카드(처음 튼 작곡가·곡). 모양·문구·단추는 ChartCard 와 같다.
+	// 차트 없이 표만 있는 통계 카드(처음 튼 작곡가·곡·연주자·지휘자·오케스트라). 모양·문구·단추는 ChartCard 와 같다.
 	export let title = '';
 	export let subtitle = ''; // 표의 부제이자 설명(DataTable)
 	/** @type {import('$lib/statTable.js').Table | null} */
@@ -25,6 +25,13 @@
 	// 눌렸는지는 sorted 로 알리고(bind:sorted), 행을 그 순서로 주는 것은 부르는 쪽이다(table, links).
 	export let sortLabel = '';
 	export let sorted = false;
+	// 머리줄의 열 이름으로 정렬한다(DataTable 의 sortable, 처음 튼 연주자·지휘자·오케스트라). sortLabel 이 있는
+	// 카드는 제 단추로 정렬하므로 이것을 켜지 않는다.
+	export let sortable = false;
+	// 머리줄 정렬(DataTable): 다시 불러와 표가 잠시 사라져도 남는다. 페이지가 bind:tableSort 로 받아
+	// URL에 둘 수 있다(통계의 sort, ChartCard 의 tableSort 와 같다).
+	/** @type {{ name: string, direction: import('$lib/tableSort.js').SortDirection } | null} */
+	export let tableSort = null;
 	export let headingLevel = 2; // 화면 낭독기만 읽는 카드 제목의 수준(h2, 페이지의 소제목 아래면 3)
 	// 표가 보이는 동안 카드 아래에 붙는 한 줄(ChartCard 의 note·noteLink 와 같다). 비우면 없다.
 	export let note = '';
@@ -100,7 +107,8 @@
 				{links}
 				{cellLinks}
 				fit
-				sortable={false}
+				{sortable}
+				bind:sort={tableSort}
 			/>
 		{/if}
 	</div>

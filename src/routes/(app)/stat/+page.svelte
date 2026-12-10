@@ -189,7 +189,8 @@
 	let allTables = readTableView($page.url.searchParams);
 	// 표의 정렬(차트 카드의 표로 보기와 drill-down 패널, DataTable)도 URL의 sort 에 둔다(statQuery.js, 작곡가 페이지와 같다):
 	// 행의 링크로 나갔다가 뒤로 와도, 다시 불러오거나 링크로 열어도 같은 정렬이다. 카드 이름은 composers·soloists·
-	// conductors·orchestras·eras·genres·timeline·works·taste·counts(선곡 수)·diversity(다양성 추이), 패널은 drill.
+	// conductors·orchestras·eras·genres·timeline·works·taste·counts(선곡 수)·diversity(다양성 추이), 표 카드는
+	// first_players·first_conductors·first_orchestras(처음 튼 연주자·지휘자·오케스트라), 패널은 drill.
 	// 패널의 정렬은 그 대상의 것이다: 다른 막대·행을 열거나 닫으면 풀고, URL의 패널을 다시 열 때(뒤로·링크)만 남긴다.
 	// tableSortsKey 는 URL에 있는 값이다: 바뀔 때만 쓴다(처음 열 때는 쓰지 않는다).
 	let tableSorts = readTableSorts($page.url.searchParams);
@@ -2781,7 +2782,8 @@
 			</div>
 
 			<!-- 처음 튼 연주자·지휘자·오케스트라: 처음 튼 작곡가·곡과 같다(stats/firsts 의 kind=player·conductor·orchestra).
-			     표는 받은 순서(처음 튼 날, 이름 순)이고 '많이 튼 순'은 없다(횟수 머리글로 정렬한다) -->
+			     표는 받은 순서(처음 튼 날, 이름 순)로 열리고, '많이 튼 순' 단추 대신 머리글(연주자·처음 튼 날·횟수)로
+			     정렬한다. 정렬은 URL의 sort 에 남는다(first_players·first_conductors·first_orchestras) -->
 			<div class="section-head">
 				<h2>처음 튼 연주자·지휘자·오케스트라</h2>
 			</div>
@@ -2805,6 +2807,8 @@
 					error={errors.firstPlayers}
 					retry={() => retry('firstPlayers')}
 					{fileTag}
+					sortable
+					bind:tableSort={tableSorts.first_players}
 					emptyText={!firstsAsked
 						? '기간의 시작을 정하면 그 뒤에 처음 튼 연주자를 봅니다'
 						: firstPlayers?.items.length === 0
@@ -2830,6 +2834,8 @@
 					error={errors.firstConductors}
 					retry={() => retry('firstConductors')}
 					{fileTag}
+					sortable
+					bind:tableSort={tableSorts.first_conductors}
 					emptyText={!firstsAsked
 						? '기간의 시작을 정하면 그 뒤에 처음 튼 지휘자를 봅니다'
 						: firstConductors?.items.length === 0
@@ -2859,6 +2865,8 @@
 					error={errors.firstOrchestras}
 					retry={() => retry('firstOrchestras')}
 					{fileTag}
+					sortable
+					bind:tableSort={tableSorts.first_orchestras}
 					emptyText={!firstsAsked
 						? '기간의 시작을 정하면 그 뒤에 처음 튼 오케스트라를 봅니다'
 						: firstOrchestras?.items.length === 0
