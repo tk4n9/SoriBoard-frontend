@@ -3,14 +3,17 @@
 // 아무것도 남기지 않고, 이번 학기는 period=current 로 남긴다. 지기는 선곡 기록과 같은 키
 // (user_id, include_mentees)로 두고, 기본값(전체 지기)은 남기지 않는다. 신청곡만·신청곡 제외는 통계와 같은 키
 // (requested, statQuery.js)로 두고, 기본값(신청곡 포함)은 남기지 않는다. 요일 하나(weekday=0..6, 0 = 월 … 6 = 일)도
-// 통계와 같은 키로 두고, 기본값(모든 요일)은 남기지 않는다. 링크는 모두 그 기간·지기·신청곡·요일을 연다(학기 결산도).
+// 통계와 같은 키로 두고, 기본값(모든 요일)은 남기지 않는다. 타임 하나(slot=1..24, 3 은 3타임)도 통계와 같은 키로
+// 두고, 기본값(모든 타임)은 남기지 않는다. 링크는 모두 그 기간·지기·신청곡·요일·타임을 연다(학기 결산도).
 import { CURRENT, ALL, CUSTOM, readStatPeriod, readStatRange } from './statPeriod.js';
 import {
 	historyHref,
 	bucketHistoryLinks,
 	statHref,
 	readWeekday,
-	weekdayText
+	weekdayText,
+	readSlot,
+	slotText
 } from './playHistory.js';
 import { DRILL_CARDS, previousWorkValue, WORKS_LIMIT } from './statDrill.js';
 import { competitionRanks, formatCount, formatShare } from './statTable.js';
@@ -21,7 +24,8 @@ import {
 	statQueryHref,
 	firstsByCountHref,
 	writeStatRequested,
-	writeStatWeekday
+	writeStatWeekday,
+	writeStatSlot
 } from './statQuery.js';
 import { tableCsv } from './csvTable.js';
 import { scheduleHistoryLinks } from './statSchedule.js';
@@ -38,7 +42,7 @@ export function readComposerId(raw) {
 
 /**
  * @typedef {{ period: string, start?: string, end?: string, userId?: string | null,
- *   includeMentees?: boolean, requested?: string, weekday?: string }} ComposerPeriod
+ *   includeMentees?: boolean, requested?: string, weekday?: string, slot?: string }} ComposerPeriod
  */
 /** @type {ComposerPeriod} */
 const WHOLE = { period: ALL, start: '', end: '' };
@@ -96,9 +100,10 @@ export function writeComposerMember(params, { userId = null, includeMentees = fa
 
 // 신청곡(requested)은 기간·지기 뒤에 쓴다. 'true'·'false' 가 아니면 쓰지 않는다(신청곡 포함).
 // 요일(weekday)은 그 뒤에 쓴다(통계의 statHref 와 같은 순서). 한 자리 '0'–'6' 이 아니면 쓰지 않는다(모든 요일).
+// 타임(slot)은 요일 뒤에 쓴다(statHref 와 같다). 1–24 의 정수가 아니면 쓰지 않는다(모든 타임).
 /**
  * @param {number | string} id
- * @param {ComposerPeriod} [filter] 없으면 전체 기간·전체 지기·신청곡 포함·모든 요일
+ * @param {ComposerPeriod} [filter] 없으면 전체 기간·전체 지기·신청곡 포함·모든 요일·모든 타임
  */
 export function composerHref(id, filter = WHOLE) {
 	const params = new URLSearchParams();
@@ -106,6 +111,7 @@ export function composerHref(id, filter = WHOLE) {
 	writeComposerMember(params, filter);
 	writeStatRequested(params, filter.requested ?? '');
 	writeStatWeekday(params, filter.weekday ?? '');
+	writeStatSlot(params, filter.slot ?? '');
 	const search = params.toString();
 	return `/stat/composer/${id}${search ? `?${search}` : ''}`;
 }
@@ -138,7 +144,8 @@ export function composerMemberParams({ userId = null, includeMentees = false }) 
 		: { user_id: String(userId) };
 }
 
-// 보기가 이 작곡가의 전체 기록인가: 전체 기간(또는 날짜가 둘 다 빈 직접 지정)에 전체 지기, 신청곡 포함, 모든 요일.
+// 보기가 이 작곡가의 전체 기록인가: 전체 기간(또는 날짜가 둘 다 빈 직접 지정)에 전체 지기, 신청곡 포함, 모든 요일,
+// 모든 타임.
 /** @param {ComposerPeriod} filter */
 export function composerIsWholeRecord({
 	period,
@@ -146,12 +153,14 @@ export function composerIsWholeRecord({
 	end = '',
 	userId = null,
 	requested = '',
-	weekday = ''
+	weekday = '',
+	slot = ''
 }) {
 	return (
 		!userId &&
 		!isRequestedFilter(requested) &&
 		!readWeekday(weekday) &&
+		!readSlot(slot) &&
 		(period === ALL || (period === CUSTOM && !start && !end))
 	);
 }
@@ -187,8 +196,11 @@ const isRequestedFilter = (requested) => requested === 'true' || requested === '
 // 첫 말 바로 뒤, 신청곡 포함 수 앞에 넣고(말의 차례 '토요일에 … 신청곡을'과 같다), 0 이면 단추를 보이지 않는다.
 // 수를 모르면(불러오는 중·실패) 수 없이 단추만 보인다. 아직 시작하지 않은 학기면 그 수를 쓰지 않고 단추도 보이지
 // 않는다. 요일을 고르지 않았으면 위의 말 그대로이고 widenWeekday 가 없다(weekdayWideCount 도 쓰지 않는다).
+// 타임 하나(slot '1'–'24')로 좁혔으면 요일 뒤, '곡' 앞에 그 타임을 넣는다('이 기간에는 토요일 3타임에 이 작곡가의
+// 곡을 튼 적이 없습니다', 타임만이면 '3타임에'). 요일처럼 '아직'이라 하지 않고, 모든 수(모든 요일 포함)도 페이지가
+// 같은 타임으로 센 것이다. 넓히는 단추는 따로 없다(타임 select 가 바로 옆에 있다).
 /**
- * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean, upcoming?: boolean, requested?: string, weekday?: string }} filter
+ * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean, upcoming?: boolean, requested?: string, weekday?: string, slot?: string }} filter
  * @param {number | null | undefined} clubCount 같은 기간(지기·견습 없이) 클럽이 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 같은 지기가 견습 포함으로 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [wholeCount] 같은 지기·견습 포함으로 기간 없이 이 작곡가를 튼 선곡 수
@@ -205,7 +217,8 @@ export function composerEmptyText(
 		includeMentees = false,
 		upcoming = false,
 		requested = '',
-		weekday = ''
+		weekday = '',
+		slot = ''
 	},
 	clubCount,
 	menteeCount,
@@ -239,7 +252,10 @@ export function composerEmptyText(
 	const widenWeekday = hasDay && weekdayWideCount !== 0;
 	const showsWeekday = widenWeekday && typeof weekdayWideCount === 'number';
 	const day = weekdayText(weekday);
-	const lead = !never ? '이 기간에는 ' : narrowed || day ? '' : '아직 ';
+	const time = slotText(slot);
+	// '토요일 3타임', '토요일', '3타임'
+	const when = [day, time].filter(Boolean).join(' ');
+	const lead = !never ? '이 기간에는 ' : narrowed || when ? '' : '아직 ';
 	const what =
 		requested === 'true'
 			? '이 작곡가의 신청곡을'
@@ -247,7 +263,7 @@ export function composerEmptyText(
 				? '신청곡 말고는 이 작곡가의 곡을'
 				: '이 작곡가의 곡을';
 	const text =
-		`${lead}${userId ? '이 지기가 ' : ''}${day ? `${day}에 ` : ''}${what} 튼 적이 없습니다` +
+		`${lead}${userId ? '이 지기가 ' : ''}${when ? `${when}에 ` : ''}${what} 튼 적이 없습니다` +
 		(showsWeekday ? ` · 모든 요일 ${weekdayWideCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsRequested ? ` · 신청곡 포함 ${requestedWideCount.toLocaleString('ko-KR')}곡` : '') +
 		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '') +
@@ -286,14 +302,14 @@ export function composerPeriodName(filter, semesters) {
 	return filter.period === CURRENT ? '이번 학기' : periodTitle(filter, semesters);
 }
 
-// 같은 기간의 통계(전체 기간이면 period=all). 지기를 고르면 그 지기의 개인 보기. 신청곡·요일 필터도 잇는다.
+// 같은 기간의 통계(전체 기간이면 period=all). 지기를 고르면 그 지기의 개인 보기. 신청곡·요일·타임 필터도 잇는다.
 /** @param {ComposerPeriod} [filter] */
 export const composerStatHref = (filter = WHOLE) =>
 	statHref(composerHistoryFilter(null, [], filter));
 
 // 머리말의 학기 결산: 학기면 그 학기의, 아니면(이번 학기·전체 기간·직접 지정) 가장 최근의 시작한 학기의 결산.
 // 지기를 고르면 그 지기(와 견습 포함)의 개인 결산. 처음 튼 '많이 튼 순'(by_count)과 신청곡만·신청곡 제외
-// (requested)와 요일(weekday)을 이어 간다(결산에도 그 select 가 있다). 통계의 reportLink 와 같은 순서로 만들어
+// (requested)와 요일(weekday)·타임(slot)을 이어 간다(결산에도 그 select 가 있다). 통계의 reportLink 와 같은 순서로 만들어
 // 같은 보기에서 같은 링크가 된다.
 /**
  * @param {ComposerPeriod} filter
@@ -303,6 +319,7 @@ export function composerReportHref(filter, byCount) {
 	const url = new URL(firstsByCountHref(reportHref(filter.period), byCount), 'http://localhost');
 	writeStatRequested(url.searchParams, filter.requested);
 	writeStatWeekday(url.searchParams, filter.weekday ?? '');
+	writeStatSlot(url.searchParams, filter.slot ?? '');
 	return statQueryHref(
 		url,
 		filter.userId
@@ -311,7 +328,7 @@ export function composerReportHref(filter, byCount) {
 	);
 }
 
-// 이 작곡가의 선곡 기록(filter 의 기간·지기·신청곡·요일, 없으면 전체 기간·전체 지기·신청곡 포함·모든 요일). extra 를 주면 그 대상(예: 연주자)과 함께 튼 것만.
+// 이 작곡가의 선곡 기록(filter 의 기간·지기·신청곡·요일·타임, 없으면 전체 기간·전체 지기·신청곡 포함·모든 요일·모든 타임). extra 를 주면 그 대상(예: 연주자)과 함께 튼 것만.
 /**
  * @param {number | string} id
  * @param {import('./playHistory.js').HistoryTarget[]} [extra]
@@ -330,8 +347,8 @@ export function composerRequestedHref(id, filter = WHOLE) {
 	return historyHref({ ...composerHistoryFilter(id, [], filter), requested: 'true' });
 }
 
-// 그날 이 작곡가의 선곡 기록: 처음·마지막 튼 날 칸의 날짜가 연다. 기간은 그 하루(직접 지정)로 바꾸고 지기·신청곡·요일은
-// filter 의 것을 둔다(그 지기·신청곡·요일 기준으로 구한 날짜다). 전체 기록 줄의 날짜는 filter 없이(지기 없이) 부른다. 날짜가 없으면 ''.
+// 그날 이 작곡가의 선곡 기록: 처음·마지막 튼 날 칸의 날짜가 연다. 기간은 그 하루(직접 지정)로 바꾸고 지기·신청곡·요일·
+// 타임은 filter 의 것을 둔다(그 지기·신청곡·요일·타임 기준으로 구한 날짜다). 전체 기록 줄의 날짜는 filter 없이(지기 없이) 부른다. 날짜가 없으면 ''.
 /**
  * @param {number | string} id
  * @param {string | null | undefined} date YYYY-MM-DD
@@ -340,7 +357,7 @@ export function composerRequestedHref(id, filter = WHOLE) {
 export function composerDayHref(
 	id,
 	date,
-	{ userId = null, includeMentees = false, requested = '', weekday = '' } = WHOLE
+	{ userId = null, includeMentees = false, requested = '', weekday = '', slot = '' } = WHOLE
 ) {
 	if (!date) return '';
 	return historyHref(
@@ -351,7 +368,8 @@ export function composerDayHref(
 			userId,
 			includeMentees,
 			requested,
-			weekday
+			weekday,
+			slot
 		})
 	);
 }
@@ -368,7 +386,7 @@ export function composerWorkHref(musicId, filter = WHOLE) {
 	});
 }
 
-// 요일은 고른 때만 둔다(historyHref·statHref 가 그 키를 쓴다).
+// 요일·타임은 고른 때만 둔다(historyHref·statHref 가 그 키를 쓴다). 그래서 고르지 않은 보기의 링크는 그대로다.
 /**
  * @param {number | string | null} id 없으면 작곡가로 거르지 않는다
  * @param {import('./playHistory.js').HistoryTarget[]} [extra]
@@ -385,11 +403,13 @@ function composerHistoryFilter(
 		userId = null,
 		includeMentees = false,
 		requested = '',
-		weekday = ''
+		weekday = '',
+		slot = ''
 	} = WHOLE
 ) {
 	const custom = period === CUSTOM;
 	const day = readWeekday(weekday);
+	const time = readSlot(slot);
 	return {
 		period,
 		start: custom ? start : '',
@@ -399,7 +419,8 @@ function composerHistoryFilter(
 		includeMentees: Boolean(userId) && includeMentees,
 		requested: isRequestedFilter(requested) ? requested : '',
 		targets: [...(id == null ? [] : [{ param: 'composer_id', id: String(id) }]), ...extra],
-		...(day ? { weekday: day } : {})
+		...(day ? { weekday: day } : {}),
+		...(time ? { slot: time } : {})
 	};
 }
 
@@ -417,7 +438,8 @@ export function composerSemesterLinks(id, timeline, semesters = [], filter = WHO
 }
 
 // 요일별·타임별 선곡의 막대(또는 표의 행, labels)마다 → 같은 기간·지기·신청곡에서 그 요일(?weekday=)·타임(?slot=)에
-// 이 작곡가의 곡을 튼 선곡 기록(통계의 scheduleHistoryLinks 와 같다). 요일을 골랐으면 타임별 막대는 그 요일도 연다.
+// 이 작곡가의 곡을 튼 선곡 기록(통계의 scheduleHistoryLinks 와 같다). 요일을 골랐으면 타임별 막대는 그 요일도,
+// 타임을 골랐으면 요일별 막대는 그 타임도 연다.
 // 0곡인 막대·행이나 알 수 없는 id 는 null, 작곡가나 보기가 없으면 [].
 /**
  * @param {number | string | null} id

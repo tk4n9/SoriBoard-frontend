@@ -45,7 +45,8 @@ import {
 	firstsByCountHref,
 	readStatRequested,
 	writeStatRequested,
-	readStatWeekday
+	readStatWeekday,
+	readStatSlot
 } from '../../src/lib/statQuery.js';
 
 test('the route id must be a positive integer', () => {
@@ -2283,4 +2284,160 @@ test('composerEmptyText: a 학기 not yet begun or no 요일 ignores the 모든 
 		'widenWeekday' in composerEmptyText({ period: '4', userId: '7' }, 52, 3, 20, null, 12),
 		false
 	);
+});
+
+// #417: 타임 하나(slot=1..24, 통계와 같은 키)로 좁힌 작곡가 페이지.
+const SLOT3 = { period: '7', userId: null, includeMentees: false, requested: '', slot: '3' };
+
+test('composerHref writes slot=1..24 after the 요일 and drops other values', () => {
+	assert.equal(
+		composerHref(7, { period: 'all', weekday: '5', slot: '3' }),
+		'/stat/composer/7?weekday=5&slot=3'
+	);
+	assert.equal(composerHref(7, SLOT3), '/stat/composer/7?semester_id=7&slot=3');
+	assert.equal(
+		composerHref(7, { ...ONLY, includeMentees: true, weekday: '0', slot: '24' }),
+		'/stat/composer/7?semester_id=7&user_id=12&include_mentees=true&requested=true&weekday=0&slot=24'
+	);
+	for (const stray of ['0', '25', '', '03', '1.5', '3타임', ' 3', null, undefined]) {
+		assert.equal(
+			composerHref(7, { period: 'all', slot: stray }),
+			'/stat/composer/7',
+			String(stray)
+		);
+	}
+	// 그 링크를 연 페이지는 같은 타임을 읽는다.
+	assert.equal(readStatSlot(new URL(composerHref(7, SLOT3), 'http://x').searchParams), '3');
+});
+
+test('links out of the page keep the 타임: 선곡 기록, 통계, 곡, 날, 신청곡, 학기·달, 연주자, 요일 막대', () => {
+	const read = (href) => readHistoryQuery(new URL(href, 'http://x').searchParams);
+	assert.equal(
+		composerHistoryHref(7, [], SLOT3),
+		'/stat/history?semester_id=7&composer_id=7&slot=3'
+	);
+	assert.equal(read(composerHistoryHref(7, [], SLOT3)).slot, '3');
+	assert.equal(
+		composerHistoryHref(7, [], { ...SLOT3, weekday: '5' }),
+		'/stat/history?semester_id=7&composer_id=7&weekday=5&slot=3'
+	);
+	assert.equal(composerStatHref(SLOT3), '/stat?semester_id=7&slot=3');
+	assert.equal(
+		composerStatHref({ ...ONLY, weekday: '5', slot: '3' }),
+		'/stat?semester_id=7&scope=individual&user_id=12&requested=true&weekday=5&slot=3'
+	);
+	assert.equal(composerWorkHref(11, SLOT3), '/stat/history?semester_id=7&music_id=11&slot=3');
+	assert.equal(
+		composerDayHref(7, '2026-03-07', SLOT3),
+		'/stat/history?start=2026-03-07&end=2026-03-07&composer_id=7&slot=3'
+	);
+	assert.equal(
+		composerRequestedHref(7, SLOT3),
+		'/stat/history?semester_id=7&requested=true&composer_id=7&slot=3'
+	);
+	assert.deepEqual(composerRankLinks(7, 'soloists', { items: [{ id: 2 }] }, SLOT3), [
+		'/stat/history?semester_id=7&composer_id=7&player_id=2&slot=3'
+	]);
+	const timeline = { filters: { bucket: 'semester' }, labels: ['2025-2'] };
+	assert.deepEqual(composerSemesterLinks('4', timeline, [], { ...SLOT3, period: 'all' }), [
+		'/stat/history?start=2025-09-01&end=2026-02-28&composer_id=4&slot=3'
+	]);
+	// 요일별 막대는 그 타임 안의 요일을 연다. 타임별 막대는 제 타임을 쓴다(고른 타임이 아니라).
+	const weekdays = { labels: ['토'], values: [2], ids: [5] };
+	assert.deepEqual(composerScheduleLinks(7, weekdays, 'weekday', SLOT3), [
+		'/stat/history?semester_id=7&composer_id=7&weekday=5&slot=3'
+	]);
+	const slots = { labels: ['2타임'], values: [1], ids: [2] };
+	assert.deepEqual(composerScheduleLinks(7, slots, 'slot', SLOT3), [
+		'/stat/history?semester_id=7&composer_id=7&slot=2'
+	]);
+	// 전체 기록 줄의 날짜는 filter 없이 부르므로 타임이 없다(오늘과 같다).
+	assert.equal(
+		composerDayHref(7, '2026-03-07'),
+		'/stat/history?start=2026-03-07&end=2026-03-07&composer_id=7'
+	);
+	// 틀린 값은 잇지 않는다.
+	for (const slot of ['0', '25', '', 'x']) {
+		assert.equal(
+			composerHistoryHref(7, [], { ...SEMESTER, slot }),
+			composerHistoryHref(7, [], SEMESTER)
+		);
+		assert.equal(composerStatHref({ ...SEMESTER, slot }), composerStatHref(SEMESTER));
+	}
+});
+
+test('composerReportHref keeps the 타임 too, after the 요일, as 통계 writes its 학기 결산 link', () => {
+	assert.equal(composerReportHref(SLOT3, NO_BY_COUNT), '/stat/report?semester_id=7&slot=3');
+	assert.equal(
+		composerReportHref({ ...ONLY, weekday: '5', slot: '3' }, NO_BY_COUNT),
+		'/stat/report?semester_id=7&requested=true&weekday=5&slot=3&scope=individual&user_id=12'
+	);
+	assert.equal(
+		composerReportHref({ ...SEMESTER, slot: '25' }, NO_BY_COUNT),
+		composerReportHref(SEMESTER, NO_BY_COUNT)
+	);
+});
+
+test('a 타임 is not the whole record, so the 전체 기록 line shows', () => {
+	assert.equal(composerIsWholeRecord({ period: 'all', slot: '3' }), false);
+	assert.equal(composerIsWholeRecord({ period: 'all', slot: '24' }), false);
+	assert.equal(composerIsWholeRecord({ period: 'all' }), true);
+	assert.equal(composerIsWholeRecord({ period: 'all', slot: '' }), true);
+	assert.equal(composerIsWholeRecord({ period: 'all', slot: '0' }), true);
+	assert.equal(composerIsWholeRecord({ period: 'all', slot: '25' }), true);
+	assert.deepEqual(
+		composerWholeDates({ period: 'all', slot: '3' }, { date_start: '2024-03-02', date_end: null }),
+		{ start: '전체 기록 2024-03-02', end: '' }
+	);
+});
+
+test('composerEmptyText: a 타임 is named after the 요일, without 아직 and without a widening flag', () => {
+	assert.deepEqual(composerEmptyText({ period: 'all', slot: '3' }, null), {
+		text: '3타임에 이 작곡가의 곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false
+	});
+	assert.deepEqual(composerEmptyText({ period: '12', slot: '3' }, null, undefined, 4), {
+		text: '이 기간에는 3타임에 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 4곡',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: true
+	});
+	// 요일 뒤에 둔다. 모든 요일의 수도 페이지가 같은 타임으로 센 것이다.
+	assert.deepEqual(
+		composerEmptyText({ period: '12', weekday: '5', slot: '3' }, null, undefined, 4, null, 2),
+		{
+			text: '이 기간에는 토요일 3타임에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 요일 2곡 · 전체 기간 4곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenWeekday: true
+		}
+	);
+	assert.equal(
+		composerEmptyText({ period: '12', userId: '3', weekday: '5', slot: '3', requested: 'true' }, 2)
+			.text,
+		'이 기간에는 이 지기가 토요일 3타임에 이 작곡가의 신청곡을 튼 적이 없습니다 · 클럽 전체 2곡'
+	);
+	assert.equal(
+		composerEmptyText({ period: '12', slot: '9' }, null, undefined, 0).text,
+		'9타임에 이 작곡가의 곡을 튼 적이 없습니다.'
+	);
+	// 아직 시작하지 않은 학기는 그대로다.
+	assert.equal(
+		composerEmptyText({ period: '12', slot: '3', upcoming: true }, null).text,
+		'아직 시작하지 않은 학기입니다.'
+	);
+	// 틀린 값이나 ''은 오늘의 말이다.
+	for (const slot of ['', '0', '25', undefined]) {
+		assert.deepEqual(
+			composerEmptyText({ period: 'all', slot }, null),
+			composerEmptyText({ period: 'all' }, null)
+		);
+		assert.deepEqual(
+			composerEmptyText({ period: '12', weekday: '5', slot }, null, undefined, 4, null, 2),
+			composerEmptyText({ period: '12', weekday: '5' }, null, undefined, 4, null, 2)
+		);
+	}
 });
