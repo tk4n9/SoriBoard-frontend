@@ -121,16 +121,20 @@ const countTip = (v) => (Number.isFinite(v) ? `${formatCount(v)}곡` : formatCou
 // tipNames(labels 와 같은 순서, statBucket.js 의 bucketTipName)를 주면 이름을 그것으로 바꾼다
 // ('2026-06-01 ~ 06-07'). 모양은 ECharts 기본 축 툴팁 그대로: 이름, 계열마다 표식, 계열 이름(이름 있는
 // 계열만, 다양성 추이), 오른쪽의 굵은 값. 주지 않으면 ECharts 기본 툴팁(이름은 축의 이름)이다.
-function timeTooltip(format, tipNames, named = false) {
-	if (!tipNames) return { valueFormatter: format };
+// running(runningIndex)이 있으면 그 줄의 표식은 차트의 빈 점처럼 흰 안쪽에 윤곽선이다(ECharts 의 표식은
+// 칠한 색을 따라 Cloud Dancer 상자 위의 흰 점, 거의 안 보인다). 그때는 tipNames 가 없어도 이 formatter 를
+// 쓰고, 이름은 기본 툴팁처럼 축의 이름이다. drill-down 이 그 막대를 Micron 으로 칠해도(markBar) 툴팁은
+// 버킷의 상태(진행 중)를 보이므로 흰 안쪽 그대로다.
+function timeTooltip(format, tipNames, named = false, running = -1) {
+	if (!tipNames && running < 0) return { valueFormatter: format };
 	const row = (html) =>
 		`<div style="margin:10px 0 0;line-height:1">${html}<div style="clear:both"></div></div>`;
 	const formatter = (params) => {
 		const list = Array.isArray(params) ? params : [params];
-		const name = tipNames[list[0].dataIndex] ?? list[0].name;
+		const name = tipNames?.[list[0].dataIndex] ?? list[0].name;
 		const rows = list.map((p) =>
 			row(
-				p.marker +
+				(p.dataIndex === running ? RUNNING_MARKER : p.marker) +
 					(named ? `<span style="margin-left:2px">${escapeHtml(p.seriesName)}</span>` : '') +
 					`<span style="float:right;margin-left:${named ? 20 : 10}px;font-weight:900">` +
 					`${escapeHtml(format(p.value))}</span>`
@@ -140,6 +144,11 @@ function timeTooltip(format, tipNames, named = false) {
 	};
 	return { valueFormatter: format, formatter };
 }
+
+// 진행 중인 버킷의 툴팁 표식: ECharts 표식(10px 원)과 같은 크기, 흰 안쪽에 1px 윤곽선(border-box 라 크기 그대로).
+const RUNNING_MARKER =
+	'<span style="display:inline-block;margin-right:4px;border-radius:10px;width:10px;height:10px;' +
+	`background-color:${PAGE};border:1px solid ${OUTLINE};box-sizing:border-box;"></span>`;
 
 // 가로 막대 (top-N): composers / works / conductors / orchestras 공용.
 // notes(1위부터, 막대마다 한 줄 또는 '')를 주면 툴팁에 덧붙인다(지난 학기 순위). 없으면 기본 툴팁.
@@ -323,7 +332,7 @@ export function timelineOption({ labels, values }, title, subtitle, { tipNames =
 			trigger: 'axis',
 			axisPointer: LINE_POINTER,
 			...TOOLTIP_BOX,
-			...timeTooltip(countTip, tipNames)
+			...timeTooltip(countTip, tipNames, false, running)
 		},
 		xAxis: {
 			type: 'category',
@@ -376,7 +385,7 @@ export function countBarOption({ labels, values }, title, subtitle, { tipNames =
 			trigger: 'axis',
 			axisPointer: BAND_POINTER,
 			...TOOLTIP_BOX,
-			...timeTooltip(countTip, tipNames)
+			...timeTooltip(countTip, tipNames, false, running)
 		},
 		xAxis: {
 			type: 'category',

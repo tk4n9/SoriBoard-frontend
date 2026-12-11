@@ -704,10 +704,7 @@ test('a running week’s tooltip still reads one row per bucket, with its own co
 		assert.equal(shown[0], option.series[0]);
 		assert.deepEqual(shown[0].data.map(itemValue), [16, 15, 4]);
 		assert.equal(option.tooltip.valueFormatter(4), '4곡');
-		if (!tipNames) {
-			assert.equal('formatter' in option.tooltip, false);
-			continue;
-		}
+		// #390: 진행 중인 버킷이 있으면 tipNames 가 없어도 formatter 가 있다(이름은 축의 이름)
 		const lines = (dataIndex) =>
 			option.tooltip
 				.formatter(
@@ -722,8 +719,82 @@ test('a running week’s tooltip still reads one row per bucket, with its own co
 				.split(/<[^>]+>/)
 				.map((part) => part.trim())
 				.filter(Boolean);
-		assert.deepEqual(lines(1), ['2026-11-30 ~ 12-06', '15곡']);
-		assert.deepEqual(lines(2), ['2026-12-07 ~ 12-13 (진행 중)', '4곡']);
+		const names = tipNames ?? runningWeeks;
+		assert.deepEqual(lines(1), [names[1], '15곡']);
+		assert.deepEqual(lines(2), [names[2], '4곡']);
+	}
+});
+
+// #390: 진행 중인 버킷의 툴팁 표식은 차트의 빈 점처럼 흰 안쪽에 윤곽선, 다른 줄은 ECharts 표식 그대로.
+const RINGED =
+	/^<span style="[^"]*width:10px;height:10px;background-color:#FFFFFF;border:1px solid #2B2C30;[^"]*"><\/span>$/;
+const tipRow = (option, names, values, dataIndex) =>
+	option.tooltip.formatter([
+		{
+			name: names[dataIndex],
+			value: values[dataIndex],
+			dataIndex,
+			seriesName: 'series\u00000',
+			marker: '<i class="echarts"></i>'
+		}
+	]);
+const markerOf = (html) => html.match(/<span[^>]*border-radius:10px[^>]*><\/span>/)?.[0];
+
+test('a running week’s tooltip row has a ringed white dot, the other rows ECharts’ own marker', () => {
+	const values = [16, 15, 4];
+	for (const tipNames of [null, runningNames]) {
+		const option = timelineOption({ labels: runningWeeks, values }, '주별 선곡 추이', 's', {
+			tipNames
+		});
+		const running = tipRow(option, runningWeeks, values, 2);
+		assert.match(markerOf(running), RINGED);
+		assert.ok(!running.includes('<i class="echarts"></i>'), running);
+		const earlier = tipRow(option, runningWeeks, values, 1);
+		assert.ok(earlier.includes('<i class="echarts"></i>'), earlier);
+		assert.equal(markerOf(earlier), undefined);
+		// 표식 말고는 다른 줄과 같은 HTML(툴팁의 크기 그대로)
+		const names = tipNames ?? runningWeeks;
+		const shape = (html, i) =>
+			html
+				.replace(markerOf(html) ?? '<i class="echarts"></i>', 'MARK')
+				.replace(names[i], 'NAME')
+				.replace(`${values[i]}곡`, 'N');
+		assert.equal(shape(running, 2), shape(earlier, 1));
+	}
+});
+
+test('a 작곡가 page’s running month (no tipNames) gets a formatter named like ECharts’ default', () => {
+	const months = ['2026-10', '2026-11', '2026-12 (진행 중)'];
+	const values = [9, 14, 4];
+	const option = countBarOption({ labels: months, values }, '월별 선곡', 's');
+	assert.equal(typeof option.tooltip.formatter, 'function');
+	assert.equal(option.tooltip.valueFormatter(4), '4곡');
+	const running = tipRow(option, months, values, 2);
+	assert.match(markerOf(running), RINGED);
+	const text = (html) =>
+		html
+			.split(/<[^>]+>/)
+			.map((part) => part.trim())
+			.filter(Boolean);
+	assert.deepEqual(text(running), ['2026-12 (진행 중)', '4곡']);
+	const earlier = tipRow(option, months, values, 1);
+	assert.ok(earlier.includes('<i class="echarts"></i>'), earlier);
+	assert.deepEqual(text(earlier), ['2026-11', '14곡']);
+	// 축의 이름도 HTML 로 읽히지 않게 쓴다
+	const odd = countBarOption({ labels: ['<b>&', '2026-12 (진행 중)'], values: [1, 2] }, 't', 's');
+	const oddRow = tipRow(odd, ['<b>&', '2026-12 (진행 중)'], [1, 2], 0);
+	assert.ok(oddRow.startsWith('<div style="line-height:1">&#60;b&#62;&#38;</div>'), oddRow);
+});
+
+test('without a running bucket the time charts’ tooltips are as before', () => {
+	const months = ['2026-10', '2026-11', '2026-12'];
+	for (const build of [timelineOption, countBarOption]) {
+		const option = build({ labels: months, values: [9, 14, 4] }, 't', 's');
+		assert.equal('formatter' in option.tooltip, false);
+		const named = build({ labels: months, values: [9, 14, 4] }, 't', 's', { tipNames: months });
+		const row = tipRow(named, months, [9, 14, 4], 2);
+		assert.ok(row.includes('<i class="echarts"></i>'), row);
+		assert.equal(markerOf(row), undefined);
 	}
 });
 
