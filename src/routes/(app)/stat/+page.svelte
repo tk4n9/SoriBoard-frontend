@@ -40,6 +40,7 @@
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
 	import { scheduleView, scheduleTable, scheduleHistoryLinks } from '$lib/statSchedule.js';
+	import { slotHours, withSlotHours, slotHoursTable } from '$lib/slotHours.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import {
 		requestGroups,
@@ -64,6 +65,7 @@
 		writeDiversityBucket,
 		semesterRangeOf,
 		semesterOf,
+		semesterIdOf,
 		semesterBefore,
 		bucketRange,
 		bucketTipName,
@@ -1563,12 +1565,21 @@
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
 	// 요일별·타임별 선곡: 빈 요일·타임은 0 막대(statSchedule.js). 표는 요일·타임 순이고 타임 수·타임당 곡을 더한다.
 	$: weekdayView = scheduleView(data.weekdays, 'weekday');
-	$: slotView = scheduleView(data.slots, 'slot');
+	// 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 타임별 선곡은 그 학기의 마지막 타임까지 그리고, 툴팁과
+	// 표의 시각 열이 각 타임의 시각을 적는다(slotHours.js). 그 밖의 기간이나 시각을 읽을 수 없는 학기는 그대로다.
+	$: slotSemesterId = period === CURRENT ? semesterIdOf(semesterOf(startDate), semesters) : period;
+	$: slotSemester = semesters.find((s) => String(s.id) === slotSemesterId);
+	$: slotHourList = slotHours(slotSemester);
+	$: slotView = withSlotHours(scheduleView(data.slots, 'slot'), slotHourList);
 	$: weekdayOpt =
 		weekdayView && countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView));
-	$: slotOpt = slotView && countBarOption(slotView, '타임별 선곡', subtitleFor(slotView));
+	$: slotOpt =
+		slotView &&
+		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { tipNames: slotView.tipNames });
 	$: weekdayTable = weekdayView && scheduleTable(weekdayView, '요일', previousWeekdays);
-	$: slotTable = slotView && scheduleTable(slotView, '타임', previousSlots);
+	$: slotTable =
+		slotView &&
+		slotHoursTable(scheduleTable(slotView, '타임', previousSlots), slotView, slotHourList);
 	// 막대·축 이름과 표로 보기의 횟수: 같은 기간·지기·시대·신청곡에서 그 요일(?weekday=)·타임(?slot=)의 선곡 기록.
 	// 표는 그 행의 순서(지난 학기에만 있는 행이 끼면 다르다)를 따른다. 0곡인 막대·행은 링크가 없다.
 	$: weekdayLinks = scheduleHistoryLinks(historyFilter, weekdayView, 'weekday');
@@ -2674,8 +2685,8 @@
 				</p>
 			{/if}
 
-			<!-- 요일·타임별 선곡: 어느 요일, 몇 번째 타임에 트는지(stats/weekdays·slots). 타임은 번호이지 시각이
-			     아니다(학기마다 시작 시각이 다를 수 있다) -->
+			<!-- 요일·타임별 선곡: 어느 요일, 몇 번째 타임에 트는지(stats/weekdays·slots). 타임은 번호이고 학기마다
+			     시각이 다르다: 기간이 한 학기일 때만 툴팁과 표의 시각 열이 그 학기의 시각을 적는다(slotHours.js) -->
 			<div class="section-head">
 				<h2>요일·타임별 선곡</h2>
 			</div>
