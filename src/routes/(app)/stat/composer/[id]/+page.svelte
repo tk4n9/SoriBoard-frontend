@@ -92,6 +92,8 @@
 		writeToggledCards,
 		readStatRequested,
 		writeStatRequested,
+		readStatWeekday,
+		writeStatWeekday,
 		REQUESTED_LABEL
 	} from '$lib/statQuery.js';
 	import {
@@ -134,6 +136,7 @@
 		composerPreviousRankLead,
 		RANK_LIMIT
 	} from '$lib/composerStats.js';
+	import { weekdayText } from '$lib/playHistory.js';
 
 	// 작곡가 한 명의 기록, 고른 기간·지기만(기본값은 전체 기간·전체 지기). 카드는 따로 불러오고,
 	// 실패하면 그 카드에만 오류를 띄운다.
@@ -145,6 +148,10 @@
 	// 신청곡만('true')·신청곡 제외('false')로 좁힌 보기(requested, 통계와 같은 키): 카드·클럽 몫·지난 학기·순위가
 	// 모두 그것만 센다. '' 이면 신청곡 포함. 전체 기록 줄(loadWhole)과 표기 정리의 묶음은 지기처럼 거르지 않는다.
 	let requested = readStatRequested($page.url.searchParams);
+	// 요일 하나(weekday=5 는 토요일, 0 = 월 … 6 = 일, 통계와 같은 키)로 좁힌 보기: 신청곡처럼 모든 stats/ 요청이 그
+	// 요일만 센다(전체 기록 줄은 빼고). '' 이면 모든 요일.
+	let weekday = readStatWeekday($page.url.searchParams);
+	const WEEKDAY_IDS = ['0', '1', '2', '3', '4', '5', '6']; // 요일 select 의 차례(월 … 일)
 	// 모든 차트 표로 보기(view=table, 통계와 같다): 누르면 모든 차트 카드가 표를 보인다. 카드의 '표로 보기'는 그 카드만 바꾼다.
 	let allTables = readTableView($page.url.searchParams);
 	// 표의 정렬(많이 튼 곡과 차트 카드의 표로 보기, DataTable)도 URL의 sort 에 둔다(statQuery.js): 곡을 열고
@@ -155,7 +162,15 @@
 	let tableSortsKey = sortsKey(tableSorts);
 	// 카드의 '표로 보기'로 페이지의 보기와 달리 둔 카드(URL의 toggled). 모든 차트 표로 보기를 누르면 비운다.
 	let toggledCards = readToggledCards($page.url.searchParams);
-	$: filter = { period, start: customStart, end: customEnd, userId, includeMentees, requested };
+	$: filter = {
+		period,
+		start: customStart,
+		end: customEnd,
+		userId,
+		includeMentees,
+		requested,
+		weekday
+	};
 	// 이번 학기 = 가장 최근 학기의 시작일부터 오늘까지(통계와 같다).
 	const current = currentSemesterRange();
 
@@ -180,7 +195,7 @@
 	// 그 기간은 보기의 기간 자리에 둔다: 그 기간의 보기와 같은 주소라 기억한 응답(answers)을 함께 쓴다.
 	// 신청곡 필터(requested)는 지기 뒤에 늘 붙인다(클럽 몫·견습·지기의 전체 기간·앞 학기 요청도 그것만 센다).
 	// extra 의 requested 가 ''면 그 키를 빼고 묻는다(신청곡 포함의 수): '신청곡 포함해 보기'가 열 보기의 요약과
-	// 같은 주소라 기억한 응답을 함께 쓴다.
+	// 같은 주소라 기억한 응답을 함께 쓴다. 요일(weekday)도 신청곡 뒤에 늘 붙인다.
 	const PERIOD_KEYS = ['start', 'end', 'semester_id'];
 	const getJson = async (endpoint, id, extra = {}, withMember = true, signal) => {
 		const own = PERIOD_KEYS.filter((key) => key in extra);
@@ -191,6 +206,7 @@
 				: composerPeriodParams({ period, start: customStart, end: customEnd }, current)),
 			...(withMember ? composerMemberParams({ userId, includeMentees }) : {}),
 			...(requested ? { requested } : {}),
+			...(weekday ? { weekday } : {}),
 			...extra
 		});
 		if (extra.requested === '') params.delete('requested');
@@ -279,7 +295,7 @@
 				if (gen !== cardGeneration) return;
 				data[key] = result;
 				appliedFilters = result.filters;
-				if (key === 'summary' && result.total_plays === 0 && (userId || requested)) {
+				if (key === 'summary' && result.total_plays === 0 && (userId || requested || weekday)) {
 					if (userId && !includeMentees && !upcomingNow()) loadMenteeSummary(id, gen);
 					if (!composerIsWholeRecord({ period, start: customStart, end: customEnd }))
 						loadMemberWhole(id, gen);
@@ -287,7 +303,7 @@
 					if (
 						requested &&
 						!upcomingNow() &&
-						!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId })
+						!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId, weekday })
 					)
 						loadRequestedWide(id, gen);
 				}
@@ -344,6 +360,7 @@
 				...composerPeriodParams({ period, start: customStart, end: customEnd }, current),
 				...composerMemberParams({ userId, includeMentees }),
 				...(requested ? { requested } : {}),
+				...(weekday ? { weekday } : {}),
 				limit: String(RANK_LIMIT)
 			});
 			const result = await cachedJson(
@@ -505,7 +522,14 @@
 		}
 		// filter 는 아직 이전 값일 수 있으므로 기간·지기 변수를 바로 쓴다(nextTimelineBucket 과 같다).
 		if (
-			!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId, requested }) &&
+			!composerIsWholeRecord({
+				period,
+				start: customStart,
+				end: customEnd,
+				userId,
+				requested,
+				weekday
+			}) &&
 			wholeFor !== id
 		) {
 			wholeFor = id;
@@ -675,6 +699,7 @@
 		({ period, start: customStart, end: customEnd } = readComposerPeriod($page.url.searchParams));
 		({ userId, includeMentees } = readComposerMember($page.url.searchParams));
 		requested = readStatRequested($page.url.searchParams);
+		weekday = readStatWeekday($page.url.searchParams);
 		allTables = readTableView($page.url.searchParams);
 		const firsts = readFirstsByCount($page.url.searchParams);
 		firstWorksByCount = firstWorksByCountKey = firsts.works;
@@ -714,7 +739,7 @@
 		goto(viewUrl(), { replaceState: true, keepFocus: true, noScroll: true });
 	}
 
-	// 지금 보기를 모두 적은 URL(기간·지기·신청곡, 표로 보기, 처음 튼 많이 튼 순, 표의 정렬, 카드의 표로 보기).
+	// 지금 보기를 모두 적은 URL(기간·지기·신청곡·요일, 표로 보기, 처음 튼 많이 튼 순, 표의 정렬, 카드의 표로 보기).
 	// 모두 적는다: 링크의 학기와 지기가 모두 목록에 없으면 두 select 가 같은 작업 안에서 change 를 보내는데
 	// (학기·지기 목록을 기억에서 바로 받을 때), 그때 $page.url 은 앞의 goto 를 아직 반영하지 않았으므로 한쪽만
 	// 적으면 뒤의 goto 가 앞의 고침을 되돌린다. 기간을 바꿔 새 표가 정렬을 풀 때도 같다.
@@ -723,6 +748,7 @@
 		writeComposerPeriod(url.searchParams, { period, start: customStart, end: customEnd });
 		writeComposerMember(url.searchParams, { userId, includeMentees });
 		writeStatRequested(url.searchParams, requested);
+		writeStatWeekday(url.searchParams, weekday);
 		writeTableView(url.searchParams, allTables);
 		writeFirstsByCount(url.searchParams, {
 			composers: firstComposersByCount,
@@ -745,6 +771,11 @@
 	// 신청곡만·신청곡 제외를 고르면 기간·지기처럼 모든 카드를 다시 부른다(통계와 같다).
 	function onRequestedChange(e) {
 		requested = e.currentTarget.value;
+		applyMember();
+	}
+	// 요일도 같다(통계와 같다). 모든 요일('')이면 URL에서 뺀다.
+	function onWeekdayChange(e) {
+		weekday = e.currentTarget.value;
 		applyMember();
 	}
 	function applyMember() {
@@ -880,6 +911,7 @@
 				...previousPeriodParams(previousSpanRange, previousTarget),
 				...composerMemberParams({ userId, includeMentees }),
 				...(requested ? { requested } : {}),
+				...(weekday ? { weekday } : {}),
 				limit: String(RANK_LIMIT)
 			});
 			const result = await cachedJson(
@@ -976,6 +1008,8 @@
 				label: previousTarget ? semesterLabel(previousTarget) : '',
 				subject: userId ? 'memberComposer' : 'composer',
 				partial: !!previousSpanRange,
+				// 지난 학기도 같은 요일로 셌으므로 그 요일을 말한다('…이 작곡가의 토요일 선곡이 없습니다.', 통계와 같다).
+				era: weekdayName,
 				requested
 			})
 		: '';
@@ -1059,6 +1093,8 @@
 	$: memberText = memberFileText({ userId, name: userName, includeMentees });
 	// 신청곡만·신청곡 제외의 이름(통계와 같은 말). 신청곡 포함이면 ''. 지기 뒤에 둔다.
 	$: requestedName = REQUESTED_LABEL[requested] ?? '';
+	// 고른 요일의 이름('토요일', 통계와 같은 말). 모든 요일이면 ''. 신청곡 뒤에 둔다.
+	$: weekdayName = weekdayText(weekday);
 	// 탭 제목과 내려받는 파일 이름에 작곡가와, 기본값이 아닌 기간·지기를 넣는다(이름을 못 받았으면 '작곡가 #id').
 	// 없는 작곡가면 '찾을 수 없음 · 작곡가'(기간·지기 없이: 고르기도 없다).
 	$: tabTitle =
@@ -1069,18 +1105,24 @@
 					period === ALL ? '' : periodName,
 					memberText,
 					requestedName,
+					weekdayName,
 					'작곡가'
 				);
 	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체 지기면 빼고, 차트 부제와 같다).
 	// 화면에서는 기간·지기 고르기가 말한다.
-	$: printView = pageTitle(printViewText(filter, semesters, memberText), requestedName);
+	$: printView = pageTitle(
+		printViewText(filter, semesters, memberText),
+		requestedName,
+		weekdayName
+	);
 	// 머리말의 '바로크 · 1685년생': 시대는 그 시대의 작곡가 정리로 가는 링크(ERAS 밖이면 글자)
 	$: facts = composerFactsParts(composer);
 	$: fileTag = [
 		composer ? composer.name : `작곡가 #${composerId}`,
 		period === ALL ? '' : periodText,
 		memberText,
-		requestedName
+		requestedName,
+		weekdayName
 	];
 	$: subtitleFor = (envelope) =>
 		envelope
@@ -1088,6 +1130,7 @@
 					periodName,
 					memberText,
 					requestedName,
+					weekdayName,
 					`총 ${envelope.total_plays.toLocaleString('ko-KR')}곡`
 				]
 					.filter(Boolean)
@@ -1315,7 +1358,7 @@
 	// 처음·마지막 날짜는 기간·지기와 상관없이 그 곡의 전체 기록 기준이다(stats/works).
 	$: worksSubtitle = works
 		? subtitleFor(works) +
-			(period === ALL && !userId && !requested ? '' : ' · 처음·마지막은 전체 기록 기준')
+			(period === ALL && !userId && !requested && !weekday ? '' : ' · 처음·마지막은 전체 기록 기준')
 		: '';
 	$: count = (v) => (v == null ? '—' : v.toLocaleString('ko-KR'));
 	// 처음·마지막 튼 날 칸 아래의 '전체 기록 YYYY-MM-DD'(전체 기간·전체 지기면 null).
@@ -1337,7 +1380,7 @@
 	// memberWholeSummary)를 그 사이에 넣고, 0 이면 그 단추를 두지 않는다. 아직 시작하지 않은 학기면 '아직 시작하지
 	// 않은 학기입니다'라고 하고 지기·견습 단추를 두지 않는다(선곡 기록과 같다).
 	// 신청곡 필터가 있으면 전체 지기도 wholeSummary(거르지 않은 전체 기록) 대신 같은 필터로 센 memberWholeSummary 를
-	// 쓴다. 그 수를 불러오는 동안이나 실패하면 수 없이 단추만 보인다.
+	// 쓴다. 그 수를 불러오는 동안이나 실패하면 수 없이 단추만 보인다. 요일을 골랐을 때도 같다(같은 요일로 센 수).
 	// 신청곡 필터가 있으면 '신청곡 포함해 보기'가 열 수(전체 기간·전체 지기면 전체 기록 wholeSummary, 아니면 같은
 	// 기간·지기·견습의 requestedWideSummary)를 첫 말 바로 뒤에 넣고, 0 이면 그 단추를 두지 않는다.
 	$: emptyState = composerEmptyText(
@@ -1348,12 +1391,13 @@
 			userId,
 			includeMentees,
 			upcoming: !!upcoming,
-			requested
+			requested,
+			weekday
 		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays,
-		userId || requested ? memberWholeSummary?.total_plays : wholeSummary?.total_plays,
-		composerIsWholeRecord({ period, start: customStart, end: customEnd, userId })
+		userId || requested || weekday ? memberWholeSummary?.total_plays : wholeSummary?.total_plays,
+		composerIsWholeRecord({ period, start: customStart, end: customEnd, userId, weekday })
 			? wholeSummary?.total_plays
 			: requestedWideSummary?.total_plays
 	);
@@ -1465,6 +1509,17 @@
 					<option value="">신청곡 포함</option>
 					<option value="true">신청곡만</option>
 					<option value="false">신청곡 제외</option>
+				</select>
+				<select
+					class="requested-select"
+					aria-label="요일"
+					value={weekday}
+					on:change={onWeekdayChange}
+				>
+					<option value="">모든 요일</option>
+					{#each WEEKDAY_IDS as value}
+						<option {value}>{weekdayText(value)}</option>
+					{/each}
 				</select>
 			</div>
 		{/if}
@@ -2059,7 +2114,7 @@
 						<TableCard
 							title="처음 튼 곡"
 							subtitle={firstsSubtitle(
-								[periodName, memberText, requestedName].filter(Boolean).join(' · '),
+								[periodName, memberText, requestedName, weekdayName].filter(Boolean).join(' · '),
 								firstWorks,
 								'곡',
 								'곡',
