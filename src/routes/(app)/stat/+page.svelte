@@ -1699,8 +1699,7 @@
 		);
 	$: worksTable =
 		works && rankChangeTable(works, previousRanks.works, '곡', Infinity, firstIdSet(firstWorks));
-	// url 에 시대·신청곡과 요일·타임을 적어 돌려준다(기본값이면 지운다, syncUrl 과 같다). 학기 결산에는 타임
-	// select 가 없으므로 타임은 지난 학기 칸만 싣는다.
+	// url 에 시대·신청곡과 요일·타임을 적어 돌려준다(기본값이면 지운다, syncUrl 과 같다).
 	const withStatFilters = (url, era, requested, weekday = '', slot = '') => {
 		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
@@ -1928,7 +1927,8 @@
 							userId: scope === 'individual' ? userId : null,
 							includeMentees,
 							requested,
-							weekday
+							weekday,
+							slot
 						}),
 						allTables
 					),
@@ -2747,7 +2747,8 @@
 											userId: scope === 'individual' ? userId : null,
 											includeMentees,
 											requested,
-											weekday
+											weekday,
+											slot
 										}),
 										allTables
 									),
