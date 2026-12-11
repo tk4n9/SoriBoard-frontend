@@ -26,6 +26,7 @@ import {
 	eraText,
 	drillWorkTargets,
 	sessionText,
+	weekdayOfDate,
 	workText,
 	workParts,
 	playWorkHref,
@@ -806,7 +807,7 @@ test('row texts', () => {
 		jigi_names: ['가상일', '가상이'],
 		mentee_names: ['가상사']
 	};
-	assert.equal(sessionText(play), '2024-03-06 2타임');
+	assert.equal(sessionText(play), '2024-03-06(수) 2타임');
 	assert.equal(workText(play), '브람스 - 첼로 소나타 제1번');
 	assert.equal(
 		performersText(play),
@@ -973,7 +974,8 @@ test('a play is one CSV row, one column per header', () => {
 		'견습 지기',
 		'신청곡',
 		'음원 종류',
-		'음반 번호'
+		'음반 번호',
+		'요일'
 	]);
 	assert.deepEqual(playCsvRow(play), [
 		'2024-03-06',
@@ -988,15 +990,44 @@ test('a play is one CSV row, one column per header', () => {
 		'가상사',
 		'O',
 		'CD',
-		'1234'
+		'1234',
+		'수'
 	]);
 	const bare = { id: 1, time_id: 1, date: '2026-10-23', time: 3, is_requested: false };
 	const row = playCsvRow(bare);
 	assert.equal(row.length, PLAY_CSV_HEADERS.length);
 	assert.deepEqual(
 		row.map((cell) => cell ?? ''),
-		['2026-10-23', 3, '', '', '', '', '', '', '', '', '', '', '']
+		['2026-10-23', 3, '', '', '', '', '', '', '', '', '', '', '', '금']
 	);
+	const undated = playCsvRow({ ...bare, date: '' });
+	assert.equal(undated.length, PLAY_CSV_HEADERS.length);
+	assert.equal(undated[0], '');
+	assert.equal(undated.at(-1), '');
+});
+
+test('sessionText names the 요일 of the play date, read as a calendar day', () => {
+	const play = { id: 1, time_id: 1, date: '2024-03-06', time: 2, is_requested: false };
+	assert.equal(sessionText({ ...play, date: '2024-03-04' }), '2024-03-04(월) 2타임');
+	assert.equal(sessionText({ ...play, date: '2024-03-10' }), '2024-03-10(일) 2타임');
+	assert.equal(sessionText({ ...play, date: '2024-02-29' }), '2024-02-29(목) 2타임');
+	assert.equal(sessionText({ ...play, date: '2023-12-31', time: 5 }), '2023-12-31(일) 5타임');
+	assert.equal(sessionText({ ...play, date: '2024-03-09' }), '2024-03-09(토) 2타임');
+	assert.equal(weekdayOfDate('2024-03-05'), '화');
+	assert.equal(weekdayOfDate('2026-10-23'), '금');
+});
+
+test('sessionText keeps the bare date when the date has no 요일', () => {
+	const play = { id: 1, time_id: 1, date: '2024-03-06', time: 2, is_requested: false };
+	assert.equal(sessionText({ ...play, date: '2024-02-30' }), '2024-02-30 2타임');
+	assert.equal(sessionText({ ...play, date: '2023-02-29' }), '2023-02-29 2타임');
+	assert.equal(sessionText({ ...play, date: '2024/03/06' }), '2024/03/06 2타임');
+	assert.equal(sessionText({ ...play, date: '2024-03-06T00:00' }), '2024-03-06T00:00 2타임');
+	assert.equal(sessionText({ ...play, date: '' }), ' 2타임');
+	const noWeekday = ['2024-02-30', '2024-13-01', '2024/03/06', '0024-03-06', '', null, undefined];
+	for (const date of noWeekday) {
+		assert.equal(weekdayOfDate(date), '', String(date));
+	}
 });
 
 test('recordingParts gives the trimmed 음반 번호 and 음원 종류, or empty', () => {

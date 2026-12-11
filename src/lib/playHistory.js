@@ -689,8 +689,26 @@ export async function fetchAllPlays(fetchPage, onProgress = () => {}) {
  *   jigi_names?: string[], mentee_names?: string[], jigi_ids?: number[],
  *   mentee_ids?: number[] }} Play */
 
+// 'YYYY-MM-DD' 날짜의 요일 글자('수'). 시간대 없이 그 달력의 날로 읽는다(UTC). 형식이 다르거나 없는 날
+// ('2024-02-30')이면 ''. 백엔드의 요일별 선곡(stats/weekdays)도 같은 날짜로 센다.
+/** @param {string | null | undefined} date */
+export function weekdayOfDate(date) {
+	const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(date ?? ''));
+	if (!m) return '';
+	const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+	const day = new Date(Date.UTC(y, mo - 1, d));
+	// '2024-02-30' 은 3월 1일로, '0024-…' 는 1924년으로 넘어간다: 그런 날은 요일을 쓰지 않는다.
+	const same = day.getUTCFullYear() === y && day.getUTCMonth() === mo - 1 && day.getUTCDate() === d;
+	if (!same) return '';
+	return WEEKDAY_NAMES[(day.getUTCDay() + 6) % 7];
+}
+
+// '2024-03-06(수) 2타임'. 요일을 모르는 날짜는 '2024-03-06 2타임'.
 /** @param {Play} play */
-export const sessionText = (play) => `${play.date} ${play.time}타임`;
+export function sessionText(play) {
+	const weekday = weekdayOfDate(play.date);
+	return `${play.date}${weekday ? `(${weekday})` : ''} ${play.time}타임`;
+}
 
 // '작곡가 - 곡'. 곡이 지워진 선곡은 composer_name·music_title 이 없다.
 /** @param {Play} play */
@@ -913,7 +931,7 @@ export function jigiText(play) {
 }
 
 // 선곡 기록 CSV 의 열과 한 선곡의 행. 여러 연주자·지기는 한 칸에 ', ' 로 잇는다.
-// 음원 종류·음반 번호는 나중에 더한 열이라, 이전 CSV 의 열 위치가 그대로이도록 맨 끝에 둔다.
+// 음원 종류·음반 번호·요일은 나중에 더한 열이라, 이전 CSV 의 열 위치가 그대로이도록 맨 끝에 둔다.
 export const PLAY_CSV_HEADERS = [
 	'날짜',
 	'타임',
@@ -927,7 +945,8 @@ export const PLAY_CSV_HEADERS = [
 	'견습 지기',
 	'신청곡',
 	'음원 종류',
-	'음반 번호'
+	'음반 번호',
+	'요일'
 ];
 
 /** @param {Play} play */
@@ -944,5 +963,6 @@ export const playCsvRow = (play) => [
 	(play.mentee_names ?? []).join(', '),
 	play.is_requested ? 'O' : '',
 	recordingParts(play).source,
-	recordingParts(play).number
+	recordingParts(play).number,
+	weekdayOfDate(play.date)
 ];
