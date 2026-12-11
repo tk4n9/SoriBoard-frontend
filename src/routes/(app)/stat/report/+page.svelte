@@ -50,6 +50,7 @@
 		withPreviousFailure,
 		withFailedLines
 	} from '$lib/statCards.js';
+	import { schedulePair } from '$lib/statSchedule.js';
 	import { pageTitle } from '$lib/statTitle.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
@@ -332,7 +333,7 @@
 		}
 	}
 	const CLUB_UNITS = { total_plays: '곡', sessions: '타임', requested: '곡' };
-	// 요약·상위 10·시대·장르·처음 튼 작곡가·곡은 지난 학기와 견준다(지난 학기가 없으면 previous 는 null).
+	// 요약·상위 10·시대·장르·요일·타임·처음 튼 작곡가·곡은 지난 학기와 견준다(지난 학기가 없으면 previous 는 null).
 	// 지난 학기는 previousExtra 로 부른다(상위 10 은 지난 학기의 목록 모두, 아래 compared).
 	// 지난 학기만 실패하면 이 학기만으로 그리고, KPI 칸 아래 줄(previousFailed)이 그렇다고 알린다.
 	// 그 줄의 '다시 시도'(retryPrevious)는 실패한 카드의 지난 학기 쪽만 다시 부른다.
@@ -369,6 +370,9 @@
 		orchestras: ['orchestras', top100, allRows],
 		// 선곡 다양성·시대·장르별 분포는 summary 를, 월별 선곡은 달마다 센 timeline 을 쓴다.
 		diversity: ['diversity', { bucket: 'month' }],
+		// 요일별·타임별 선곡(stats/weekdays·slots): 시대·장르처럼 지난 학기와 견준 표.
+		weekdays: ['weekdays'],
+		slots: ['slots'],
 		firstComposers: ['firsts', { kind: 'composer' }],
 		firstWorks: ['firsts', { kind: 'work' }]
 	};
@@ -385,6 +389,9 @@
 	let errors = {};
 	$: eras = eraPair(data.diversity);
 	$: genres = genrePair(data.diversity);
+	// 백엔드는 선곡이 있는 요일·타임만 준다: 이 학기와 지난 학기를 따로 0 으로 채운다(통계의 카드와 같은 칸).
+	$: weekdays = schedulePair(data.weekdays, 'weekday');
+	$: slots = schedulePair(data.slots, 'slot');
 	// 처음 튼 작곡가·곡: 이 학기의 목록과, 부제에 개수만 쓰는 지난 학기의 목록.
 	$: firstComposers = data.firstComposers?.current;
 	$: firstWorks = data.firstWorks?.current;
@@ -1112,11 +1119,23 @@
 	};
 	// 학기 이름은 인자로 받는다: $: 는 함수 안에서 읽는 변수를 따라가지 않는다.
 	// source: 카드를 그리는 요청(불러오는 중·오류·다시 시도는 그 요청의 것). 시대·장르는 다양성 응답으로 그린다.
-	const mixCard = (key, source, title, pair, nameHeader, now, before, hidePrevious) => ({
+	// chart: 표 옆의 도넛(시대·장르). 요일·타임은 표만 둔다(차례가 있는 칸이라 도넛으로 읽지 않는다).
+	const mixCard = (
 		key,
 		source,
 		title,
 		pair,
+		nameHeader,
+		now,
+		before,
+		hidePrevious,
+		chart = true
+	) => ({
+		key,
+		source,
+		title,
+		pair,
+		chart,
 		table: pair?.current.labels.length ? mixTable(pair.current, pair.previous, nameHeader) : null,
 		subtitle: mixSubtitle(pair, now, before, hidePrevious),
 		// 통계의 시대별 분포 카드와 같은 경고: 이번 학기의 시대 미상이 20%를 넘으면 그 비율(표의 '미상' 칸과 같은 수)
@@ -1179,6 +1198,28 @@
 			label,
 			previousLabel,
 			previousEmpty
+		),
+		mixCard(
+			'weekdays',
+			'weekdays',
+			'요일별 선곡',
+			weekdays,
+			'요일',
+			label,
+			previousLabel,
+			previousEmpty,
+			false
+		),
+		mixCard(
+			'slots',
+			'slots',
+			'타임별 선곡',
+			slots,
+			'타임',
+			label,
+			previousLabel,
+			previousEmpty,
+			false
 		)
 	].map((card) => (card.key === 'eras' ? eraOnlyCard(card, eraName) : card));
 
@@ -1408,6 +1449,8 @@
 		...(scope === 'individual' ? [['taste', '취향']] : []),
 		['diversity', '시대별 분포'],
 		['diversity', '장르별 분포'],
+		['weekdays', '요일별 선곡'],
+		['slots', '타임별 선곡'],
 		['diversity', '선곡 다양성'],
 		['diversity', '월별 선곡'],
 		['firstComposers', '처음 튼 작곡가'],
@@ -1804,10 +1847,12 @@
 							<div class="placeholder empty">{card.empty ?? '데이터가 없습니다'}</div>
 						{:else}
 							<div class="mix">
-								<!-- 같은 수치가 옆의 표에 있다 -->
-								<div class="pie" aria-hidden="true">
-									<EChart option={pieOption(card.pair.current)} />
-								</div>
+								{#if card.chart}
+									<!-- 같은 수치가 옆의 표에 있다 -->
+									<div class="pie" aria-hidden="true">
+										<EChart option={pieOption(card.pair.current)} />
+									</div>
+								{/if}
 								<div class="mix-table">
 									<ReportTable
 										table={card.table}

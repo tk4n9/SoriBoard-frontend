@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
+import { scheduleView, scheduleTable, schedulePair } from '../../src/lib/statSchedule.js';
+import { mixTable } from '../../src/lib/semesterReport.js';
 
 // stats/weekdays·slots 의 응답처럼: 선곡이 있는 요일·타임만 items 에 든다.
 const DAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -129,4 +130,67 @@ test('the table adds 타임 수 and 타임당 곡, keeps calendar order and shar
 		scheduleTable(scheduleView(slots([[2, 4, 4]]), 'slot'), '타임').columns[0].name,
 		'타임'
 	);
+});
+
+// 학기 결산: loadWithPrevious 의 짝(이 학기, 지난 학기)을 둘 다 채운다.
+test('a 학기 결산 pair pads this 학기 and 지난 학기 each', () => {
+	const pair = schedulePair(
+		{
+			current: weekdays([
+				[0, 4, 2],
+				[3, 2, 1]
+			]),
+			previous: weekdays([
+				[1, 3, 2],
+				[5, 1, 1]
+			]),
+			previousError: null
+		},
+		'weekday'
+	);
+	assert.deepEqual(pair.current.labels, ['월', '화', '수', '목', '금']);
+	assert.deepEqual(pair.current.values, [4, 0, 0, 2, 0]);
+	// 지난 학기에만 튼 토요일도 지난 학기 쪽에 있다.
+	assert.deepEqual(pair.previous.labels, ['월', '화', '수', '목', '금', '토']);
+	assert.deepEqual(pair.previous.values, [0, 3, 0, 0, 0, 1]);
+	assert.equal(pair.previous.total_plays, 4);
+	assert.equal(pair.previousError, null);
+});
+
+test('a pair without 지난 학기 keeps previous null and its error, and no pair stays no pair', () => {
+	const error = new Error('slots 502');
+	const pair = schedulePair(
+		{ current: slots([[2, 3, 2]]), previous: null, previousError: error, retryingPrevious: true },
+		'slot'
+	);
+	assert.deepEqual(pair.current.labels, ['1타임', '2타임']);
+	assert.equal(pair.previous, null);
+	assert.equal(pair.previousError, error);
+	assert.equal(pair.retryingPrevious, true);
+	assert.equal(schedulePair(null, 'slot'), null);
+	assert.equal(schedulePair(undefined, 'weekday'), undefined);
+});
+
+test('the 학기 결산 table keeps a 타임 played only 지난 학기, in 타임 order', () => {
+	const pair = schedulePair(
+		{
+			current: slots([
+				[1, 6, 4],
+				[2, 2, 2]
+			]),
+			previous: slots([
+				[1, 2, 2],
+				[4, 1, 1],
+				[6, 1, 1]
+			])
+		},
+		'slot'
+	);
+	const table = mixTable(pair.current, pair.previous, '타임');
+	assert.deepEqual(
+		table.rows.map((row) => row[0]),
+		['1타임', '2타임', '3타임', '4타임', '5타임', '6타임']
+	);
+	assert.deepEqual(table.rows[3], ['4타임', '0', '0.0%', '25.0%', '-25.0%p']);
+	assert.deepEqual(table.rows[4], ['5타임', '0', '0.0%', '0.0%', '0.0%p']);
 });

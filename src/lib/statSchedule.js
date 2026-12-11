@@ -57,6 +57,24 @@ export function scheduleView(answer, axis) {
 	return { ...answer, labels, values, sessions };
 }
 
+// 학기 결산의 요일별·타임별 선곡: 이 학기와 지난 학기의 짝(loadWithPrevious)을 둘 다 0 으로 채운다
+// (semesterReport.js 의 eraPair·genrePair 처럼). 지난 학기에만 튼 요일·타임도 그 쪽에 있어 표(mixTable)의
+// 행이 된다. previousError·retryingPrevious 는 그대로 두고, 지난 학기가 없으면(null) null, 짝이 없으면 그대로.
+/**
+ * @template {{ current: any, previous: any } | null | undefined} P
+ * @param {P} pair
+ * @param {'weekday' | 'slot'} axis
+ * @returns {P}
+ */
+export function schedulePair(pair, axis) {
+	if (!pair) return pair;
+	return {
+		...pair,
+		current: scheduleView(pair.current, axis),
+		previous: pair.previous ? scheduleView(pair.previous, axis) : null
+	};
+}
+
 // 타임당 곡: 그 요일·타임에 든 타임 하나에 몇 곡을 틀었는지(소수 한 자리). 타임이 없으면 '—'.
 /**
  * @param {number} count
