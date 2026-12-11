@@ -24,6 +24,7 @@ import {
 	writeStatWeekday
 } from './statQuery.js';
 import { tableCsv } from './csvTable.js';
+import { scheduleHistoryLinks } from './statSchedule.js';
 import { ERAS, catalogEraHref } from './composerCatalog.js';
 
 const ID = /^[1-9]\d*$/;
@@ -413,6 +414,21 @@ function composerHistoryFilter(
  */
 export function composerSemesterLinks(id, timeline, semesters = [], filter = WHOLE) {
 	return id ? bucketHistoryLinks(composerHistoryFilter(id, [], filter), timeline, semesters) : [];
+}
+
+// 요일별·타임별 선곡의 막대(또는 표의 행, labels)마다 → 같은 기간·지기·신청곡에서 그 요일(?weekday=)·타임(?slot=)에
+// 이 작곡가의 곡을 튼 선곡 기록(통계의 scheduleHistoryLinks 와 같다). 요일을 골랐으면 타임별 막대는 그 요일도 연다.
+// 0곡인 막대·행이나 알 수 없는 id 는 null, 작곡가나 보기가 없으면 [].
+/**
+ * @param {number | string | null} id
+ * @param {{ labels: string[], values: number[], ids?: number[] } | null | undefined} view scheduleView 의 보기
+ * @param {'weekday' | 'slot'} axis
+ * @param {ComposerPeriod} [filter]
+ * @param {string[]} [labels] 표의 행 이름(없으면 막대의 순서)
+ * @returns {(string | null)[]}
+ */
+export function composerScheduleLinks(id, view, axis, filter = WHOLE, labels = undefined) {
+	return id ? scheduleHistoryLinks(composerHistoryFilter(id, [], filter), view, axis, labels) : [];
 }
 
 // 순위 카드(독주자·지휘자)의 항목마다 → 이 작곡가의 곡을 그 대상과 튼 선곡 기록. 이름이 아니라

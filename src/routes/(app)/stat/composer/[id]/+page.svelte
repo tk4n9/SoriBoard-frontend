@@ -31,6 +31,7 @@
 	import {
 		semesterRangeOf,
 		semesterOf,
+		semesterIdOf,
 		semesterBefore,
 		timelineBucketName,
 		timelineView,
@@ -54,6 +55,8 @@
 	} from '$lib/semesterReport.js';
 	import { catalogHref } from '$lib/composerCatalog.js';
 	import { gapNote } from '$lib/bucketGaps.js';
+	import { scheduleView, scheduleTable } from '$lib/statSchedule.js';
+	import { slotHours, withSlotHours, slotHoursTable } from '$lib/slotHours.js';
 	import {
 		DEFAULT_KIND,
 		catalogViewHref,
@@ -120,6 +123,7 @@
 		composerRequestedHref,
 		composerRankLinks,
 		composerSemesterLinks,
+		composerScheduleLinks,
 		composerFactsParts,
 		composerTimelineBucket,
 		composerWorksTable,
@@ -233,6 +237,9 @@
 		orchestras: (id, signal) =>
 			getJson('orchestras', id, { limit: String(WORKS_LIMIT) }, true, signal),
 		genres: (id, signal) => getJson('genres', id, {}, true, signal),
+		// 요일별·타임별 선곡(통계와 같다). 요일을 골랐으면 요일별 선곡은 묻지 않는다(loadCards).
+		weekdays: (id, signal) => getJson('weekdays', id, {}, true, signal),
+		slots: (id, signal) => getJson('slots', id, {}, true, signal),
 		firstWorks: (id, signal) => getJson('firsts', id, { kind: 'work' }, true, signal)
 	};
 	const CARD_KEYS = Object.keys(cardRequests);
@@ -249,7 +256,18 @@
 	let loading = Object.fromEntries(CARD_KEYS.map((key) => [key, true]));
 	/** @type {Record<string, string>} */
 	let errors = {};
-	$: ({ summary, timeline, works, soloists, conductors, orchestras, genres, firstWorks } = data);
+	$: ({
+		summary,
+		timeline,
+		works,
+		soloists,
+		conductors,
+		orchestras,
+		genres,
+		weekdays,
+		slots,
+		firstWorks
+	} = data);
 
 	// 백엔드가 적용했다고 돌려준 기간(filters). 기간이 바뀔 때 비운다.
 	let appliedFilters = null;
@@ -529,7 +547,11 @@
 		if (!id || notFound) return;
 		const firsts = asksFirsts(period, customStart);
 		if (!firsts) loading.firstWorks = false;
-		const keys = CARD_KEYS.filter((key) => key !== 'firstWorks' || firsts);
+		// 요일 하나를 골랐으면 요일별 선곡은 그 요일 100%뿐이라 묻지 않는다(카드는 그 말만 보인다, 통계와 같다).
+		if (weekday) loading.weekdays = false;
+		const keys = CARD_KEYS.filter(
+			(key) => (key !== 'firstWorks' || firsts) && (key !== 'weekdays' || !weekday)
+		);
 		// 아직 시작하지 않은 학기면 요약만 먼저 묻는다: 선곡이 0 이면(빈 보기는 요약만 읽는다) 다른 카드는 묻지
 		// 않고, 선곡이 있거나 요약이 실패하면 그때 지금처럼 부른다. 그동안 카드는 불러오는 중이다.
 		// 학기 목록이 아직 없으면(링크·새로 고침·뒤로) 목록과 요약 가운데 먼저 오는 쪽을 따른다: 목록이 먼저 와
@@ -848,6 +870,8 @@
 	let firstPerformers = {};
 	let previousWorks = null; // 앞 학기의 곡 목록
 	let previousGenres = null; // 앞 학기의 장르별 분포
+	let previousWeekdays = null; // 앞 학기의 요일별·타임별 선곡(scheduleView 로 채운 것, 통계와 같다)
+	let previousSlots = null;
 	let previousFirstWorks = null; // 앞 학기에 처음 튼 곡
 	let previousRank = null; // 앞 학기의 많이 튼 작곡가(순위 줄의 '지난 학기 3위')
 	let previousRankFailed = false; // 그 요청이 실패했다(지난 학기 오류 줄에 함께 든다)
@@ -895,6 +919,8 @@
 			extra: { limit: 'all' }
 		},
 		genres: { apply: (result) => (previousGenres = result) },
+		weekdays: { apply: (result) => (previousWeekdays = scheduleView(result, 'weekday')) },
+		slots: { apply: (result) => (previousSlots = scheduleView(result, 'slot')) },
 		firstWorks: {
 			endpoint: 'firsts',
 			extra: { kind: 'work' },
@@ -1001,6 +1027,8 @@
 		firstPerformers = {};
 		previousWorks = null;
 		previousGenres = null;
+		previousWeekdays = null;
+		previousSlots = null;
 		previousFirstWorks = null;
 		previousRank = null;
 		previousRankFailed = false;
@@ -1009,6 +1037,7 @@
 		await Promise.allSettled([
 			...Object.keys(previousRequests)
 				.filter((key) => key !== 'clubSummary' || userId)
+				.filter((key) => key !== 'weekdays' || !weekday)
 				.map(askPrevious),
 			...Object.keys(FIRST_PERFORMER_KINDS).map(askFirstPerformers),
 			loadPreviousRank(previousGeneration)
@@ -1241,6 +1270,35 @@
 	$: genreTable =
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
+	// 요일별·타임별 선곡(통계와 같다): 빈 요일·타임은 0 막대(statSchedule.js). 표는 요일·타임 순이고 타임 수·
+	// 타임당 곡을 더한다. 학기를 고르면 지난 학기·변화까지(지난 학기에 선곡이 없으면 worksTable 처럼 두지 않는다).
+	// 요일 하나를 골랐으면(?weekday=) 요일별 선곡은 그 요일 100%뿐이라 묻지도 그리지도 않고 이 말을 보인다.
+	// 타임별 선곡은 그대로 그 요일의 타임들을 센다.
+	$: weekdayOnly = weekdayName
+		? `${weekdayName}만 보고 있습니다 · 비율은 모든 요일에서 보입니다`
+		: '';
+	$: weekdayView = scheduleView(weekdays, 'weekday');
+	// 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 타임별 선곡은 그 학기의 마지막 타임까지 그리고, 툴팁과
+	// 표의 시각 열이 각 타임의 시각을 적는다(slotHours.js, 통계와 같다). 전체 기간·직접 지정은 그대로다.
+	$: slotSemesterId =
+		period === CURRENT ? semesterIdOf(semesterOf(current.start), semesters) : period;
+	$: slotSemester = semesters.find((s) => String(s.id) === slotSemesterId);
+	$: slotHourList = slotHours(slotSemester);
+	$: slotView = withSlotHours(scheduleView(slots, 'slot'), slotHourList);
+	$: weekdayOpt =
+		weekdayView && countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView));
+	$: slotOpt =
+		slotView &&
+		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { tipNames: slotView.tipNames });
+	$: weekdayTable =
+		weekdayView && scheduleTable(weekdayView, '요일', previousEmpty ? null : previousWeekdays);
+	$: slotTable =
+		slotView &&
+		slotHoursTable(
+			scheduleTable(slotView, '타임', previousEmpty ? null : previousSlots),
+			slotView,
+			slotHourList
+		);
 	// 지난 학기에 이 작곡가의 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 0뿐인 지난 학기 칸을 두지 않는다.
 	$: worksTable =
 		works &&
@@ -1384,6 +1442,28 @@
 	$: orchestraLinks = composerRankLinks(composerId, 'orchestras', orchestras, filter);
 	// 학기·달마다 그 학기·달에 이 작곡가의 곡을 튼 선곡 기록으로 간다(기간 밖의 날짜는 뺀다).
 	$: semesterLinks = composerSemesterLinks(composerId, shownTimeline, semesters, filter);
+	// 요일·타임의 막대와 표로 보기의 횟수는 그 요일(?weekday=)·타임(?slot=)에 이 작곡가의 곡을 튼 선곡 기록으로
+	// 간다(같은 기간·지기·신청곡, 요일을 골랐으면 그 요일도). 표는 그 행의 순서다. 0곡인 막대·행은 링크가 없다.
+	$: weekdayLinks = composerScheduleLinks(composerId, weekdayView, 'weekday', filter);
+	$: slotLinks = composerScheduleLinks(composerId, slotView, 'slot', filter);
+	$: weekdayRowLinks = weekdayTable
+		? composerScheduleLinks(
+				composerId,
+				weekdayView,
+				'weekday',
+				filter,
+				weekdayTable.rows.map((row) => row[0])
+			)
+		: [];
+	$: slotRowLinks = slotTable
+		? composerScheduleLinks(
+				composerId,
+				slotView,
+				'slot',
+				filter,
+				slotTable.rows.map((row) => row[0])
+			)
+		: [];
 	// 막대의 dataIndex 는 뒤집힌 순서다(horizontalBarOption). 학기별·월별 선곡은 뒤집지 않는다.
 	// 독주자·지휘자·오케스트라 차트는 응답의 앞 LIMITS 개만 그리므로, 그만큼의 링크를 넘긴다.
 	function openBar(links, e, reversed = true) {
@@ -1453,6 +1533,8 @@
 		['conductors', '많이 튼 지휘자'],
 		['orchestras', '많이 튼 오케스트라'],
 		['genres', '장르별 분포'],
+		['weekdays', '요일별 선곡'],
+		['slots', '타임별 선곡'],
 		['firstWorks', '처음 튼 곡']
 	];
 	// 실패한 카드의 이름(불러오는 동안은 비어 있다). 둘 이상이면 '모두 다시 시도' 줄을 보인다(하나면 카드의 단추로
@@ -2152,6 +2234,41 @@
 					csv={genreTable && tableCsv(genreTable)}
 					csvHeaders={['장르', '횟수']}
 				/>
+				<!-- 요일·타임별 선곡: 이 작곡가를 어느 요일, 몇 번째 타임에 트는지(stats/weekdays·slots, 통계와 같다).
+				     기간이 한 학기일 때만 툴팁과 표의 시각 열이 그 학기의 시각을 적는다(slotHours.js) -->
+				<ChartCard
+					showTable={allTables !== toggledCards.includes('weekdays')}
+					on:tabletoggle={(e) => toggleCard('weekdays', e.detail)}
+					bind:tableSort={tableSorts.weekdays}
+					title="요일별 선곡"
+					option={weekdayOnly ? null : weekdayOpt}
+					data={weekdayOnly ? null : weekdayView}
+					emptyText={weekdayOnly}
+					loading={loading.weekdays}
+					error={errors.weekdays}
+					retry={() => retry('weekdays')}
+					{fileTag}
+					table={weekdayOnly ? null : weekdayTable}
+					on:itemclick={(e) => openBar(weekdayLinks, e, false)}
+					cellLinks={{ 1: { hrefs: weekdayRowLinks, title: '이 요일의 선곡 보기' } }}
+					csv={weekdayOnly ? null : weekdayTable && tableCsv(weekdayTable)}
+				/>
+				<ChartCard
+					showTable={allTables !== toggledCards.includes('slots')}
+					on:tabletoggle={(e) => toggleCard('slots', e.detail)}
+					bind:tableSort={tableSorts.slots}
+					title="타임별 선곡"
+					option={slotOpt}
+					data={slotView}
+					loading={loading.slots}
+					error={errors.slots}
+					retry={() => retry('slots')}
+					{fileTag}
+					table={slotTable}
+					on:itemclick={(e) => openBar(slotLinks, e, false)}
+					cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
+					csv={slotTable && tableCsv(slotTable)}
+				/>
 				<!-- 처음 튼 곡: 클럽 전체에서 처음 튼 날이 이 기간에 드는 이 작곡가의 곡(stats/firsts, 통계와 같다).
 				     기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 곡이 '처음'이므로 카드가 없다.
 				     지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0곡'을 쓰지 않는다 -->
@@ -2188,7 +2305,8 @@
 			</div>
 			<!-- 장르별 분포에는 링크가 없으므로 이름을 들어 말한다 -->
 			<p class="drill-hint">
-				학기·달과 독주자·지휘자·오케스트라의 막대나 이름을 누르면 이 작곡가의 그 선곡 기록을 엽니다.
+				학기·달, 요일·타임과 독주자·지휘자·오케스트라의 막대나 이름을 누르면 이 작곡가의 그 선곡
+				기록을 엽니다.
 			</p>
 		{/if}
 	{/if}

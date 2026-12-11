@@ -22,6 +22,7 @@ import {
 	composerPreviousRankLead,
 	RANK_LIMIT,
 	composerSemesterLinks,
+	composerScheduleLinks,
 	composerFacts,
 	composerFactsParts,
 	composerTimelineBucket,
@@ -38,6 +39,7 @@ import { toCsvTable, tableCsv } from '../../src/lib/csvTable.js';
 import { WORKS_LIMIT } from '../../src/lib/statDrill.js';
 import { byCount } from '../../src/lib/statFirsts.js';
 import { reportHref } from '../../src/lib/semesterReport.js';
+import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
 import {
 	statQueryHref,
 	firstsByCountHref,
@@ -477,6 +479,90 @@ test('composerSemesterLinks opens a 학기 in the 학기 list by semester_id', (
 	const read = readHistoryQuery(new URL(links[1], 'http://x').searchParams);
 	assert.equal(read.period, '1');
 	assert.deepEqual(read.targets, [{ param: 'composer_id', id: '4' }]);
+});
+
+// 요일별·타임별 선곡의 보기(scheduleView 가 0 으로 채운다): 월 6, 토 3 / 1타임 2, 3타임 4.
+const weekdayAnswer = {
+	items: [
+		{ id: 0, name: '월', count: 6, sessions: 5 },
+		{ id: 5, name: '토', count: 3, sessions: 3 }
+	]
+};
+const slotAnswer = {
+	items: [
+		{ id: 1, name: '1타임', count: 2, sessions: 2 },
+		{ id: 3, name: '3타임', count: 4, sessions: 3 }
+	]
+};
+
+test('composerScheduleLinks opens each 요일 bar with this composer; a 0 bar has no link', () => {
+	const view = scheduleView(weekdayAnswer, 'weekday');
+	assert.deepEqual(view.labels, ['월', '화', '수', '목', '금', '토']);
+	const links = composerScheduleLinks(12, view, 'weekday', { period: '4' });
+	assert.equal(links.length, 6);
+	assert.deepEqual(links.slice(1, 5), [null, null, null, null]);
+	assert.equal(links[5], '/stat/history?semester_id=4&composer_id=12&weekday=5');
+	const read = readHistoryQuery(new URL(links[5], 'http://x').searchParams);
+	assert.equal(read.period, '4');
+	assert.equal(read.weekday, '5');
+	assert.deepEqual(read.targets, [{ param: 'composer_id', id: '12' }]);
+	assert.equal(links[0], '/stat/history?semester_id=4&composer_id=12&weekday=0');
+});
+
+test('composerScheduleLinks keeps the 지기, 견습 and 신청곡 filter, as composerSemesterLinks does', () => {
+	const filter = { period: '4', userId: '7', includeMentees: true, requested: 'true' };
+	const [link] = composerScheduleLinks(
+		12,
+		scheduleView(weekdayAnswer, 'weekday'),
+		'weekday',
+		filter
+	);
+	const read = readHistoryQuery(new URL(link, 'http://x').searchParams);
+	assert.equal(read.userId, '7');
+	assert.equal(read.includeMentees, true);
+	assert.equal(read.requested, 'true');
+	assert.equal(read.weekday, '0');
+	const timeline = { filters: { bucket: 'semester' }, labels: ['2026-2'] };
+	const [semesterLink] = composerSemesterLinks(12, timeline, [], filter);
+	const params = new URL(link, 'http://x').searchParams;
+	const semesterParams = new URL(semesterLink, 'http://x').searchParams;
+	for (const key of ['user_id', 'include_mentees', 'requested']) {
+		assert.equal(params.get(key), semesterParams.get(key), key);
+	}
+});
+
+test('composerScheduleLinks opens a 타임 with ?slot=, under the chosen 요일 too', () => {
+	const view = scheduleView(slotAnswer, 'slot');
+	assert.deepEqual(view.labels, ['1타임', '2타임', '3타임']);
+	const links = composerScheduleLinks(12, view, 'slot', { period: '4' });
+	assert.equal(links[1], null);
+	assert.equal(links[2], '/stat/history?semester_id=4&composer_id=12&slot=3');
+	const [, , saturday] = composerScheduleLinks(12, view, 'slot', { period: '4', weekday: '5' });
+	const read = readHistoryQuery(new URL(saturday, 'http://x').searchParams);
+	assert.equal(read.slot, '3');
+	assert.equal(read.weekday, '5');
+});
+
+test('composerScheduleLinks: no composer or no view → no links', () => {
+	const view = scheduleView(weekdayAnswer, 'weekday');
+	assert.deepEqual(composerScheduleLinks(null, view, 'weekday', { period: '4' }), []);
+	assert.deepEqual(composerScheduleLinks(12, null, 'weekday', { period: '4' }), []);
+	assert.deepEqual(composerScheduleLinks(12, undefined, 'slot'), []);
+});
+
+test('composerScheduleLinks follows the rows of a table: a row only last 학기 had has no link', () => {
+	const view = scheduleView(weekdayAnswer, 'weekday');
+	const previous = scheduleView(
+		{ items: [{ id: 6, name: '일', count: 2, sessions: 2 }] },
+		'weekday'
+	);
+	const table = scheduleTable(view, '요일', previous);
+	const labels = table.rows.map((row) => row[0]);
+	assert.deepEqual(labels, ['월', '화', '수', '목', '금', '토', '일']);
+	const links = composerScheduleLinks(12, view, 'weekday', { period: '4' }, labels);
+	assert.equal(links.length, 7);
+	assert.equal(links[5], '/stat/history?semester_id=4&composer_id=12&weekday=5');
+	assert.equal(links[6], null);
 });
 
 const query = (search) => new URLSearchParams(search);
