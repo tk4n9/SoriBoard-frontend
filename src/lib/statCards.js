@@ -186,8 +186,10 @@ export function emptyPeriodText({
 // (widenWeekday)를 '모든 시대에서 보기'보다 먼저 보인다(말의 차례 '토요일 바로크 신청곡'). 규칙은 widenEra 와 같고,
 // 그 수(weekdayWideCount: 요일만 뺀 수, 시대·신청곡은 그대로)는 '· 모든 요일 41곡'으로 첫 문장 바로 뒤, 모든 시대의
 // 수 앞에 넣는다. 다른 수는 페이지가 같은 요일로 센 것이다.
-// 타임 하나로 좁힌 보기(slot, '3타임')면 말만 그 타임을 말한다(emptyPeriodText). 넓히는 단추는 타임과 상관없고,
-// 모든 수는 페이지가 같은 타임으로 센 것이다(타임 select 가 바로 위에 있다).
+// 타임 하나로 좁힌 보기(slot, '3타임')면 말이 그 타임을 말하고(emptyPeriodText), '모든 타임에서 보기'(widenSlot)를
+// '모든 요일에서 보기' 다음, '모든 시대에서 보기' 앞에 보인다(말의 차례 '토요일 3타임 바로크'). 규칙은 widenWeekday 와
+// 같고, 그 수(slotWideCount: 타임만 뺀 수, 요일·시대·신청곡은 그대로)는 '· 모든 타임 41곡'으로 모든 요일의 수 뒤,
+// 모든 시대의 수 앞에 넣는다. 다른 수는 페이지가 같은 타임으로 센 것이다.
 /**
  * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string, requested?: string, weekday?: string, slot?: string }} view
  * @param {number | null | undefined} clubCount 같은 기간(지기 없이) 클럽의 총 선곡 수
@@ -196,7 +198,8 @@ export function emptyPeriodText({
  * @param {number | null | undefined} [eraWideCount] 시대만 뺀 같은 보기의 총 선곡 수
  * @param {number | null | undefined} [requestedWideCount] 신청곡 필터만 뺀 같은 보기의 총 선곡 수
  * @param {number | null | undefined} [weekdayWideCount] 요일만 뺀 같은 보기의 총 선곡 수
- * @returns {{ text: string, widenWeekday: boolean, widenEra: boolean, widenRequested: boolean, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
+ * @param {number | null | undefined} [slotWideCount] 타임만 뺀 같은 보기의 총 선곡 수
+ * @returns {{ text: string, widenWeekday: boolean, widenSlot: boolean, widenEra: boolean, widenRequested: boolean, widenPeriod: boolean, widenScope: boolean, widenMentees: boolean }}
  */
 export function emptyPeriodState(
 	{
@@ -215,7 +218,8 @@ export function emptyPeriodState(
 	wholeCount,
 	eraWideCount,
 	requestedWideCount,
-	weekdayWideCount
+	weekdayWideCount,
+	slotWideCount
 ) {
 	const plain = emptyPeriodText({
 		wholePeriod,
@@ -228,6 +232,7 @@ export function emptyPeriodState(
 		slot
 	});
 	const widenWeekday = !!weekday && !upcoming && weekdayWideCount !== 0;
+	const widenSlot = !!slot && !upcoming && slotWideCount !== 0;
 	const widenEra = !!era && !upcoming && eraWideCount !== 0;
 	const widenRequested =
 		(requested === 'true' || requested === 'false') && !upcoming && requestedWideCount !== 0;
@@ -242,6 +247,9 @@ export function emptyPeriodState(
 	const wider =
 		(widenWeekday && typeof weekdayWideCount === 'number' && weekdayWideCount > 0
 			? ` · 모든 요일 ${weekdayWideCount.toLocaleString('ko-KR')}곡`
+			: '') +
+		(widenSlot && typeof slotWideCount === 'number' && slotWideCount > 0
+			? ` · 모든 타임 ${slotWideCount.toLocaleString('ko-KR')}곡`
 			: '') +
 		(widenEra && typeof eraWideCount === 'number' && eraWideCount > 0
 			? ` · 모든 시대 ${eraWideCount.toLocaleString('ko-KR')}곡`
@@ -261,13 +269,23 @@ export function emptyPeriodState(
 		return {
 			text: `${text.replace(/\.$/, '')} · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡`,
 			widenWeekday,
+			widenSlot,
 			widenEra,
 			widenRequested,
 			widenPeriod,
 			widenScope,
 			widenMentees
 		};
-	return { text, widenWeekday, widenEra, widenRequested, widenPeriod, widenScope, widenMentees };
+	return {
+		text,
+		widenWeekday,
+		widenSlot,
+		widenEra,
+		widenRequested,
+		widenPeriod,
+		widenScope,
+		widenMentees
+	};
 }
 
 // 선곡이 없는 기간이면 로드 상태 대신 카드 대신 보이는 말을 한다(카드는 보이지 않으므로 그 실패도 말하지 않는다).
