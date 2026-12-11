@@ -167,8 +167,10 @@ export function semesterOptionLabel(semester, today) {
 // 요일 하나로 좁힌 결산(weekday, 그 요일의 이름: '토요일')이면 시대보다 앞에 그 요일을 말한다(통계의 emptyPeriodText 와
 // 같은 차례): '이 학기에는 토요일 바로크 선곡이 없습니다.', 개인 '… 이 지기가 튼 토요일 곡이 …'. 단추는 요일과
 // 상관없다(요일 select 가 바로 옆에 있다). 견습·클럽·두 단추의 수는 페이지가 같은 요일로 센 것이다.
+// 타임 하나로 좁힌 결산(slot, 그 타임의 이름: '3타임')이면 요일 뒤, 시대 앞에 그 타임을 말한다(통계의 emptyPeriodText 와
+// 같은 차례): '이 학기에는 토요일 3타임 선곡이 없습니다.'. 단추와 수는 요일과 같은 규칙이다(타임 select 가 바로 옆에 있다).
 /**
- * @param {{ upcoming: boolean, userId?: number | string | null, includeMentees?: boolean, requested?: string, era?: string, weekday?: string }} view
+ * @param {{ upcoming: boolean, userId?: number | string | null, includeMentees?: boolean, requested?: string, era?: string, weekday?: string, slot?: string }} view
  * @param {number | null | undefined} clubCount 같은 학기(지기 파라미터 없이) 클럽의 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 학기 이 지기의 견습 포함 선곡 수
  * @param {number | null | undefined} [eraWideCount] 시대만 뺀 같은 결산의 선곡 수
@@ -176,7 +178,15 @@ export function semesterOptionLabel(semester, today) {
  * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenEra?: boolean, widenRequested?: boolean }}
  */
 export function reportEmptyText(
-	{ upcoming, userId = null, includeMentees = false, requested = '', era = '', weekday = '' },
+	{
+		upcoming,
+		userId = null,
+		includeMentees = false,
+		requested = '',
+		era = '',
+		weekday = '',
+		slot = ''
+	},
 	clubCount,
 	menteeCount,
 	eraWideCount,
@@ -193,7 +203,7 @@ export function reportEmptyText(
 		(narrowed && counted(requestedWideCount)
 			? ` · 신청곡 포함 ${requestedWideCount.toLocaleString('ko-KR')}곡`
 			: '');
-	const words = [weekday, era].filter(Boolean).join(' ');
+	const words = [weekday, slot, era].filter(Boolean).join(' ');
 	const what = words ? `${words} ` : '';
 	if (upcoming)
 		return {

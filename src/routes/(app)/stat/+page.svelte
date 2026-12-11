@@ -1854,13 +1854,14 @@
 	$: historyLink = historyHref(historyFilter);
 	// 머리말의 '학기 결산' 링크: 기간이 학기면 그 학기의, 아니면 가장 최근 학기의 결산(by_count 를 이어 간다).
 	// 개인에서 지기를 골랐으면 그 지기(와 견습 포함)의 결산. 지기 없는 개인 결산은 안내뿐이므로 클럽 결산을 연다.
-	// 시대와 신청곡만·신청곡 제외, 요일도 잇는다(결산에도 그 select 가 있다).
+	// 시대와 신청곡만·신청곡 제외, 요일·타임도 잇는다(결산에도 그 select 가 있다).
 	$: reportLink = statQueryHref(
 		withStatFilters(
 			new URL(firstsByCountHref(reportHref(period), firstsByCount), 'http://localhost'),
 			era,
 			requested,
-			weekday
+			weekday,
+			slot
 		),
 		scope === 'individual' && userId
 			? { scope, userId, includeMentees }

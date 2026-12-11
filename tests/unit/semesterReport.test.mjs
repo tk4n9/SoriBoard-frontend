@@ -2032,6 +2032,86 @@ test('reportEmptyText: 요일이 없으면 말이 그대로이고, 단추는 요
 	}
 });
 
+test('reportEmptyText: 타임 하나로 좁힌 결산은 요일 뒤, 시대 앞에 그 타임을 말한다', () => {
+	assert.deepEqual(reportEmptyText({ upcoming: false, userId: null, slot: '3타임' }, null), {
+		text: '이 학기에는 3타임 선곡이 없습니다.',
+		widenMember: false,
+		widenMentees: false
+	});
+	assert.equal(
+		reportEmptyText({ upcoming: false, userId: null, weekday: '토요일', slot: '3타임' }, null).text,
+		'이 학기에는 토요일 3타임 선곡이 없습니다.'
+	);
+	assert.deepEqual(
+		reportEmptyText(
+			{ upcoming: false, userId: null, weekday: '토요일', slot: '3타임', era: '바로크' },
+			null,
+			null,
+			5
+		),
+		{
+			text: '이 학기에는 토요일 3타임 바로크 선곡이 없습니다 · 모든 시대 5곡',
+			widenMember: false,
+			widenMentees: false,
+			widenEra: true
+		}
+	);
+	assert.equal(
+		reportEmptyText({ upcoming: false, userId: null, slot: '2타임', requested: 'true' }, null).text,
+		'이 학기에는 2타임 신청곡이 없습니다.'
+	);
+	assert.equal(
+		reportEmptyText({ upcoming: false, userId: null, slot: '2타임', requested: 'false' }, null)
+			.text,
+		'이 학기에는 신청곡 말고는 2타임 선곡이 없습니다.'
+	);
+	// 개인: 견습 포함이 꺼졌으면 견습의 수와 단추, 켰으면 '지기·견습으로'.
+	assert.deepEqual(reportEmptyText({ upcoming: false, userId: 7, slot: '3타임' }, 24, 3), {
+		text: '이 학기에 이 지기가 튼 3타임 곡이 없습니다 · 견습으로 3곡 · 클럽 전체 24곡',
+		widenMember: true,
+		widenMentees: true
+	});
+	assert.equal(
+		reportEmptyText(
+			{ upcoming: false, userId: 7, includeMentees: true, weekday: '토요일', slot: '3타임' },
+			null
+		).text,
+		'이 학기에 이 지기가 지기·견습으로 튼 토요일 3타임 곡이 없습니다.'
+	);
+	// 시작 전 학기는 타임과 상관없이 같은 말이다.
+	for (const userId of [null, 7]) {
+		assert.deepEqual(
+			reportEmptyText({ upcoming: true, userId, slot: '3타임' }, 90, 3),
+			reportEmptyText({ upcoming: true, userId }, 90, 3)
+		);
+	}
+});
+
+test('reportEmptyText: 타임이 없으면 말이 그대로이고, 단추는 타임과 상관없다', () => {
+	const views = [
+		{ upcoming: false, userId: null },
+		{ upcoming: false, userId: null, era: '중세', requested: 'true' },
+		{ upcoming: false, userId: 7, era: '바로크', requested: 'false', weekday: '토요일' },
+		{ upcoming: false, userId: '7', includeMentees: true },
+		{ upcoming: true, userId: 7, era: '중세' }
+	];
+	for (const view of views) {
+		for (const counts of [
+			[90, 3, 41, 7],
+			[0, 0, 0, 0],
+			[null, null, null, null]
+		]) {
+			const plain = reportEmptyText(view, ...counts);
+			assert.deepEqual(reportEmptyText({ ...view, slot: '' }, ...counts), plain);
+			const { text, ...flags } = reportEmptyText({ ...view, slot: '4타임' }, ...counts);
+			const { text: plainText, ...plainFlags } = plain;
+			assert.deepEqual(flags, plainFlags);
+			assert.equal(text.includes('4타임'), !view.upcoming);
+			assert.equal(text.replace('4타임 ', ''), plainText);
+		}
+	}
+});
+
 // 학기 결산의 타임별 선곡(report/+page.svelte): 이 학기 쪽만 학기의 마지막 타임까지 채우고, mixTable 의 표 끝에
 // 시각 열을 더한다. 지난 학기에만 있는, 이 학기의 타임 수를 넘는 타임은 '—'.
 test('학기 결산 타임별 선곡: every 타임 of the 학기 and a 시각 column after mixTable', () => {
