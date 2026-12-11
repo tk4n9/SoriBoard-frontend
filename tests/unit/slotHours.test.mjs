@@ -5,10 +5,12 @@ import {
 	slotTipName,
 	withSlotHours,
 	slotHoursTable,
-	slotChoices
+	slotChoices,
+	withoutPreviousSlots
 } from '../../src/lib/slotHours.js';
 import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
 import { sortLabel } from '../../src/lib/tableSort.js';
+import { mixTable } from '../../src/lib/semesterReport.js';
 
 // 백엔드 Semester 의 기본값(09:30–17:40, 4타임, 쉬는 시간 10분)
 const DEFAULTS = {
@@ -235,4 +237,150 @@ test('slotTipName keeps the name when the hours cannot be read', () => {
 	assert.equal(slotTipName('3타임', undefined), '3타임');
 	assert.equal(slotTipName('', FOUR), ''); // 타임 필터가 없다
 	assert.equal(slotTipName('기타', FOUR), '기타'); // 타임이 아닌 이름
+});
+
+// #424: 이 학기 6타임, 지난 학기 4타임(seed 의 2026-2 와 2026-1). 지난 학기에 없던 5·6타임의 지난 학기·변화 칸.
+const SIX = slotHours({ start_time: '10:00', end_time: '18:00', total_time: 6, rest_time: 10 });
+const sixNow = () =>
+	withSlotHours(
+		scheduleView(
+			slots([
+				[1, 32, 26],
+				[2, 16, 15],
+				[3, 24, 19],
+				[4, 27, 22],
+				[5, 32, 25],
+				[6, 19, 16]
+			]),
+			'slot'
+		),
+		SIX
+	);
+const fourBefore = () =>
+	scheduleView(
+		slots([
+			[1, 32, 26],
+			[2, 27, 20],
+			[3, 30, 24],
+			[4, 21, 18]
+		]),
+		'slot'
+	);
+const column = (table, name) =>
+	table.rows.map((row) => row[table.columns.findIndex((c) => c.name === name)]);
+
+test('withoutPreviousSlots: 타임 the 지난 학기 did not have get — in 지난 학기 and 변화, the rest stay', () => {
+	const table = scheduleTable(sixNow(), '타임', fourBefore());
+	assert.deepEqual(column(table, '지난 학기').slice(4), ['0.0%', '0.0%']); // 지금은 0.0%, +21.3%p
+	const fixed = withoutPreviousSlots(table, { total_time: 4 });
+	assert.deepEqual(column(fixed, '지난 학기').slice(4), ['—', '—']);
+	assert.deepEqual(column(fixed, '변화').slice(4), ['—', '—']);
+	assert.deepEqual(fixed.rows.slice(0, 4), table.rows.slice(0, 4));
+	// 다른 칸(횟수, 비율, 타임 수, 타임당 곡)과 열은 그대로다.
+	assert.deepEqual(fixed.columns, table.columns);
+	for (const i of [0, 1, 2, 5, 6]) {
+		assert.deepEqual(
+			fixed.rows.map((row) => row[i]),
+			table.rows.map((row) => row[i])
+		);
+	}
+	assert.deepEqual(column(table, '변화').slice(4), ['+21.3%p', '+12.7%p']);
+});
+
+test('withoutPreviousSlots: a 지난 학기 with as many 타임, or none that can be read, leaves the table as it was', () => {
+	const table = scheduleTable(sixNow(), '타임', fourBefore());
+	for (const semester of [
+		{ total_time: 6 },
+		{ total_time: 7 },
+		{ total_time: null },
+		{ total_time: 'x' },
+		{ total_time: 0 },
+		{ total_time: 25 },
+		{ total_time: 4.5 },
+		{},
+		null,
+		undefined
+	]) {
+		assert.equal(withoutPreviousSlots(table, semester), table, JSON.stringify(semester));
+	}
+	assert.equal(withoutPreviousSlots(null, { total_time: 4 }), null);
+	assert.equal(withoutPreviousSlots(undefined, { total_time: 4 }), undefined);
+	// 학기 목록의 total_time 이 글자로 와도 센다.
+	assert.notEqual(withoutPreviousSlots(table, { total_time: '4' }), table);
+});
+
+test('withoutPreviousSlots: a real 0.0% in a 타임 the 지난 학기 had, and a 지난 학기 play past its 타임 수, stay', () => {
+	// 지난 학기 4타임에 선곡이 없었다: 진짜 0.0%다.
+	const previous = scheduleView(
+		slots([
+			[1, 10, 8],
+			[2, 10, 8],
+			[3, 10, 8],
+			[5, 3, 2] // 타임 수(4)를 넘어 들어간 선곡
+		]),
+		'slot'
+	);
+	const table = scheduleTable(sixNow(), '타임', previous);
+	const fixed = withoutPreviousSlots(table, { total_time: 4 });
+	const was = new Map(fixed.rows.map((row) => [row[0], row[3]]));
+	assert.equal(was.get('4타임'), '0.0%');
+	assert.equal(was.get('5타임'), '9.1%');
+	assert.equal(was.get('6타임'), '—');
+	assert.deepEqual(
+		fixed.rows.filter((row) => row[0] !== '6타임'),
+		table.rows.filter((row) => row[0] !== '6타임')
+	);
+});
+
+test('withoutPreviousSlots: a 5타임 whose 지난 학기 share is not 0.0% keeps it', () => {
+	const table = {
+		columns: [
+			{ name: '타임' },
+			{ name: '횟수', numeric: true },
+			{ name: '비율', numeric: true },
+			{ name: '지난 학기', numeric: true },
+			{ name: '변화', numeric: true }
+		],
+		rowHeader: 0,
+		rows: [
+			['4타임', '5', '50.0%', '97.0%', '-47.0%p'],
+			['5타임', '5', '50.0%', '3.0%', '+47.0%p']
+		]
+	};
+	assert.equal(withoutPreviousSlots(table, { total_time: 4 }), table);
+});
+
+test('withoutPreviousSlots: no 지난 학기 column (no plays last 학기) leaves the table as it was', () => {
+	const table = scheduleTable(sixNow(), '타임');
+	assert.equal(withoutPreviousSlots(table, { total_time: 4 }), table);
+	const hours = slotHoursTable(table, sixNow(), SIX);
+	assert.equal(withoutPreviousSlots(hours, { total_time: 4 }), hours);
+});
+
+test('withoutPreviousSlots after slotHoursTable: only 지난 학기 and 변화 change, 시각 stays', () => {
+	const view = sixNow();
+	const table = slotHoursTable(scheduleTable(view, '타임', fourBefore()), view, SIX);
+	const fixed = withoutPreviousSlots(table, { total_time: 4 });
+	assert.deepEqual(fixed.columns, table.columns);
+	assert.deepEqual(column(fixed, '시각'), SIX);
+	assert.deepEqual(fixed.rows[4], ['5타임', '32', '21.3%', '—', '—', '25', '1.3', SIX[4]]);
+	assert.deepEqual(fixed.rows[5], ['6타임', '19', '12.7%', '—', '—', '16', '1.2', SIX[5]]);
+	// 함수를 거꾸로 감싸도 같다(학기 결산은 slotHoursTable 의 결과를 감싼다).
+	assert.deepEqual(
+		slotHoursTable(
+			withoutPreviousSlots(scheduleTable(view, '타임', fourBefore()), { total_time: 4 }),
+			view,
+			SIX
+		),
+		fixed
+	);
+});
+
+test("withoutPreviousSlots on 학기 결산's mixTable: 5·6타임 get — and 1–4타임 stay", () => {
+	const now = sixNow();
+	const table = slotHoursTable(mixTable(now, fourBefore(), '타임'), now, SIX);
+	const fixed = withoutPreviousSlots(table, { total_time: 4 });
+	assert.deepEqual(fixed.rows.slice(0, 4), table.rows.slice(0, 4));
+	assert.deepEqual(fixed.rows[4], ['5타임', '32', '21.3%', '—', '—', SIX[4]]);
+	assert.deepEqual(fixed.rows[5], ['6타임', '19', '12.7%', '—', '—', SIX[5]]);
 });

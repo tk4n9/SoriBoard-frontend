@@ -42,7 +42,13 @@
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
 	import { scheduleView, scheduleTable, scheduleHistoryLinks } from '$lib/statSchedule.js';
-	import { slotHours, withSlotHours, slotHoursTable, slotChoices } from '$lib/slotHours.js';
+	import {
+		slotHours,
+		withSlotHours,
+		slotHoursTable,
+		slotChoices,
+		withoutPreviousSlots
+	} from '$lib/slotHours.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import {
 		requestGroups,
@@ -1663,9 +1669,17 @@
 		slotView &&
 		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { tipNames: slotView.tipNames });
 	$: weekdayTable = weekdayView && scheduleTable(weekdayView, '요일', previousWeekdays);
+	// 지난 학기에 없던 타임(지난 학기의 타임 수를 넘는 타임)은 지난 학기·변화 칸이 '—'다(slotHours.js).
 	$: slotTable =
 		slotView &&
-		slotHoursTable(scheduleTable(slotView, '타임', previousSlots), slotView, slotHourList);
+		slotHoursTable(
+			withoutPreviousSlots(
+				scheduleTable(slotView, '타임', previousSlots),
+				previousOf(period, semesters)
+			),
+			slotView,
+			slotHourList
+		);
 	// 막대·축 이름과 표로 보기의 횟수: 같은 기간·지기·시대·신청곡에서 그 요일(?weekday=)·타임(?slot=)의 선곡 기록.
 	// 표는 그 행의 순서(지난 학기에만 있는 행이 끼면 다르다)를 따른다. 0곡인 막대·행은 링크가 없다.
 	$: weekdayLinks = scheduleHistoryLinks(historyFilter, weekdayView, 'weekday');

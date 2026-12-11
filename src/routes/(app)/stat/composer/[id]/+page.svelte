@@ -56,7 +56,13 @@
 	import { catalogHref } from '$lib/composerCatalog.js';
 	import { gapNote } from '$lib/bucketGaps.js';
 	import { scheduleView, scheduleTable } from '$lib/statSchedule.js';
-	import { slotHours, withSlotHours, slotHoursTable, slotChoices } from '$lib/slotHours.js';
+	import {
+		slotHours,
+		withSlotHours,
+		slotHoursTable,
+		slotChoices,
+		withoutPreviousSlots
+	} from '$lib/slotHours.js';
 	import {
 		DEFAULT_KIND,
 		catalogViewHref,
@@ -1379,10 +1385,14 @@
 		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { tipNames: slotView.tipNames });
 	$: weekdayTable =
 		weekdayView && scheduleTable(weekdayView, '요일', previousEmpty ? null : previousWeekdays);
+	// 지난 학기에 없던 타임(지난 학기의 타임 수를 넘는 타임)은 지난 학기·변화 칸이 '—'다(slotHours.js, 통계와 같다).
 	$: slotTable =
 		slotView &&
 		slotHoursTable(
-			scheduleTable(slotView, '타임', previousEmpty ? null : previousSlots),
+			withoutPreviousSlots(
+				scheduleTable(slotView, '타임', previousEmpty ? null : previousSlots),
+				previousOf(period, semesters)
+			),
 			slotView,
 			slotHourList
 		);

@@ -5,6 +5,8 @@
 // 초를 버리고 HH:MM 으로 적는다. Date·시간대를 쓰지 않는 셈이라 어느 시간대에서도 같다.
 // 시각은 학기의 지금 설정이다: 끝난 학기의 시각을 나중에 고쳤으면 새 시각이 보인다(학기 설정 페이지와 같다).
 
+import { formatShare } from './statTable.js';
+
 // 하루의 타임 번호로 믿을 만한 가장 큰 수(statSchedule.js 의 MAX_SLOT 과 같다). 그보다 많으면 시각을 쓰지 않는다.
 const MAX_SLOT = 24;
 // 'HH:MM' 또는 'HH:MM:SS'(백엔드 TimeField, 소수 초가 붙어도 된다).
@@ -130,6 +132,36 @@ const slotCount = (value) => {
 	const n = Number(value);
 	return Number.isInteger(n) && n >= 1 && n <= MAX_SLOT ? n : 0;
 };
+
+/**
+ * 타임별 선곡의 표(scheduleTable, mixTable, slotHoursTable 을 거쳐도 된다) → 지난 학기에 없던 타임의 행은 지난
+ * 학기와 변화 칸이 '—'. 하루 타임 수가 늘어난 학기(지난 학기 4타임, 이 학기 6타임)의 5·6타임이 지난 학기 0.0%,
+ * 변화 +21.3%p 로 보이지 않게 한다. 바꾸는 행은 이름이 'N타임'이고 N 이 지난 학기의 타임 수(total_time)보다
+ * 크며 지난 학기 칸이 0.0% 인 행뿐이다: 지난 학기가 타임 수를 넘는 타임에 선곡을 남겼으면(비율이 0 이 아니면) 그대로
+ * 둔다. 다른 행(지난 학기에 있던 타임의 진짜 0.0% 도), 다른 열과 열의 자리는 그대로다. 지난 학기 칸이 없거나,
+ * 지난 학기가 없거나 그 타임 수가 1 ~ 24 의 정수가 아니면, 또는 바꿀 행이 없으면 받은 표를 그대로 돌려준다.
+ * @param {import('./statTable.js').Table | null | undefined} table
+ * @param {{ total_time?: unknown } | null | undefined} previousSemester 지난 학기(학기 목록의 항목)
+ */
+export function withoutPreviousSlots(table, previousSemester) {
+	const count = slotCount(previousSemester?.total_time);
+	if (!table || !count) return table;
+	const was = table.columns.findIndex((column) => column.name === '지난 학기');
+	const change = table.columns.findIndex((column) => column.name === '변화');
+	if (was < 0 || change < 0) return table;
+	const empty = formatShare(0);
+	const missing = (/** @type {string[]} */ row) => {
+		const m = SLOT_LABEL.exec(String(row[0]));
+		return Boolean(m) && Number(m[1]) > count && row[was] === empty;
+	};
+	if (!table.rows.some(missing)) return table;
+	return {
+		...table,
+		rows: table.rows.map((row) =>
+			missing(row) ? row.map((cell, i) => (i === was || i === change ? '—' : cell)) : row
+		)
+	};
+}
 
 /**
  * 통계의 타임 select 가 '모든 타임' 뒤에 보일 타임 번호들('1' … 'N'). 기간이 한 학기(semester, 목록에 있는 그

@@ -58,7 +58,13 @@
 		withFailedLines
 	} from '$lib/statCards.js';
 	import { schedulePair, scheduleHistoryLinks } from '$lib/statSchedule.js';
-	import { slotHours, withSlotHours, slotHoursTable, slotChoices } from '$lib/slotHours.js';
+	import {
+		slotHours,
+		withSlotHours,
+		slotHoursTable,
+		slotChoices,
+		withoutPreviousSlots
+	} from '$lib/slotHours.js';
 	import { pageTitle } from '$lib/statTitle.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
@@ -1252,10 +1258,11 @@
 				}
 			: card;
 	// 타임별 선곡의 표 끝에 시각 열(지난 학기에만 있는, 이 학기의 타임 수를 넘는 타임은 '—'). 다른 열의 자리는
-	// 그대로라 횟수 링크(cellLinks[1])도 그대로다. 시각이 없으면 표도 그대로다.
-	const withSlotHoursTable = (card, hours) => ({
+	// 그대로라 횟수 링크(cellLinks[1])도 그대로다. 시각이 없으면 표도 그대로다. 지난 학기(before)에 없던 타임(그
+	// 학기의 타임 수를 넘는 타임)은 지난 학기·변화 칸이 '—'다(slotHours.js, 통계와 같다).
+	const withSlotHoursTable = (card, hours, before) => ({
 		...card,
-		table: slotHoursTable(card.table, card.pair?.current, hours)
+		table: withoutPreviousSlots(slotHoursTable(card.table, card.pair?.current, hours), before)
 	});
 	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 표와 도넛 대신 그 까닭을 보인다(부제는 그대로).
 	const eraOnlyCard = (card, name) =>
@@ -1330,7 +1337,8 @@
 					previousEmpty,
 					false
 				),
-				slotHourList
+				slotHourList,
+				previous
 			),
 			historyFilter,
 			'slot',
