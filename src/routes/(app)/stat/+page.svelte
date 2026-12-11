@@ -342,7 +342,8 @@
 		diversity: (signal) => getJson('diversity', { bucket: diversityBucket }, true, signal),
 		works: (signal) => getJson('works', { limit: WORKS_LIMIT }, true, signal),
 		// 요일별·타임별 선곡: 선곡이 있는 요일·타임만 온다(빈 칸은 statSchedule.js 가 0 으로 채운다).
-		weekdays: (signal) => getJson('weekdays', {}, true, signal),
+		// 요일 하나를 골랐으면(?weekday=) 요일별 선곡은 그리지 않고 말만 보이므로(weekdayOnly) 부르지 않는다.
+		weekdays: (signal) => (weekday ? null : getJson('weekdays', {}, true, signal)),
 		slots: (signal) => getJson('slots', {}, true, signal),
 		// 개인 범위만: 지기를 뺀 같은 기간 클럽 전체의 작곡가 모두(limit=all). 취향 카드가 지기의 작곡가(위
 		// composers)와 견준다: 상위 100에서 자르면 클럽이 드물게 튼 작곡가(지기의 취향)를 견주지 못한다.
@@ -720,6 +721,8 @@
 		await Promise.allSettled(
 			Object.keys(previousRequests)
 				.filter((key) => !['clubSummary', 'clubComposers'].includes(key) || individual)
+				// 요일 하나를 골랐으면 요일별 선곡의 지난 학기 칸도 쓰지 않으므로 묻지 않는다(cardRequests 와 같다).
+				.filter((key) => key !== 'weekdays' || !weekday)
 				.map(askPrevious)
 		);
 	}
@@ -1514,7 +1517,8 @@
 					['composers', '취향']
 				]
 			: []),
-		['weekdays', '요일별 선곡'],
+		// 요일 하나를 골랐으면 요일별 선곡은 부르지 않고 말만 보이므로 불러오는 중·실패에 이름을 대지 않는다.
+		...(weekdayOnly ? [] : [['weekdays', '요일별 선곡']]),
 		['slots', '타임별 선곡'],
 		['diversityTiles', '선곡 다양성'],
 		['diversity', '선곡 다양성'],
@@ -2737,7 +2741,7 @@
 					option={weekdayOnly ? null : weekdayOpt}
 					data={weekdayOnly ? null : weekdayView}
 					emptyText={weekdayOnly}
-					loading={loading.weekdays}
+					loading={!weekdayOnly && loading.weekdays}
 					error={errors.weekdays}
 					retry={() => retry('weekdays')}
 					{fileTag}
