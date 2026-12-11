@@ -431,10 +431,79 @@ export function countBarOption(
 }
 
 // 다양성 추이 라인 (0~1 고른정도 여러 계열, 축과 툴팁은 칸처럼 % 로). tipNames: 툴팁의 이름(timeTooltip).
+// 마지막 버킷이 진행 중이면(timelineOption 처럼) 계열마다 그 점은 빈 점, 앞 점에서 그 점까지는 점선이다
+// (장르는 이미 파선, 시대는 실선이라 점선은 둘과 다르다). 덜 센 버킷은 곡이 적어 고른정도가 낮게 나와,
+// 실선이면 다양성이 줄어든 것으로 읽힌다. 계열마다 셋으로 나눈다(timelineOption 과 같은 까닭):
+//  계열 자신: 모든 값과 점(툴팁·클릭·범례가 읽는다), 선은 감춘다(opacity 0).
+//  덮개 1: 끝난 버킷의 선(계열의 실선·파선), 진행 중인 자리는 null.
+//  덮개 2: 점선, 그 앞의 값 있는 점과 진행 중인 점만.
+// 덮개는 계열과 같은 이름이라 범례 한 칸이 셋을 함께 숨기고, 툴팁에서 빠지며 눌리지 않는다. 범례는 이름마다
+// 첫 계열(계열 자신)의 모양을 쓰니, 감춘 선을 범례에서는 보이게 한다(legend.lineStyle.opacity).
+// 진행 중인 버킷이 없으면 지금 그대로다.
 export function diversityLineOption(labels, series, title, subtitle, { tipNames = null } = {}) {
 	const evenness = (v) => formatEvenness(Number.isFinite(v) ? v : null);
 	// 계열의 모양 자리: s.slot 이 있으면 그것, 없으면 순서. 시대 하나만 보면 장르만 남아도 장르의 모양을 지킨다.
 	const slot = (s, i) => (Number.isInteger(s.slot) ? s.slot : i);
+	// 파스텔 선은 흰 배경에서 1.3~1.5:1 로 보이지 않으므로, 선은 진한 스와치(실선·점선)로 긋고
+	// 파스텔은 점과 범례에 둔다(점마다 Stretch Limo 윤곽선).
+	const lines = series.map((s, i) => ({
+		name: s.name,
+		type: 'line',
+		data: s.values,
+		smooth: true,
+		symbol: 'circle',
+		symbolSize: 9,
+		connectNulls: true,
+		lineStyle: LINE_STYLES[slot(s, i) % LINE_STYLES.length],
+		itemStyle: {
+			color: CATEGORICAL[slot(s, i) % CATEGORICAL.length],
+			borderColor: OUTLINE,
+			borderWidth: 1
+		},
+		emphasis: NO_EMPHASIS,
+		// 두 계열의 값이 같아도(둘 다 0%) 겹치지 않게 시대는 오른쪽, 장르는 왼쪽에 쓴다.
+		...lonePoint(s.values, slot(s, i) % 2 ? 'left' : 'right', evenness)
+	}));
+	const overlays = [];
+	let tipRunning = -1;
+	series.forEach((s, i) => {
+		const running = runningIndex(labels, s.values);
+		if (running < 0) return;
+		tipRunning = running;
+		const line = lines[i];
+		const values = s.values;
+		const data = values.map((v, j) => (j === running ? { value: v, itemStyle: RUNNING_POINT } : v));
+		// 그 앞의 값 있는 점(빈 버킷은 connectNulls 로 건너뛴다). 없으면(첫 버킷부터 진행 중) 빈 점만.
+		let before = running - 1;
+		while (before >= 0 && !Number.isFinite(values[before])) before--;
+		if (before < 0) {
+			lines[i] = { ...line, data };
+			return;
+		}
+		lines[i] = { ...line, data, lineStyle: { ...line.lineStyle, opacity: 0 }, z: 3 };
+		const overlay = {
+			name: s.name,
+			type: 'line',
+			smooth: true,
+			symbol: 'none',
+			connectNulls: true,
+			silent: true,
+			tooltip: { show: false },
+			emphasis: NO_EMPHASIS
+		};
+		overlays.push(
+			{
+				...overlay,
+				data: values.map((v, j) => (j === running ? null : v)),
+				lineStyle: line.lineStyle
+			},
+			{
+				...overlay,
+				data: values.map((v, j) => (j === running || j === before ? v : null)),
+				lineStyle: { ...line.lineStyle, type: 'dotted' }
+			}
+		);
+	});
 	// 부제가 '\n' 으로 두 줄이면(보기 · 척도) 둘째 줄부터 한 줄마다 범례와 그래프를 12px 내린다(horizontalBarOption 과 같다).
 	const extra = subtitle ? 12 * (subtitle.split('\n').length - 1) : 0;
 	return {
@@ -447,13 +516,14 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 			trigger: 'axis',
 			axisPointer: LINE_POINTER,
 			...TOOLTIP_BOX,
-			...timeTooltip(evenness, tipNames, true)
+			...timeTooltip(evenness, tipNames, true, tipRunning)
 		},
 		legend: {
 			top: subtitle ? 66 + extra : 34,
 			inactiveColor: GRID,
 			inactiveBorderColor: GRID,
 			itemStyle: { borderColor: OUTLINE, borderWidth: 1 },
+			...(overlays.length ? { lineStyle: { opacity: 1 } } : {}),
 			textStyle: { fontFamily: FONT, color: TEXT }
 		},
 		xAxis: {
@@ -479,26 +549,7 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 			axisLabel: { fontFamily: FONT, color: SUBTEXT, formatter: formatEvenness },
 			splitLine: SPLIT_LINE
 		},
-		// 파스텔 선은 흰 배경에서 1.3~1.5:1 로 보이지 않으므로, 선은 진한 스와치(실선·점선)로 긋고
-		// 파스텔은 점과 범례에 둔다(점마다 Stretch Limo 윤곽선).
-		series: series.map((s, i) => ({
-			name: s.name,
-			type: 'line',
-			data: s.values,
-			smooth: true,
-			symbol: 'circle',
-			symbolSize: 9,
-			connectNulls: true,
-			lineStyle: LINE_STYLES[slot(s, i) % LINE_STYLES.length],
-			itemStyle: {
-				color: CATEGORICAL[slot(s, i) % CATEGORICAL.length],
-				borderColor: OUTLINE,
-				borderWidth: 1
-			},
-			emphasis: NO_EMPHASIS,
-			// 두 계열의 값이 같아도(둘 다 0%) 겹치지 않게 시대는 오른쪽, 장르는 왼쪽에 쓴다.
-			...lonePoint(s.values, slot(s, i) % 2 ? 'left' : 'right', evenness)
-		}))
+		series: [...lines, ...overlays]
 	};
 }
 

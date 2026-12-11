@@ -888,3 +888,200 @@ test('a running last month’s bar is white with a dashed outline, the others as
 	]);
 	assert.deepEqual(option.series[0].data[3].itemStyle, { color: '#FFFFFF', borderType: 'dashed' });
 });
+
+// #423: 다양성 추이도 진행 중인 마지막 버킷은 빈 점, 앞 점에서 그 점까지는 점선이다(덜 센 달의 낮은
+// 고른정도가 다양성이 줄어든 것으로 읽히지 않게). 계열마다 점(자신)·끝난 선·점선 덮개로 나뉜다.
+const runningMonths = ['2026-10', '2026-11', '2026-12 (진행 중)'];
+const runningDiversity = [
+	{ name: '시대 다양성', values: [0.66, 0.31, 0], slot: 0 },
+	{ name: '장르 다양성', values: [0.5, 0.6, 0.2], slot: 1 }
+];
+
+test('다양성 추이’s running month is a hollow point at the end of a dotted segment, per series', () => {
+	const option = diversityLineOption(runningMonths, runningDiversity, '월별 다양성 추이', 's');
+	assert.equal(option.series.length, 6);
+	const [era, genre, ...overlays] = option.series;
+	// 점: 계열 자신, 모든 값, 진행 중인 점만 흰 안쪽(윤곽선·크기는 계열의 것), 선은 감추고 덮개 위에
+	for (const [s, { name, values }, color] of [
+		[era, runningDiversity[0], '#DBD2DB'],
+		[genre, runningDiversity[1], '#D3E4F1']
+	]) {
+		assert.equal(s.name, name);
+		assert.deepEqual(s.data, [
+			values[0],
+			values[1],
+			{ value: values[2], itemStyle: { color: '#FFFFFF' } }
+		]);
+		assert.deepEqual(s.itemStyle, { color, borderColor: '#2B2C30', borderWidth: 1 });
+		assert.equal(s.symbol, 'circle');
+		assert.equal(s.symbolSize, 9);
+		assert.equal(s.lineStyle.opacity, 0);
+		assert.ok(s.z > 2, 'the points are drawn over the lines');
+		assert.equal(s.tooltip, undefined);
+		assert.equal(s.silent, undefined);
+	}
+	// 덮개: 끝난 버킷의 선(계열의 실선·파선)과 마지막 두 점만의 점선, 같은 이름·색·굵기, 툴팁 없이 눌리지 않는다
+	const byName = (name) => overlays.filter((s) => s.name === name);
+	const [eraDone, eraDotted] = byName('시대 다양성');
+	const [genreDone, genreDotted] = byName('장르 다양성');
+	assert.equal(overlays.length, 4);
+	assert.deepEqual(eraDone.data, [0.66, 0.31, null]);
+	assert.deepEqual(eraDone.lineStyle, { color: '#2B2C30', width: 2, type: 'solid' });
+	assert.deepEqual(eraDotted.data, [null, 0.31, 0]);
+	assert.deepEqual(eraDotted.lineStyle, { color: '#2B2C30', width: 2, type: 'dotted' });
+	assert.deepEqual(genreDone.data, [0.5, 0.6, null]);
+	assert.deepEqual(genreDone.lineStyle, { color: '#656667', width: 2, type: 'dashed' });
+	assert.deepEqual(genreDotted.data, [null, 0.6, 0.2]);
+	assert.deepEqual(genreDotted.lineStyle, { color: '#656667', width: 2, type: 'dotted' });
+	for (const s of overlays) {
+		assert.equal(s.type, 'line');
+		assert.equal(s.smooth, true);
+		assert.equal(s.symbol, 'none');
+		assert.equal(s.silent, true);
+		assert.deepEqual(s.tooltip, { show: false });
+		assert.deepEqual(s.emphasis, { disabled: true });
+		assert.equal('areaStyle' in s, false);
+		assert.equal(s.label, undefined);
+	}
+	// 범례는 이름마다 한 칸(같은 이름의 덮개는 함께 숨는다), 툴팁에는 계열마다 한 줄, 시대가 첫 계열
+	assert.deepEqual([...new Set(option.series.map((s) => s.name))], ['시대 다양성', '장르 다양성']);
+	assert.deepEqual(
+		tipSeries(option).map((s) => s.name),
+		['시대 다양성', '장르 다양성']
+	);
+	assert.equal(option.series[0], era);
+	// 범례의 선 견본은 감춘 선을 따르지 않고 보인다(색·굵기·종류는 계열의 것)
+	assert.deepEqual(option.legend.lineStyle, { opacity: 1 });
+	// 축 이름·표로 보기·CSV 가 읽는 카테고리는 그대로
+	assert.deepEqual(option.xAxis.data, runningMonths);
+});
+
+test('다양성 추이’s running row in the tooltip has the ringed white dot, the others ECharts’ own', () => {
+	const tipNames = ['2026-10', '2026-11', '2026-12 (12/12까지)'];
+	for (const names of [null, tipNames]) {
+		const option = diversityLineOption(runningMonths, runningDiversity, '월별 다양성 추이', 's', {
+			tipNames: names
+		});
+		const rows = (dataIndex) =>
+			option.tooltip.formatter(
+				tipSeries(option).map((s) => ({
+					name: runningMonths[dataIndex],
+					value: itemValue(s.data[dataIndex]),
+					dataIndex,
+					seriesName: s.name,
+					marker: '<i class="echarts"></i>'
+				}))
+			);
+		const running = rows(2);
+		const marks = running.match(/<span[^>]*border-radius:10px[^>]*><\/span>/g);
+		assert.equal(marks.length, 2);
+		for (const mark of marks) assert.match(mark, RINGED);
+		assert.ok(!running.includes('<i class="echarts"></i>'), running);
+		const text = running
+			.split(/<[^>]+>/)
+			.map((part) => part.trim())
+			.filter(Boolean);
+		assert.deepEqual(text, [
+			(names ?? runningMonths)[2],
+			'시대 다양성',
+			'0%',
+			'장르 다양성',
+			'20%'
+		]);
+		const earlier = rows(1);
+		assert.equal(earlier.split('<i class="echarts"></i>').length, 3);
+		assert.equal(markerOf(earlier), undefined);
+	}
+});
+
+test('다양성 추이 with no running bucket is drawn as before, key for key', () => {
+	const plain = ['2026-10', '2026-11', '2026-12'];
+	for (const cut of [
+		plain,
+		['2026-10 (10/15부터)', '2026-11', '2026-12'],
+		['2026-10', '2026-11', '2026-12 (12/12까지)']
+	]) {
+		for (const names of [null, plain]) {
+			const option = diversityLineOption(cut, runningDiversity, 't', 's', { tipNames: names });
+			const before = diversityLineOption(plain, runningDiversity, 't', 's', { tipNames: names });
+			const { tooltip, ...rest } = option;
+			const { tooltip: beforeTip, ...beforeRest } = before;
+			assert.deepEqual({ ...rest, xAxis: { ...rest.xAxis, data: plain } }, beforeRest);
+			assert.equal('formatter' in tooltip, 'formatter' in beforeTip);
+			assert.equal(option.series.length, 2);
+			assert.equal('lineStyle' in option.legend, false);
+			const json = JSON.stringify(option);
+			assert.ok(!json.includes('dotted') && !json.includes('#FFFFFF'), json);
+		}
+	}
+	// 마지막 값이 없으면(그 달 고른정도 없음) 그 계열은 그대로다
+	const empty = diversityLineOption(
+		runningMonths,
+		[{ name: '장르 다양성', values: [0.5, 0.6, null], slot: 1 }],
+		't',
+		's'
+	);
+	assert.equal(empty.series.length, 1);
+	assert.deepEqual(empty.series[0].data, [0.5, 0.6, null]);
+});
+
+test('a lone running 다양성 month (the 학기’s first) is a hollow point with its label, no overlay', () => {
+	const option = diversityLineOption(
+		['2026-12 (진행 중)'],
+		[
+			{ name: '시대 다양성', values: [0.74], slot: 0 },
+			{ name: '장르 다양성', values: [0.55], slot: 1 }
+		],
+		'월별 다양성 추이',
+		's'
+	);
+	assert.equal(option.series.length, 2);
+	const [era, genre] = option.series;
+	assert.deepEqual(era.data, [{ value: 0.74, itemStyle: { color: '#FFFFFF' } }]);
+	assert.deepEqual(genre.data, [{ value: 0.55, itemStyle: { color: '#FFFFFF' } }]);
+	for (const s of [era, genre]) {
+		assert.equal(s.label.show, true);
+		assert.ok(s.symbolSize > 9);
+		assert.equal(s.lineStyle.opacity, undefined);
+		assert.equal(s.itemStyle.borderColor, '#2B2C30');
+	}
+	assert.equal(era.label.formatter({ value: 0.74 }), '74%');
+	assert.equal('lineStyle' in option.legend, false);
+	assert.equal(typeof option.tooltip.formatter, 'function');
+	// 앞 버킷이 모두 비어도(값 없는 달 뒤의 첫 값) 이어 그을 점이 없으니 빈 점만
+	const [late] = diversityLineOption(
+		runningMonths,
+		[{ name: '장르 다양성', values: [null, null, 0.4], slot: 1 }],
+		't',
+		's'
+	).series;
+	assert.deepEqual(late.data, [null, null, { value: 0.4, itemStyle: { color: '#FFFFFF' } }]);
+	assert.equal(late.label.show, true);
+});
+
+test('under one 시대 the lone 장르 series stays dashed where finished and is dotted to its running point', () => {
+	const option = diversityLineOption(
+		runningMonths,
+		[{ name: '장르 다양성', values: [0.5, 0.6, 0.2], slot: 1 }],
+		'월별 다양성 추이',
+		's'
+	);
+	assert.equal(option.series.length, 3);
+	const [genre, done, dotted] = option.series;
+	assert.equal(genre.itemStyle.color, '#D3E4F1');
+	assert.deepEqual(done.lineStyle, { color: '#656667', width: 2, type: 'dashed' });
+	assert.deepEqual(done.data, [0.5, 0.6, null]);
+	assert.deepEqual(dotted.lineStyle, { color: '#656667', width: 2, type: 'dotted' });
+	assert.deepEqual(dotted.data, [null, 0.6, 0.2]);
+	assert.ok(option.series.every((s) => s.name === '장르 다양성'));
+	// 빈 달을 건너뛴 점선: 값 있는 마지막 점에서 진행 중인 점까지(계열은 connectNulls)
+	const gap = diversityLineOption(
+		['2026-09', ...runningMonths],
+		[{ name: '장르 다양성', values: [0.5, 0.6, null, 0.2], slot: 1 }],
+		't',
+		's'
+	).series;
+	assert.deepEqual(gap[1].data, [0.5, 0.6, null, null]);
+	assert.deepEqual(gap[2].data, [null, 0.6, null, 0.2]);
+	assert.equal(gap[2].connectNulls, true);
+});
