@@ -58,6 +58,7 @@
 	import { scheduleView, scheduleTable } from '$lib/statSchedule.js';
 	import {
 		slotHours,
+		slotTipName,
 		withSlotHours,
 		slotHoursTable,
 		slotChoices,
@@ -1762,7 +1763,7 @@
 				<select class="requested-select" aria-label="타임" value={slot} on:change={onSlotChange}>
 					<option value="">모든 타임</option>
 					{#each slotOptions as value}
-						<option {value}>{slotText(value)}</option>
+						<option {value}>{slotTipName(slotText(value), slotHourList)}</option>
 					{/each}
 				</select>
 			</div>

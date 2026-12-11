@@ -60,6 +60,7 @@
 	import { schedulePair, scheduleHistoryLinks } from '$lib/statSchedule.js';
 	import {
 		slotHours,
+		slotTipName,
 		withSlotHours,
 		slotHoursTable,
 		slotChoices,
@@ -1672,7 +1673,7 @@
 				{#if eraName}<span class="semester">{eraName}</span>{/if}
 				{#if requestedName}<span class="semester">{requestedName}</span>{/if}
 				{#if weekdayName}<span class="semester">{weekdayName}</span>{/if}
-				{#if slotName}<span class="semester">{slotName}</span>{/if}
+				{#if slotName}<span class="semester">{slotTipName(slotName, slotHourList)}</span>{/if}
 				<span class="range">{rangeText}</span>
 				{#if ongoing}<span class="range">{ongoing}</span>{/if}
 				{#if upcoming}<span class="range">{upcoming}</span>{/if}
@@ -1733,7 +1734,7 @@
 			<select aria-label="타임" value={slot} on:change={onSlotChange}>
 				<option value="">모든 타임</option>
 				{#each slotOptions as value}
-					<option {value}>{slotText(value)}</option>
+					<option {value}>{slotTipName(slotText(value), slotHourList)}</option>
 				{/each}
 			</select>
 			<button class="print-btn" on:click={() => window.print()} disabled={!semester}> 인쇄 </button>
