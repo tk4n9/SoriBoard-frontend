@@ -18,7 +18,7 @@ import {
 import { DRILL_CARDS } from './statDrill.js';
 import { bucketRange, clipRange, semesterIdOf, semesterRangeOf } from './statBucket.js';
 import { ERAS, UNKNOWN_ERA } from './composerCatalog.js';
-import { writeStatEra, writeStatRequested, writeStatWeekday } from './statQuery.js';
+import { writeStatEra, writeStatRequested, writeStatWeekday, writeStatSlot } from './statQuery.js';
 
 // 한 번에 불러오는 선곡 수(plays/ 의 기본값).
 export const PAGE_SIZE = 50;
@@ -292,8 +292,8 @@ export function drillWorkTargets(drill, musicId) {
 		: [{ param: drill.param, id: String(drill.id) }, work];
 }
 
-// 필터 → 같은 기간·지기·시대·신청곡·요일의 통계 보기 경로(검색어, id 필터, 음반, 타임과 순서는 통계에 없다).
-// 시대·신청곡·요일은 통계와 같은 키(statQuery.js)로 쓰고, 틀린 값은 쓰지 않는다.
+// 필터 → 같은 기간·지기·시대·신청곡·요일·타임의 통계 보기 경로(검색어, id 필터, 음반과 순서는 통계에 없다).
+// 시대·신청곡·요일·타임은 통계와 같은 키(statQuery.js)로 쓰고, 틀린 값은 쓰지 않는다.
 /** @param {HistoryFilter} filter */
 export function statHref(filter) {
 	const params = new URLSearchParams();
@@ -306,6 +306,7 @@ export function statHref(filter) {
 	writeStatEra(params, filter.era ?? '');
 	writeStatRequested(params, filter.requested ?? '');
 	writeStatWeekday(params, filter.weekday ?? '');
+	writeStatSlot(params, filter.slot ?? '');
 	const search = params.toString();
 	return `/stat${search ? `?${search}` : ''}`;
 }

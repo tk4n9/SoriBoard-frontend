@@ -374,7 +374,7 @@ test("the 통계 link keeps the list's 시대 and 신청곡, and drops a wrong o
 	assert.deepEqual(statParams({ era: 'nope', requested: 'true' }), { requested: 'true' });
 });
 
-test("the 통계 link keeps the list's 요일, not its 타임, and drops a wrong 요일", () => {
+test("the 통계 link keeps the list's 요일 and drops a wrong 요일", () => {
 	const statParams = (filter) => {
 		const href = statHref({ ...DEFAULT, ...filter });
 		return Object.fromEntries(new URL(href, 'http://x').searchParams);
@@ -389,12 +389,31 @@ test("the 통계 link keeps the list's 요일, not its 타임, and drops a wrong
 		statHref({ ...DEFAULT, period: 'all', era: '고전', requested: 'true', weekday: '6' }),
 		'/stat?period=all&era=%EA%B3%A0%EC%A0%84&requested=true&weekday=6'
 	);
-	// 통계에는 타임 필터가 없다: 타임만이면 아무것도 쓰지 않고, 요일과 함께면 요일만 쓴다.
-	assert.deepEqual(statParams({ slot: '3' }), {});
-	assert.deepEqual(statParams({ weekday: '5', slot: '3' }), { weekday: '5' });
 	// 모든 요일('')과 틀린 값은 쓰지 않는다.
 	for (const weekday of ['', '9', '7', '월', '1.5']) {
 		assert.deepEqual(statParams({ weekday }), {}, weekday);
+	}
+});
+
+test("the 통계 link keeps the list's 타임 (통계's 타임 select) and drops a wrong 타임", () => {
+	const statParams = (filter) => {
+		const href = statHref({ ...DEFAULT, ...filter });
+		return Object.fromEntries(new URL(href, 'http://x').searchParams);
+	};
+	assert.equal(statHref({ ...DEFAULT, period: '3', slot: '3' }), '/stat?semester_id=3&slot=3');
+	assert.deepEqual(statParams({ slot: '24' }), { slot: '24' });
+	// 타임은 요일 뒤에 온다.
+	assert.equal(
+		statHref({ ...DEFAULT, period: 'all', era: '고전', weekday: '5', slot: '3' }),
+		'/stat?period=all&era=%EA%B3%A0%EC%A0%84&weekday=5&slot=3'
+	);
+	// 타임이 없으면 slot 키도 없다. 모든 타임('')과 틀린 값은 쓰지 않는다.
+	assert.equal(
+		new URL(statHref({ ...DEFAULT, weekday: '5' }), 'http://x').searchParams.has('slot'),
+		false
+	);
+	for (const slot of ['', '0', '03', '25', '1.5', '3타임', undefined]) {
+		assert.deepEqual(statParams({ slot }), {}, String(slot));
 	}
 });
 
@@ -2827,9 +2846,12 @@ test('every plays/ request of the list carries weekday and slot, so the side cou
 	assert.equal('slot' in params({ weekday: '0' }), false);
 });
 
-test('통계 keeps weekday but not slot; a target link, 곡·연주·음반 links drop both; a 지기 link keeps them', () => {
+test('통계 keeps weekday and slot; a target link, 곡·연주·음반 links drop both; a 지기 link keeps them', () => {
 	const view = { ...DEFAULT, period: '3', era: '바로크', weekday: '0', slot: '3' };
-	assert.equal(statHref(view), '/stat?semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC&weekday=0');
+	assert.equal(
+		statHref(view),
+		'/stat?semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC&weekday=0&slot=3'
+	);
 	assert.equal(targetHistoryHref('player_id', 5, '3'), '/stat/history?semester_id=3&player_id=5');
 	const work = playWorkHref({ music_id: 9, music_title: '가상 곡' }, view);
 	assert.equal(work, '/stat/history?semester_id=3&music_id=9');

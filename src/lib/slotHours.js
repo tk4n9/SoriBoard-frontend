@@ -116,3 +116,29 @@ export function slotHoursTable(table, view, hours) {
 		rows: table.rows.map((row) => [...row, hoursOf(row[0], hours)])
 	};
 }
+
+/** @param {unknown} value total_time → 1 ~ MAX_SLOT 의 정수, 아니면 0 */
+const slotCount = (value) => {
+	const n = Number(value);
+	return Number.isInteger(n) && n >= 1 && n <= MAX_SLOT ? n : 0;
+};
+
+/**
+ * 통계의 타임 select 가 '모든 타임' 뒤에 보일 타임 번호들('1' … 'N'). 기간이 한 학기(semester, 목록에 있는 그
+ * 학기)면 N 은 그 학기의 하루 타임 수(total_time)이고, 아니면(전체 기간, 직접 지정, 목록에 없는 학기, 그 학기의
+ * 타임 수가 틀렸을 때) 목록의 학기들 가운데 가장 큰 타임 수다. 1 ~ 24 의 정수가 아닌 타임 수는 세지 않는다.
+ * 고른 타임(slot, '' 이면 모든 타임)이 N 보다 크면 끝에 붙인다: ?slot=9 링크가 빈 select 를 보이지 않는다.
+ * 학기 목록이 아직 없거나(빈 목록) 셀 타임 수가 없으면 고른 타임만, 그것도 없으면 [].
+ * @param {Array<{ total_time?: unknown }> | null | undefined} semesters
+ * @param {{ total_time?: unknown } | null | undefined} semester
+ * @param {string} slot
+ * @returns {string[]}
+ */
+export function slotChoices(semesters, semester, slot) {
+	const n =
+		slotCount(semester?.total_time) ||
+		Math.max(0, ...(semesters ?? []).map((s) => slotCount(s?.total_time)));
+	const choices = Array.from({ length: n }, (_, i) => String(i + 1));
+	if (slot && !choices.includes(slot)) choices.push(slot);
+	return choices;
+}

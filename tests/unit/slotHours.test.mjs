@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slotHours, withSlotHours, slotHoursTable } from '../../src/lib/slotHours.js';
+import { slotHours, withSlotHours, slotHoursTable, slotChoices } from '../../src/lib/slotHours.js';
 import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
 import { sortLabel } from '../../src/lib/tableSort.js';
 
@@ -181,4 +181,38 @@ test('no hours, or a view left as it was: the table comes back as it was', () =>
 	assert.equal(slotHoursTable(table, view, null), table);
 	assert.equal(slotHoursTable(table, view, FOUR), table); // tipNames 가 없다(withSlotHours 를 거치지 않았다)
 	assert.equal(slotHoursTable(null, view, FOUR), null);
+});
+
+const upTo = (n) => Array.from({ length: n }, (_, i) => String(i + 1));
+
+test('slotChoices: one 학기 lists its own 타임 수', () => {
+	const list = [{ total_time: 5 }, { total_time: 7 }, { total_time: 9 }];
+	assert.deepEqual(slotChoices(list, list[1], ''), upTo(7));
+	assert.deepEqual(slotChoices(list, list[0], '3'), upTo(5));
+	// 그 학기의 타임 수가 목록의 다른 학기보다 적어도 그 학기의 것이다.
+	assert.deepEqual(slotChoices(list, { total_time: '4' }, ''), upTo(4));
+});
+
+test('slotChoices: no 학기 takes the most 타임 among the valid ones', () => {
+	const list = [{ total_time: 5 }, { total_time: 8 }, { total_time: 'x' }, { total_time: 30 }, {}];
+	assert.deepEqual(slotChoices(list, null, ''), upTo(8));
+	assert.deepEqual(slotChoices(list, undefined, '2'), upTo(8));
+	// 그 학기의 타임 수를 읽을 수 없으면 목록의 가장 큰 수다.
+	assert.deepEqual(slotChoices(list, { total_time: 0 }, ''), upTo(8));
+	assert.deepEqual(slotChoices(list, { total_time: 2.5 }, ''), upTo(8));
+});
+
+test('slotChoices: a chosen 타임 above the 타임 수 is still listed, at the end', () => {
+	assert.deepEqual(slotChoices([{ total_time: 7 }], { total_time: 7 }, '9'), [...upTo(7), '9']);
+	assert.deepEqual(slotChoices([{ total_time: 5 }, { total_time: 8 }], null, '24'), [
+		...upTo(8),
+		'24'
+	]);
+});
+
+test('slotChoices: before the 학기 list loads, only the chosen 타임', () => {
+	assert.deepEqual(slotChoices([], null, '3'), ['3']);
+	assert.deepEqual(slotChoices([], null, ''), []);
+	assert.deepEqual(slotChoices(undefined, undefined, ''), []);
+	assert.deepEqual(slotChoices([{ total_time: 'x' }], null, '9'), ['9']);
 });

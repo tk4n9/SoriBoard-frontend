@@ -3,7 +3,7 @@
 // 기본값(전체 범위)은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로 읽는다.
 // user_id·include_mentees 는 개인 범위에서만 보기를 바꾸므로 그때만 읽고 쓴다.
 // 시대 하나로 좁힌 보기는 era(readStatEra·writeStatEra, 아래)에, 신청곡만·신청곡 제외는 requested 에, 요일 하나는
-// weekday 에 둔다.
+// weekday 에, 타임 하나는 slot 에 둔다.
 
 import { ERAS } from './composerCatalog.js';
 
@@ -105,6 +105,30 @@ export function readStatWeekday(params) {
 export function writeStatWeekday(params, weekday) {
 	if (typeof weekday === 'string' && WEEKDAY.test(weekday)) params.set('weekday', weekday);
 	else params.delete('weekday');
+}
+
+// 통계를 타임 하나로 좁힌 보기도 URL에 둔다(slot=3 은 3타임: stats/slots 의 id, 선곡 기록과 같은 키). 백엔드는 모든
+// stats/ 카드를 그 타임으로 센다. 기본값(모든 타임, '')은 URL에 남기지 않고, 1–24 의 정수가 아닌 값('0', '03', '25',
+// '1.5', '3타임')은 모든 타임으로 읽는다. 선곡 기록의 readSlot 과 같은 규칙이지만 그 파일(playHistory.js)이 이
+// 파일을 부르므로 따로 둔다.
+const SLOT = /^[1-9]\d*$/;
+const MAX_SLOT = 24;
+/** @param {unknown} slot */
+const validSlot = (slot) => typeof slot === 'string' && SLOT.test(slot) && Number(slot) <= MAX_SLOT;
+
+/** @param {URLSearchParams} params */
+export function readStatSlot(params) {
+	const slot = params.get('slot') ?? '';
+	return validSlot(slot) ? slot : '';
+}
+
+/**
+ * @param {URLSearchParams} params
+ * @param {string} slot '' 이면 모든 타임
+ */
+export function writeStatSlot(params, slot) {
+	if (validSlot(slot)) params.set('slot', slot);
+	else params.delete('slot');
 }
 
 // 통계의 '모든 차트 표로 보기'는 URL의 view=table 에 둔다(링크로 표만 보는 통계를 연다).

@@ -137,8 +137,10 @@ export function withPreviousFailure(status, label) {
 // 신청곡이 없습니다.', 개인 '이 기간에는 이 지기가 튼 신청곡이 없습니다.'. 신청곡 제외('false')는 말이 그대로다.
 // 요일 하나로 좁힌 보기(weekday, 그 요일의 이름: '토요일')면 시대보다 앞에 그 요일을 말한다: '이 기간에는 토요일
 // 바로크 선곡이 없습니다.', 개인 '이 기간에는 이 지기가 튼 토요일 곡이 없습니다.'. '' 이면 위의 말 그대로다.
+// 타임 하나로 좁힌 보기(slot, 그 타임의 이름: '3타임')면 요일 뒤, 시대 앞에 그 타임을 말한다: '이 기간에는 토요일
+// 3타임 바로크 선곡이 없습니다.', 개인 '이 기간에는 이 지기가 튼 3타임 곡이 없습니다.'. '' 이면 위의 말 그대로다.
 /**
- * @param {{ wholePeriod: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string, requested?: string, weekday?: string }} view
+ * @param {{ wholePeriod: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string, requested?: string, weekday?: string, slot?: string }} view
  * @returns {string}
  */
 export function emptyPeriodText({
@@ -148,11 +150,12 @@ export function emptyPeriodText({
 	upcoming = false,
 	era = '',
 	requested = '',
-	weekday = ''
+	weekday = '',
+	slot = ''
 }) {
 	if (upcoming) return '아직 시작하지 않은 학기입니다.';
 	const when = wholePeriod ? '아직' : '이 기간에는';
-	const words = [weekday, era].filter(Boolean).join(' ');
+	const words = [weekday, slot, era].filter(Boolean).join(' ');
 	const what = words ? `${words} ` : '';
 	const onlyRequested = requested === 'true';
 	if (!individual) return `${when} ${what}${onlyRequested ? '신청곡' : '선곡'}이 없습니다.`;
@@ -183,8 +186,10 @@ export function emptyPeriodText({
 // (widenWeekday)를 '모든 시대에서 보기'보다 먼저 보인다(말의 차례 '토요일 바로크 신청곡'). 규칙은 widenEra 와 같고,
 // 그 수(weekdayWideCount: 요일만 뺀 수, 시대·신청곡은 그대로)는 '· 모든 요일 41곡'으로 첫 문장 바로 뒤, 모든 시대의
 // 수 앞에 넣는다. 다른 수는 페이지가 같은 요일로 센 것이다.
+// 타임 하나로 좁힌 보기(slot, '3타임')면 말만 그 타임을 말한다(emptyPeriodText). 넓히는 단추는 타임과 상관없고,
+// 모든 수는 페이지가 같은 타임으로 센 것이다(타임 select 가 바로 위에 있다).
 /**
- * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string, requested?: string, weekday?: string }} view
+ * @param {{ wholePeriod: boolean, wholeRecord: boolean, individual: boolean, includeMentees?: boolean, upcoming?: boolean, era?: string, requested?: string, weekday?: string, slot?: string }} view
  * @param {number | null | undefined} clubCount 같은 기간(지기 없이) 클럽의 총 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 이 지기의 견습 포함 총 선곡 수
  * @param {number | null | undefined} [wholeCount] 기간 없이 같은 보기의 총 선곡 수
@@ -202,7 +207,8 @@ export function emptyPeriodState(
 		upcoming = false,
 		era = '',
 		requested = '',
-		weekday = ''
+		weekday = '',
+		slot = ''
 	},
 	clubCount,
 	menteeCount,
@@ -218,7 +224,8 @@ export function emptyPeriodState(
 		upcoming,
 		era,
 		requested,
-		weekday
+		weekday,
+		slot
 	});
 	const widenWeekday = !!weekday && !upcoming && weekdayWideCount !== 0;
 	const widenEra = !!era && !upcoming && eraWideCount !== 0;

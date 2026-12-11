@@ -781,7 +781,8 @@
 		includeMentees,
 		requested,
 		era,
-		weekday
+		weekday,
+		slot
 	});
 	/** @param {string} period @param {string} requested @param {string} weekday */
 	const reportUrl = (period, era, requested, weekday) => {

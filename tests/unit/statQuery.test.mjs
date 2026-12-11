@@ -22,6 +22,8 @@ import {
 	writeStatRequested,
 	readStatWeekday,
 	writeStatWeekday,
+	readStatSlot,
+	writeStatSlot,
 	REQUESTED_LABEL
 } from '../../src/lib/statQuery.js';
 import { ERAS } from '../../src/lib/composerCatalog.js';
@@ -699,5 +701,51 @@ test('요일 reads back what it writes and keeps the other keys', () => {
 		assert.equal(params.get('sort'), 'works:마지막:asc');
 		params.delete('weekday');
 		assert.equal(params.toString(), others);
+	}
+});
+
+const slotOf = (search) => readStatSlot(new URLSearchParams(search));
+
+test('타임 is read from slot=1 to slot=24', () => {
+	assert.equal(slotOf('slot=3'), '3');
+	assert.equal(slotOf('semester_id=3&slot=24'), '24');
+	assert.equal(slotOf('weekday=5&slot=1&requested=true'), '1');
+});
+
+test('타임 outside 1–24, not a plain whole number, blank or missing reads as 모든 타임', () => {
+	for (const slot of ['0', '03', '25', '99', '-1', '1.5', '3타임', ' 3', '3 ', '']) {
+		assert.equal(readStatSlot(new URLSearchParams({ slot })), '', slot);
+	}
+	assert.equal(slotOf('semester_id=3&weekday=5'), '');
+	assert.equal(slotOf(''), '');
+});
+
+test('타임 writes slot=3 and removes it for 모든 타임 or a bad value', () => {
+	const params = new URLSearchParams('semester_id=3&weekday=5');
+	writeStatSlot(params, '3');
+	assert.equal(params.toString(), 'semester_id=3&weekday=5&slot=3');
+	writeStatSlot(params, '24');
+	assert.equal(params.get('slot'), '24');
+	assert.equal(params.getAll('slot').length, 1);
+	writeStatSlot(params, '');
+	assert.equal(params.has('slot'), false);
+	assert.equal(params.toString(), 'semester_id=3&weekday=5');
+	for (const bad of ['0', '25', '1.5', '3타임', undefined, null, 3]) {
+		writeStatSlot(params, '3');
+		writeStatSlot(params, bad);
+		assert.equal(params.has('slot'), false, String(bad));
+	}
+});
+
+test('타임 reads back what it writes and keeps the other keys', () => {
+	for (const slot of ['', '1', '3', '24']) {
+		const params = new URLSearchParams('semester_id=3&weekday=5&requested=true');
+		writeStatSlot(params, slot);
+		writeStatSlot(params, slot);
+		assert.equal(params.getAll('slot').length, slot ? 1 : 0);
+		assert.equal(readStatSlot(new URLSearchParams(params.toString())), slot);
+		assert.equal(params.get('semester_id'), '3');
+		assert.equal(params.get('weekday'), '5');
+		assert.equal(params.get('requested'), 'true');
 	}
 });

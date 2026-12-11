@@ -36,11 +36,13 @@
 		writeStatRequested,
 		readStatWeekday,
 		writeStatWeekday,
+		readStatSlot,
+		writeStatSlot,
 		REQUESTED_LABEL
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
 	import { scheduleView, scheduleTable, scheduleHistoryLinks } from '$lib/statSchedule.js';
-	import { slotHours, withSlotHours, slotHoursTable } from '$lib/slotHours.js';
+	import { slotHours, withSlotHours, slotHoursTable, slotChoices } from '$lib/slotHours.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import {
 		requestGroups,
@@ -111,7 +113,8 @@
 		drillWorkTargets,
 		bucketHistoryLinks,
 		eraHistoryLinks,
-		weekdayText
+		weekdayText,
+		slotText
 	} from '$lib/playHistory.js';
 	import { gapNote } from '$lib/bucketGaps.js';
 	import { composerHref } from '$lib/composerStats.js';
@@ -195,6 +198,8 @@
 	// 요일 하나(weekday=5 는 토요일, 0 = 월 … 6 = 일)로 좁힌 보기: 시대·신청곡과 같이 모든 카드가 그 요일만 센다. '' 이면 모든 요일.
 	let weekday = readStatWeekday($page.url.searchParams);
 	const WEEKDAY_IDS = ['0', '1', '2', '3', '4', '5', '6']; // 요일 select 의 차례(월 … 일)
+	// 타임 하나(slot=3 은 3타임)로 좁힌 보기: 요일과 같이 모든 카드가 그 타임만 센다. '' 이면 모든 타임.
+	let slot = readStatSlot($page.url.searchParams);
 	// 모든 차트 표로 보기(view=table): 누르면 모든 차트 카드가 표를 보인다. 카드의 '표로 보기'는 그 카드만 바꾼다.
 	let allTables = readTableView($page.url.searchParams);
 	// 표의 정렬(차트 카드의 표로 보기와 drill-down 패널, DataTable)도 URL의 sort 에 둔다(statQuery.js, 작곡가 페이지와 같다):
@@ -228,6 +233,7 @@
 		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
 		writeStatWeekday(url.searchParams, weekday);
+		writeStatSlot(url.searchParams, slot);
 		return goto(statQueryHref(url, { scope, userId, includeMentees }), {
 			replaceState: true,
 			keepFocus: true,
@@ -280,9 +286,10 @@
 	let appliedFilters = null;
 
 	// 현재 필터를 쿼리스트링으로. withMember 가 false 면 개인 범위여도 지기를 빼고 클럽 전체를 묻는다.
-	// 고른 시대(era)·신청곡(requested)·요일(weekday)은 모든 요청에 넣는다(클럽 전체·앞 학기·drill-down·전체 기간 요청도 그것만 센다).
+	// 고른 시대(era)·신청곡(requested)·요일(weekday)·타임(slot)은 모든 요청에 넣는다(클럽 전체·앞 학기·drill-down·전체
+	// 기간 요청도 그것만 센다).
 	// extra 가 기간(start·end 또는 semester_id)을 주면 보기의 기간 대신 그것만 보낸다(앞 학기 요청).
-	// extra 의 빈 era·requested·weekday 는 그 필터를 뺀다(빈 보기의 '· 모든 시대 41곡'·'· 신청곡 포함 7곡'·'· 모든 요일
+	// extra 의 빈 era·requested·weekday·slot 은 그 필터를 뺀다(빈 보기의 '· 모든 시대 41곡'·'· 신청곡 포함 7곡'·'· 모든 요일
 	// 41곡'): 주소가
 	// 그 단추가 여는 보기의 것과 같아 답을 함께 쓴다.
 	const PERIOD_KEYS = ['start', 'end', 'semester_id'];
@@ -305,8 +312,9 @@
 		if (era) params.set('era', era);
 		if (requested) params.set('requested', requested);
 		if (weekday) params.set('weekday', weekday);
+		if (slot) params.set('slot', slot);
 		for (const [k, v] of Object.entries(extra))
-			if (v === '' && (k === 'era' || k === 'requested' || k === 'weekday')) params.delete(k);
+			if (v === '' && ['era', 'requested', 'weekday', 'slot'].includes(k)) params.delete(k);
 			else params.set(k, v);
 		const s = params.toString();
 		return s ? `?${s}` : '';
@@ -344,7 +352,8 @@
 		// 요일별·타임별 선곡: 선곡이 있는 요일·타임만 온다(빈 칸은 statSchedule.js 가 0 으로 채운다).
 		// 요일 하나를 골랐으면(?weekday=) 요일별 선곡은 그리지 않고 말만 보이므로(weekdayOnly) 부르지 않는다.
 		weekdays: (signal) => (weekday ? null : getJson('weekdays', {}, true, signal)),
-		slots: (signal) => getJson('slots', {}, true, signal),
+		// 타임 하나를 골랐으면(?slot=) 타임별 선곡도 그리지 않고 말만 보이므로(slotOnly) 부르지 않는다.
+		slots: (signal) => (slot ? null : getJson('slots', {}, true, signal)),
 		// 개인 범위만: 지기를 뺀 같은 기간 클럽 전체의 작곡가 모두(limit=all). 취향 카드가 지기의 작곡가(위
 		// composers)와 견준다: 상위 100에서 자르면 클럽이 드물게 튼 작곡가(지기의 취향)를 견주지 못한다.
 		clubComposers: (signal) =>
@@ -410,7 +419,8 @@
 			upcoming: !!upcoming,
 			era: eraName,
 			requested,
-			weekday: weekdayName
+			weekday: weekdayName,
+			slot: slotName
 		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays,
@@ -723,6 +733,7 @@
 				.filter((key) => !['clubSummary', 'clubComposers'].includes(key) || individual)
 				// 요일 하나를 골랐으면 요일별 선곡의 지난 학기 칸도 쓰지 않으므로 묻지 않는다(cardRequests 와 같다).
 				.filter((key) => key !== 'weekdays' || !weekday)
+				.filter((key) => key !== 'slots' || !slot)
 				.map(askPrevious)
 		);
 	}
@@ -892,8 +903,8 @@
 				label: previousTarget ? semesterLabel(previousTarget) : '',
 				subject: scope !== 'individual' ? 'club' : userId ? 'member' : null,
 				partial: !!previousSpan,
-				// 지난 학기도 같은 요일로 셌으므로 시대 앞에 그 요일을 말한다('…에는 토요일 바로크 선곡이 없습니다.').
-				era: [weekdayName, eraName].filter(Boolean).join(' '),
+				// 지난 학기도 같은 요일·타임으로 셌으므로 시대 앞에 그것을 말한다('…에는 토요일 3타임 바로크 선곡이 없습니다.').
+				era: [weekdayName, slotName, eraName].filter(Boolean).join(' '),
 				requested
 			})
 		: '';
@@ -1087,7 +1098,8 @@
 			includeMentees,
 			era: eraName,
 			requested,
-			weekday: weekdayName
+			weekday: weekdayName,
+			slot: slotName
 		},
 		drillEmptyClub,
 		drillEmptyMentee,
@@ -1178,6 +1190,7 @@
 		era = readStatEra(params);
 		requested = readStatRequested(params);
 		weekday = readStatWeekday(params);
+		slot = readStatSlot(params);
 		allTables = readTableView(params);
 		period = readStatPeriod(params);
 		({ start: customStart, end: customEnd } =
@@ -1320,6 +1333,12 @@
 		syncUrl();
 		loadAll();
 	}
+	// 타임을 고르면 요일처럼 모든 카드를 다시 부른다.
+	function onSlotChange(e) {
+		slot = e.currentTarget.value;
+		syncUrl();
+		loadAll();
+	}
 	// 빈 보기에서 요일 필터만 푼다. 요일 select 로 모든 요일을 고른 것과 같다(URL 에서 weekday 가 빠진다.
 	// 단추가 사라지므로 포커스는 KPI 칸으로).
 	function widenWeekday(e) {
@@ -1395,14 +1414,17 @@
 	$: requestedName = REQUESTED_LABEL[requested] ?? '';
 	// 고른 요일의 이름(선곡 기록의 제목·파일 이름과 같은 말, '토요일'). 모든 요일이면 ''.
 	$: weekdayName = weekdayText(weekday);
-	$: fileTag = [periodText, memberText, eraName, requestedName, weekdayName];
-	// 탭 제목에도 보기를 넣는다(기본값인 이번 학기·전체·모든 시대·신청곡 포함·모든 요일은 빼고):
-	// '바로크 · 신청곡만 · 토요일 · 2025-2학기 · 통계'.
+	// 고른 타임의 이름(선곡 기록과 같은 말, '3타임'). 모든 타임이면 ''.
+	$: slotName = slotText(slot);
+	$: fileTag = [periodText, memberText, eraName, requestedName, weekdayName, slotName];
+	// 탭 제목에도 보기를 넣는다(기본값인 이번 학기·전체·모든 시대·신청곡 포함·모든 요일·모든 타임은 빼고):
+	// '바로크 · 신청곡만 · 토요일 · 3타임 · 2025-2학기 · 통계'.
 	$: tabTitle = pageTitle(
 		memberText,
 		eraName,
 		requestedName,
 		weekdayName,
+		slotName,
 		periodTitle({ period, start: customStart, end: customEnd }, semesters),
 		'통계'
 	);
@@ -1417,7 +1439,8 @@
 		scope === 'individual' ? memberText : '전체',
 		eraName,
 		requestedName,
-		weekdayName
+		weekdayName,
+		slotName
 	);
 	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체면 '전체'), 시대. 화면에서는 기간·지기·시대 고르기가 말한다.
 	$: printView = pageTitle(
@@ -1428,7 +1451,8 @@
 		),
 		eraName,
 		requestedName,
-		weekdayName
+		weekdayName,
+		slotName
 	);
 	$: subtitleFor = (envelope) =>
 		envelope ? `${viewLabel} · 총 ${envelope.total_plays.toLocaleString('ko-KR')}곡` : '';
@@ -1519,7 +1543,7 @@
 			: []),
 		// 요일 하나를 골랐으면 요일별 선곡은 부르지 않고 말만 보이므로 불러오는 중·실패에 이름을 대지 않는다.
 		...(weekdayOnly ? [] : [['weekdays', '요일별 선곡']]),
-		['slots', '타임별 선곡'],
+		...(slotOnly ? [] : [['slots', '타임별 선곡']]),
 		['diversityTiles', '선곡 다양성'],
 		['diversity', '선곡 다양성'],
 		['firstComposers', '처음 튼 작곡가'],
@@ -1579,6 +1603,8 @@
 	$: weekdayOnly = weekdayName
 		? `${weekdayName}만 보고 있습니다 · 비율은 모든 요일에서 보입니다`
 		: '';
+	// 타임 하나를 골랐으면(?slot=) 타임별 선곡도 그렇다. 요일별 선곡은 그대로 그 타임의 요일들을 센다.
+	$: slotOnly = slotName ? `${slotName}만 보고 있습니다 · 비율은 모든 타임에서 보입니다` : '';
 	$: genreOpt = genres && eraPieOption(genres, '장르별 분포', subtitleFor(genres));
 	// 표로 보기와 CSV 저장은 같은 표다(앞 학기가 있으면 지난 학기·변화 열까지, 학기 결산과 같다).
 	$: eraTable =
@@ -1604,6 +1630,8 @@
 	// 표의 시각 열이 각 타임의 시각을 적는다(slotHours.js). 그 밖의 기간이나 시각을 읽을 수 없는 학기는 그대로다.
 	$: slotSemesterId = period === CURRENT ? semesterIdOf(semesterOf(startDate), semesters) : period;
 	$: slotSemester = semesters.find((s) => String(s.id) === slotSemesterId);
+	// 타임 select 의 타임들: 한 학기면 그 학기의 타임 수까지, 아니면 학기들 가운데 가장 많은 타임 수까지(slotHours.js).
+	$: slotOptions = slotChoices(semesters, slotSemester, slot);
 	$: slotHourList = slotHours(slotSemester);
 	$: slotView = withSlotHours(scheduleView(data.slots, 'slot'), slotHourList);
 	$: weekdayOpt =
@@ -1671,17 +1699,19 @@
 		);
 	$: worksTable =
 		works && rankChangeTable(works, previousRanks.works, '곡', Infinity, firstIdSet(firstWorks));
-	// url 에 시대·신청곡과 요일을 적어 돌려준다(기본값이면 지운다, syncUrl 과 같다).
-	const withStatFilters = (url, era, requested, weekday = '') => {
+	// url 에 시대·신청곡과 요일·타임을 적어 돌려준다(기본값이면 지운다, syncUrl 과 같다). 학기 결산에는 타임
+	// select 가 없으므로 타임은 지난 학기 칸만 싣는다.
+	const withStatFilters = (url, era, requested, weekday = '', slot = '') => {
 		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
 		writeStatWeekday(url.searchParams, weekday);
+		writeStatSlot(url.searchParams, slot);
 		return url;
 	};
 	// 많이 튼 표의 지난 학기 칸('23위')은 그 순위를 센 앞 학기(previousTarget)를 같은 보기(범위·지기·견습,
 	// 처음 튼 '많이 튼 순')와 모든 차트 표로 보기로 연다. 같은 기간(previousSpan)으로 셌으면 그 날짜의 직접 지정으로
 	// 연다. previousTarget 은 $: 가 부르는 loadPreviousSummary 가 바꾸므로, 순위(previousRanks)가 올 때 다시 만든다.
-	// 순위는 보기의 시대·신청곡·요일로 셌으므로(buildQuery) 링크도 그것을 싣는다: 연 표에서 그 행이 칸이 말한 순위에 있다.
+	// 순위는 보기의 시대·신청곡·요일·타임으로 셌으므로(buildQuery) 링크도 그것을 싣는다: 연 표에서 그 행이 칸이 말한 순위에 있다.
 	$: previousLink =
 		previousRanks && previousTarget && !(scope === 'individual' && !userId)
 			? {
@@ -1701,7 +1731,8 @@
 							),
 							era,
 							requested,
-							weekday
+							weekday,
+							slot
 						),
 						{ scope, userId, includeMentees }
 					),
@@ -1806,7 +1837,7 @@
 			{ name: '장르 다양성', values: diversity.timeline.genre_evenness, format: formatEvenness }
 		]);
 	$: pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
-	// 머리말의 '선곡 기록' 링크: 같은 기간과(개인 범위면) 같은 지기, 같은 시대·신청곡·요일의 선곡 목록.
+	// 머리말의 '선곡 기록' 링크: 같은 기간과(개인 범위면) 같은 지기, 같은 시대·신청곡·요일·타임의 선곡 목록.
 	// 요일·타임별 막대의 링크(scheduleHistoryLinks)는 그 위에 자기 요일·타임을 쓴다.
 	$: historyFilter = {
 		period,
@@ -1817,7 +1848,8 @@
 		userId: scope === 'individual' ? userId : null,
 		includeMentees,
 		requested,
-		weekday
+		weekday,
+		slot
 	};
 	$: historyLink = historyHref(historyFilter);
 	// 머리말의 '학기 결산' 링크: 기간이 학기면 그 학기의, 아니면 가장 최근 학기의 결산(by_count 를 이어 간다).
@@ -1998,6 +2030,12 @@
 				<option value="">모든 요일</option>
 				{#each WEEKDAY_IDS as value}
 					<option {value}>{weekdayText(value)}</option>
+				{/each}
+			</select>
+			<select class="era-select" aria-label="타임" value={slot} on:change={onSlotChange}>
+				<option value="">모든 타임</option>
+				{#each slotOptions as value}
+					<option {value}>{slotText(value)}</option>
 				{/each}
 			</select>
 			<ScopeToggle bind:scope on:change={onScopeChange} />
@@ -2756,16 +2794,17 @@
 					bind:tableSort={tableSorts.slots}
 					title="타임별 선곡"
 					headingLevel={3}
-					option={slotOpt}
-					data={slotView}
-					loading={loading.slots}
+					option={slotOnly ? null : slotOpt}
+					data={slotOnly ? null : slotView}
+					emptyText={slotOnly}
+					loading={!slotOnly && loading.slots}
 					error={errors.slots}
 					retry={() => retry('slots')}
 					{fileTag}
-					table={slotTable}
+					table={slotOnly ? null : slotTable}
 					on:itemclick={(e) => openBucket(slotLinks, e)}
 					cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
-					csv={slotTable && tableCsv(slotTable)}
+					csv={slotOnly ? null : slotTable && tableCsv(slotTable)}
 				/>
 			</div>
 

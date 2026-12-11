@@ -1595,3 +1595,61 @@ test('emptyPeriodState: without a 요일 the 모든 요일 count is ignored', ()
 					);
 				}
 });
+
+test('emptyPeriodText: a 타임 names it after the 요일 and before the 시대', () => {
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, slot: '3타임' }),
+		'이 기간에는 3타임 선곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({
+			wholePeriod: false,
+			individual: false,
+			weekday: '토요일',
+			slot: '3타임',
+			era: '바로크'
+		}),
+		'이 기간에는 토요일 3타임 바로크 선곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: true, slot: '3타임' }),
+		'이 기간에는 이 지기가 튼 3타임 곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: true, individual: false, slot: '3타임', requested: 'true' }),
+		'아직 3타임 신청곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, upcoming: true, slot: '3타임' }),
+		'아직 시작하지 않은 학기입니다.'
+	);
+});
+
+test('emptyPeriodState: a 타임 alone changes only the words, never a widening button', () => {
+	const flags = ({ text, ...rest }) => (assert.ok(text), rest);
+	for (const view of [
+		{ ...SEMESTER, individual: false },
+		{ ...WHOLE, individual: false, era: '중세' },
+		{ ...SEMESTER, individual: true, requested: 'false', weekday: '토요일' },
+		{ ...SEMESTER, individual: true, includeMentees: true, upcoming: true }
+	]) {
+		for (const counts of [[], [0, 0, 0, 0, 0, 0], [40, 3, 12, 5, 7, 9]]) {
+			const narrowed = emptyPeriodState({ ...view, slot: '3타임' }, ...counts);
+			assert.deepEqual(flags(narrowed), flags(emptyPeriodState(view, ...counts)));
+			if (!view.upcoming) assert.match(narrowed.text, /3타임/);
+			assert.doesNotMatch(narrowed.text, /모든 타임/);
+		}
+	}
+	assert.equal(
+		emptyPeriodState(
+			{ ...SEMESTER, individual: true, weekday: '토요일', slot: '3타임', era: '바로크' },
+			40,
+			undefined,
+			12,
+			5,
+			undefined,
+			20
+		).text,
+		'이 기간에는 이 지기가 튼 토요일 3타임 바로크 곡이 없습니다 · 모든 요일 20곡 · 모든 시대 5곡 · 전체 기간 12곡 · 클럽 전체 40곡'
+	);
+});
