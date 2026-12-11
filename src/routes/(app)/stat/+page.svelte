@@ -37,7 +37,7 @@
 		REQUESTED_LABEL
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
-	import { scheduleView, scheduleTable } from '$lib/statSchedule.js';
+	import { scheduleView, scheduleTable, scheduleHistoryLinks } from '$lib/statSchedule.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import {
 		requestGroups,
@@ -1532,18 +1532,34 @@
 	$: genreTable =
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
-	// 요일별·타임별 선곡: 빈 요일·타임은 0 막대(statSchedule.js). 선곡 기록에는 요일·타임 필터가 없으므로
-	// 막대를 눌러도 열리는 것이 없다(화살표 커서). 표는 요일·타임 순이고 타임 수·타임당 곡을 더한다.
+	// 요일별·타임별 선곡: 빈 요일·타임은 0 막대(statSchedule.js). 표는 요일·타임 순이고 타임 수·타임당 곡을 더한다.
 	$: weekdayView = scheduleView(data.weekdays, 'weekday');
 	$: slotView = scheduleView(data.slots, 'slot');
 	$: weekdayOpt =
-		weekdayView &&
-		countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView), { clickable: false });
-	$: slotOpt =
-		slotView &&
-		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { clickable: false });
+		weekdayView && countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView));
+	$: slotOpt = slotView && countBarOption(slotView, '타임별 선곡', subtitleFor(slotView));
 	$: weekdayTable = weekdayView && scheduleTable(weekdayView, '요일', previousWeekdays);
 	$: slotTable = slotView && scheduleTable(slotView, '타임', previousSlots);
+	// 막대·축 이름과 표로 보기의 횟수: 같은 기간·지기·시대·신청곡에서 그 요일(?weekday=)·타임(?slot=)의 선곡 기록.
+	// 표는 그 행의 순서(지난 학기에만 있는 행이 끼면 다르다)를 따른다. 0곡인 막대·행은 링크가 없다.
+	$: weekdayLinks = scheduleHistoryLinks(historyFilter, weekdayView, 'weekday');
+	$: slotLinks = scheduleHistoryLinks(historyFilter, slotView, 'slot');
+	$: weekdayRowLinks = weekdayTable
+		? scheduleHistoryLinks(
+				historyFilter,
+				weekdayView,
+				'weekday',
+				weekdayTable.rows.map((row) => row[0])
+			)
+		: [];
+	$: slotRowLinks = slotTable
+		? scheduleHistoryLinks(
+				historyFilter,
+				slotView,
+				'slot',
+				slotTable.rows.map((row) => row[0])
+			)
+		: [];
 	// 많이 튼 표도 같다: 순위·이름·횟수(앞 학기가 있으면 지난 학기 열까지). 앞 학기의 목록은 모두 받으므로
 	// limit 은 Infinity: 목록에 없는 행은 '100위 밖'이 아니라 '없음'이다.
 	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 기간에 처음 튼 행을 '첫 선곡'으로 적는다
@@ -2611,7 +2627,8 @@
 			{:else}
 				<p class="drill-hint">
 					작곡가·독주자·지휘자·오케스트라의 막대나 이름을 누르면 그 곡들을 봅니다. 곡의 막대나 이름,
-					추이 차트의 날짜를 누르면 그 선곡 기록을 엽니다.
+					추이 차트의 날짜를 누르면 그 선곡 기록을 엽니다. 요일·타임의 막대를 누르면 그 선곡 기록을
+					엽니다.
 				</p>
 			{/if}
 
@@ -2634,6 +2651,8 @@
 					retry={() => retry('weekdays')}
 					{fileTag}
 					table={weekdayTable}
+					on:itemclick={(e) => openBucket(weekdayLinks, e)}
+					cellLinks={{ 1: { hrefs: weekdayRowLinks, title: '이 요일의 선곡 보기' } }}
 					csv={weekdayTable && tableCsv(weekdayTable)}
 				/>
 				<ChartCard
@@ -2649,6 +2668,8 @@
 					retry={() => retry('slots')}
 					{fileTag}
 					table={slotTable}
+					on:itemclick={(e) => openBucket(slotLinks, e)}
+					cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
 					csv={slotTable && tableCsv(slotTable)}
 				/>
 			</div>

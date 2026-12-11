@@ -1,6 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scheduleView, scheduleTable, schedulePair } from '../../src/lib/statSchedule.js';
+import {
+	scheduleView,
+	scheduleTable,
+	schedulePair,
+	scheduleHistoryLinks
+} from '../../src/lib/statSchedule.js';
 import { mixTable } from '../../src/lib/semesterReport.js';
 
 // stats/weekdays·slots 의 응답처럼: 선곡이 있는 요일·타임만 items 에 든다.
@@ -307,4 +312,125 @@ test('without 지난 학기, or with no plays then, the table keeps its five col
 	assert.deepEqual(scheduleTable(now, '요일', scheduleView(weekdays([]), 'weekday')), own);
 	const zeros = { labels: ['월', '화', '수', '목', '금'], values: [0, 0, 0, 0, 0] };
 	assert.deepEqual(scheduleTable(now, '요일', zeros), own);
+});
+
+// 막대·표의 횟수 → 그 요일·타임의 선곡 기록: 채운 칸도 id 가 있다.
+test('the view keeps the 요일 or 타임 id of each bar, padded or as the backend sent it', () => {
+	const workdays = weekdays([
+		[0, 4, 2],
+		[3, 1, 1]
+	]);
+	assert.deepEqual(scheduleView(workdays, 'weekday').ids, [0, 1, 2, 3, 4]);
+	assert.deepEqual(scheduleView(weekdays([[6, 2, 1]]), 'weekday').ids, [0, 1, 2, 3, 4, 5, 6]);
+	assert.deepEqual(
+		scheduleView(
+			slots([
+				[2, 1, 1],
+				[4, 3, 2]
+			]),
+			'slot'
+		).ids,
+		[1, 2, 3, 4]
+	);
+	const odd = slots([
+		[1, 3, 3],
+		[30, 1, 1]
+	]);
+	assert.deepEqual(scheduleView(odd, 'slot').ids, [1, 30]);
+	assert.deepEqual(scheduleView(weekdays([]), 'weekday').ids, []);
+});
+
+const FILTER = {
+	period: '7',
+	era: '',
+	start: '',
+	end: '',
+	q: '',
+	userId: null,
+	includeMentees: false,
+	requested: ''
+};
+
+test('a played 요일 opens its 선곡 기록, and a padded 0 day opens nothing', () => {
+	const view = scheduleView(
+		weekdays([
+			[0, 4, 2],
+			[2, 3, 1]
+		]),
+		'weekday'
+	);
+	assert.deepEqual(scheduleHistoryLinks(FILTER, view, 'weekday'), [
+		'/stat/history?semester_id=7&weekday=0',
+		null,
+		'/stat/history?semester_id=7&weekday=2',
+		null,
+		null
+	]);
+});
+
+test('the 요일 link keeps the 지기 with 견습, 시대 and 신청곡 of the view', () => {
+	const view = scheduleView(weekdays([[5, 2, 1]]), 'weekday');
+	const filter = { ...FILTER, userId: 12, includeMentees: true, era: '바로크', requested: 'true' };
+	const href = scheduleHistoryLinks(filter, view, 'weekday')[5];
+	const params = new URL(href, 'http://x').searchParams;
+	assert.equal(new URL(href, 'http://x').pathname, '/stat/history');
+	assert.equal(params.get('semester_id'), '7');
+	assert.equal(params.get('user_id'), '12');
+	assert.equal(params.get('include_mentees'), 'true');
+	assert.equal(params.get('era'), '바로크');
+	assert.equal(params.get('requested'), 'true');
+	assert.equal(params.get('weekday'), '5');
+	assert.equal(params.get('slot'), null);
+});
+
+test('a 타임 opens ?slot= with its 타임 number', () => {
+	const view = scheduleView(
+		slots([
+			[1, 2, 2],
+			[3, 5, 3]
+		]),
+		'slot'
+	);
+	assert.deepEqual(scheduleHistoryLinks(FILTER, view, 'slot'), [
+		'/stat/history?semester_id=7&slot=1',
+		null,
+		'/stat/history?semester_id=7&slot=3'
+	]);
+});
+
+test('table rows follow by label, and a row the view lacks opens nothing', () => {
+	const view = scheduleView(
+		weekdays([
+			[0, 4, 2],
+			[1, 3, 1]
+		]),
+		'weekday'
+	);
+	// 지난 학기에만 튼 토요일이 표의 행으로 끼고, 표가 횟수순으로 다르게 놓여도 이름으로 맞춘다.
+	assert.deepEqual(scheduleHistoryLinks(FILTER, view, 'weekday', ['화', '월', '토', '수']), [
+		'/stat/history?semester_id=7&weekday=1',
+		'/stat/history?semester_id=7&weekday=0',
+		null,
+		null
+	]);
+});
+
+test('no view gives no links, and an id the backend should not send opens nothing', () => {
+	assert.deepEqual(scheduleHistoryLinks(FILTER, null, 'weekday'), []);
+	assert.deepEqual(scheduleHistoryLinks(FILTER, undefined, 'slot', ['1타임']), []);
+	const odd = scheduleView(
+		slots([
+			[1, 3, 3],
+			[30, 1, 1]
+		]),
+		'slot'
+	);
+	assert.deepEqual(scheduleHistoryLinks(FILTER, odd, 'slot'), [
+		'/stat/history?semester_id=7&slot=1',
+		null
+	]);
+	// ids 가 없는 보기(scheduleView 를 거치지 않은 것)는 열 것이 없다.
+	assert.deepEqual(scheduleHistoryLinks(FILTER, { labels: ['월'], values: [3] }, 'weekday'), [
+		null
+	]);
 });

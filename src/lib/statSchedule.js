@@ -2,8 +2,10 @@
 // 빈 요일·타임이 차트에서 사라져 틈이 가려지지 않도록 0 으로 채운다.
 // 응답: { filters, total_plays, labels, values, items: [{ id, name, count, sessions }] }.
 // count 는 선곡 수, sessions 는 그 선곡이 든 타임의 수(서로 다른 날짜·타임)다.
+// 막대와 표의 횟수는 그 요일·타임의 선곡 기록(?weekday=·?slot=, 같은 id)을 연다(scheduleHistoryLinks).
 import { formatCount, formatShare, sharePercents, SHARE_PRECISION } from './statTable.js';
 import { formatChange, mergeLabels } from './semesterReport.js';
+import { historyHref } from './playHistory.js';
 
 // 요일의 id 는 0 = 월 … 6 = 일(백엔드, TimetableUnit.day 와 같다).
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -18,7 +20,7 @@ const AXES = {
 };
 
 /**
- * 응답 → 빈 칸을 0 으로 채운 labels·values 와 나란한 sessions(타임 수). 다른 키(filters, total_plays,
+ * 응답 → 빈 칸을 0 으로 채운 labels·values 와 나란한 sessions(타임 수)·ids(요일·타임의 id, 채운 칸도). 다른 키(filters, total_plays,
  * items)는 그대로 두므로 subtitleFor 등이 stats/eras 처럼 읽는다. null·undefined 는 그대로 돌려준다.
  * @template {{ labels?: string[], values?: number[], items?: { id: number, name: string, count: number, sessions: number }[] } | null | undefined} T
  * @param {T} answer
@@ -37,10 +39,11 @@ export function scheduleView(answer, axis) {
 			...answer,
 			labels: answer.labels ?? items.map((item) => item.name),
 			values: answer.values ?? items.map((item) => item.count),
-			sessions: items.map((item) => item.sessions)
+			sessions: items.map((item) => item.sessions),
+			ids: items.map((item) => item.id)
 		};
 	}
-	if (!items.length) return { ...answer, labels: [], values: [], sessions: [] };
+	if (!items.length) return { ...answer, labels: [], values: [], sessions: [], ids: [] };
 	const byId = new Map(items.map((item) => [item.id, item]));
 	const last = Math.max(spec.first + spec.shown - 1, ...items.map((item) => item.id));
 	/** @type {string[]} */
@@ -49,13 +52,39 @@ export function scheduleView(answer, axis) {
 	const values = [];
 	/** @type {number[]} */
 	const sessions = [];
+	/** @type {number[]} */
+	const ids = [];
 	for (let id = spec.first; id <= last; id++) {
 		const item = byId.get(id);
 		labels.push(item?.name ?? spec.name(id));
 		values.push(item?.count ?? 0);
 		sessions.push(item?.sessions ?? 0);
+		ids.push(id);
 	}
-	return { ...answer, labels, values, sessions };
+	return { ...answer, labels, values, sessions, ids };
+}
+
+// 막대(view 의 순서) 또는 표의 행(labels, 지난 학기에만 있는 행이 끼면 다르다)마다 → 같은 기간·지기·시대·신청곡에서
+// 그 요일(?weekday=)·타임(?slot=)의 선곡 기록. 백엔드는 plays/ 를 stats/weekdays·slots 와 같이 세므로 선곡 기록의
+// '총 N곡'이 막대와 같다. 0곡(채운 0 막대, 보기에 없는 행)이나 알 수 없는 id 는 null(열 것이 없다).
+/**
+ * @param {import('./playHistory.js').HistoryFilter} filter
+ * @param {{ labels: string[], values: number[], ids?: number[] } | null | undefined} view scheduleView 의 보기
+ * @param {'weekday' | 'slot'} axis
+ * @param {string[]} [labels]
+ * @returns {(string | null)[]}
+ */
+export function scheduleHistoryLinks(filter, view, axis, labels = view?.labels ?? []) {
+	if (!view) return [];
+	const spec = AXES[axis];
+	const index = new Map(view.labels.map((label, i) => [label, i]));
+	return labels.map((label) => {
+		const i = index.get(label);
+		if (i === undefined || !(view.values[i] > 0)) return null;
+		const id = view.ids?.[i];
+		if (!Number.isInteger(id) || id < spec.min || id > spec.max) return null;
+		return historyHref({ ...filter, [axis]: String(id) });
+	});
 }
 
 // 학기 결산의 요일별·타임별 선곡: 이 학기와 지난 학기의 짝(loadWithPrevious)을 둘 다 0 으로 채운다
