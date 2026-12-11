@@ -55,6 +55,7 @@
 		withFailedLines
 	} from '$lib/statCards.js';
 	import { schedulePair, scheduleHistoryLinks } from '$lib/statSchedule.js';
+	import { slotHours, withSlotHours, slotHoursTable } from '$lib/slotHours.js';
 	import { pageTitle } from '$lib/statTitle.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
@@ -400,7 +401,11 @@
 	$: genres = genrePair(data.diversity);
 	// 백엔드는 선곡이 있는 요일·타임만 준다: 이 학기와 지난 학기를 따로 0 으로 채운다(통계의 카드와 같은 칸).
 	$: weekdays = schedulePair(data.weekdays, 'weekday');
-	$: slots = schedulePair(data.slots, 'slot');
+	// 타임별 선곡은 이 학기의 마지막 타임(total_time)까지 이 학기 쪽만 0 으로 채우고, 표의 시각 열이 이 학기의
+	// 각 타임의 시각을 적는다(slotHours.js, 통계와 같다). 시각을 읽을 수 없는 학기는 그대로다.
+	$: slotHourList = slotHours(semester);
+	$: slotPair = schedulePair(data.slots, 'slot');
+	$: slots = slotPair && { ...slotPair, current: withSlotHours(slotPair.current, slotHourList) };
 	// 처음 튼 작곡가·곡: 이 학기의 목록과, 부제에 개수만 쓰는 지난 학기의 목록.
 	$: firstComposers = data.firstComposers?.current;
 	$: firstWorks = data.firstWorks?.current;
@@ -1218,6 +1223,12 @@
 					}
 				}
 			: card;
+	// 타임별 선곡의 표 끝에 시각 열(지난 학기에만 있는, 이 학기의 타임 수를 넘는 타임은 '—'). 다른 열의 자리는
+	// 그대로라 횟수 링크(cellLinks[1])도 그대로다. 시각이 없으면 표도 그대로다.
+	const withSlotHoursTable = (card, hours) => ({
+		...card,
+		table: slotHoursTable(card.table, card.pair?.current, hours)
+	});
 	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 표와 도넛 대신 그 까닭을 보인다(부제는 그대로).
 	const eraOnlyCard = (card, name) =>
 		name ? { ...card, table: null, note: '', empty: eraOnlyText(name) } : card;
@@ -1268,16 +1279,19 @@
 			'이 요일의 선곡 보기'
 		),
 		withScheduleLinks(
-			mixCard(
-				'slots',
-				'slots',
-				'타임별 선곡',
-				slots,
-				'타임',
-				label,
-				previousLabel,
-				previousEmpty,
-				false
+			withSlotHoursTable(
+				mixCard(
+					'slots',
+					'slots',
+					'타임별 선곡',
+					slots,
+					'타임',
+					label,
+					previousLabel,
+					previousEmpty,
+					false
+				),
+				slotHourList
 			),
 			historyFilter,
 			'slot',

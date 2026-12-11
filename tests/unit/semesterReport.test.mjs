@@ -39,6 +39,8 @@ import {
 import { rankTable } from '../../src/lib/statTable.js';
 import { eraDistribution, genreDistribution } from '../../src/lib/statCards.js';
 import { byCount } from '../../src/lib/statFirsts.js';
+import { schedulePair } from '../../src/lib/statSchedule.js';
+import { slotHours, withSlotHours, slotHoursTable } from '../../src/lib/slotHours.js';
 
 // sortSemesters 순서(최신 학기 먼저)
 const sorted = [
@@ -2028,4 +2030,53 @@ test('reportEmptyText: 요일이 없으면 말이 그대로이고, 단추는 요
 			assert.equal(text.replace('수요일 ', ''), plainText);
 		}
 	}
+});
+
+// 학기 결산의 타임별 선곡(report/+page.svelte): 이 학기 쪽만 학기의 마지막 타임까지 채우고, mixTable 의 표 끝에
+// 시각 열을 더한다. 지난 학기에만 있는, 이 학기의 타임 수를 넘는 타임은 '—'.
+test('학기 결산 타임별 선곡: every 타임 of the 학기 and a 시각 column after mixTable', () => {
+	const answer = (items) => ({
+		total_plays: items.reduce((sum, [, count]) => sum + count, 0),
+		items: items.map(([id, count]) => ({ id, name: `${id}타임`, count, sessions: 1 }))
+	});
+	const pair = schedulePair(
+		{
+			current: answer([
+				[1, 3],
+				[3, 2]
+			]),
+			previous: answer([
+				[1, 1],
+				[5, 1]
+			])
+		},
+		'slot'
+	);
+	assert.deepEqual(pair.current.labels, ['1타임', '2타임', '3타임']);
+	const hours = slotHours({
+		start_time: '09:30',
+		end_time: '17:40',
+		total_time: 4,
+		rest_time: 10
+	});
+	const padded = withSlotHours(pair.current, hours);
+	assert.equal(padded.total_plays, 5);
+	const table = slotHoursTable(mixTable(padded, pair.previous, '타임'), padded, hours);
+	assert.deepEqual(
+		table.columns.map((column) => column.name),
+		['타임', '횟수', '비율', '지난 학기', '변화', '시각']
+	);
+	assert.deepEqual(table.rows, [
+		['1타임', '3', '60.0%', '50.0%', '+10.0%p', '09:30~11:25'],
+		['2타임', '0', '0.0%', '0.0%', '0.0%p', '11:35~13:30'],
+		['3타임', '2', '40.0%', '0.0%', '+40.0%p', '13:40~15:35'],
+		['4타임', '0', '0.0%', '0.0%', '0.0%p', '15:45~17:40'],
+		['5타임', '0', '0.0%', '50.0%', '-50.0%p', '—']
+	]);
+	// 시각을 읽을 수 없으면(학기가 없다) 보기도 표도 오늘과 같다.
+	const none = slotHours(null);
+	assert.equal(none, null);
+	assert.equal(withSlotHours(pair.current, none), pair.current);
+	const plain = mixTable(pair.current, pair.previous, '타임');
+	assert.equal(slotHoursTable(plain, pair.current, none), plain);
 });
