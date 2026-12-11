@@ -547,6 +547,8 @@
 	let previousSummary = null;
 	let previousEras = null;
 	let previousGenres = null;
+	let previousWeekdays = null; // 요일별·타임별 선곡 표의 지난 학기 칸(scheduleView 로 채운 앞 학기)
+	let previousSlots = null;
 	let previousTiles = null;
 	let previousFirstComposers = null;
 	let previousFirstWorks = null;
@@ -608,6 +610,8 @@
 				previousGenres = genreDistribution(result);
 			}
 		},
+		weekdays: { apply: (result) => (previousWeekdays = scheduleView(result, 'weekday')) },
+		slots: { apply: (result) => (previousSlots = scheduleView(result, 'slot')) },
 		firstComposers: {
 			endpoint: 'firsts',
 			extra: { kind: 'composer' },
@@ -678,6 +682,8 @@
 		previousSummary = null;
 		previousEras = null;
 		previousGenres = null;
+		previousWeekdays = null;
+		previousSlots = null;
 		previousTiles = null;
 		previousFirstComposers = null;
 		previousFirstWorks = null;
@@ -1536,8 +1542,8 @@
 	$: slotOpt =
 		slotView &&
 		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { clickable: false });
-	$: weekdayTable = weekdayView && scheduleTable(weekdayView, '요일');
-	$: slotTable = slotView && scheduleTable(slotView, '타임');
+	$: weekdayTable = weekdayView && scheduleTable(weekdayView, '요일', previousWeekdays);
+	$: slotTable = slotView && scheduleTable(slotView, '타임', previousSlots);
 	// 많이 튼 표도 같다: 순위·이름·횟수(앞 학기가 있으면 지난 학기 열까지). 앞 학기의 목록은 모두 받으므로
 	// limit 은 Infinity: 목록에 없는 행은 '100위 밖'이 아니라 '없음'이다.
 	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 기간에 처음 튼 행을 '첫 선곡'으로 적는다

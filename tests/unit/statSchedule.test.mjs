@@ -199,3 +199,112 @@ test('the 학기 결산 table keeps a 타임 played only 지난 학기, in 타�
 	assert.deepEqual(table.rows[3], ['4타임', '0', '0.0%', '25.0%', '-25.0%p']);
 	assert.deepEqual(table.rows[4], ['5타임', '0', '0.0%', '0.0%', '0.0%p']);
 });
+
+// 통계의 표: 앞 학기(scheduleView 로 채운 것)가 있으면 비율 뒤에 지난 학기 · 변화.
+const WITH_PREVIOUS = ['요일', '횟수', '비율', '지난 학기', '변화', '타임 수', '타임당 곡'];
+const sumShares = (rows, column) =>
+	rows.reduce((sum, row) => sum + Number(row[column].replace('%', '')), 0).toFixed(1);
+
+test('통계 compares each 요일 with its share 지난 학기, in calendar order', () => {
+	const now = scheduleView(
+		weekdays([
+			[0, 10, 4],
+			[2, 2, 1]
+		]),
+		'weekday'
+	);
+	const before = scheduleView(
+		weekdays([
+			[0, 5, 2],
+			[4, 5, 3]
+		]),
+		'weekday'
+	);
+	const table = scheduleTable(now, '요일', before);
+	assert.deepEqual(
+		table.columns.map((column) => column.name),
+		WITH_PREVIOUS
+	);
+	assert.equal(table.columns[0].ordered, true);
+	assert.deepEqual(
+		table.columns.map((column) => !!column.numeric),
+		[false, true, true, true, true, true, true]
+	);
+	assert.equal(table.rowHeader, 0);
+	assert.deepEqual(
+		table.rows.map((row) => row[0]),
+		['월', '화', '수', '목', '금']
+	);
+	assert.deepEqual(table.rows[0], ['월', '10', '83.3%', '50.0%', '+33.3%p', '4', '2.5']);
+	assert.deepEqual(table.rows[1], ['화', '0', '0.0%', '0.0%', '0.0%p', '0', '—']);
+	assert.deepEqual(table.rows[2], ['수', '2', '16.7%', '0.0%', '+16.7%p', '1', '2.0']);
+	assert.deepEqual(table.rows[4], ['금', '0', '0.0%', '50.0%', '-50.0%p', '0', '—']);
+	assert.equal(sumShares(table.rows, 2), '100.0');
+	assert.equal(sumShares(table.rows, 3), '100.0');
+});
+
+test('a 요일 played only 지난 학기 still has its row, after 금, with 0 plays now', () => {
+	const now = scheduleView(weekdays([0, 1, 2, 3, 4].map((id) => [id, 3, 1])), 'weekday');
+	const before = scheduleView(
+		weekdays([
+			[1, 6, 2],
+			[5, 2, 1]
+		]),
+		'weekday'
+	);
+	const table = scheduleTable(now, '요일', before);
+	assert.deepEqual(
+		table.rows.map((row) => row[0]),
+		['월', '화', '수', '목', '금', '토']
+	);
+	assert.deepEqual(table.rows[5], ['토', '0', '0.0%', '25.0%', '-25.0%p', '0', '—']);
+	assert.deepEqual(table.rows[1], ['화', '3', '20.0%', '75.0%', '-55.0%p', '1', '3.0']);
+	assert.equal(sumShares(table.rows, 2), '100.0');
+	assert.equal(sumShares(table.rows, 3), '100.0');
+});
+
+test('타임 rows run to the last 타임 of either 학기', () => {
+	const now = scheduleView(
+		slots([
+			[1, 2, 2],
+			[3, 1, 1]
+		]),
+		'slot'
+	);
+	const before = scheduleView(
+		slots([
+			[2, 1, 1],
+			[5, 3, 2]
+		]),
+		'slot'
+	);
+	const table = scheduleTable(now, '타임', before);
+	assert.deepEqual(
+		table.columns.map((column) => column.name),
+		['타임', ...WITH_PREVIOUS.slice(1)]
+	);
+	assert.deepEqual(
+		table.rows.map((row) => row[0]),
+		['1타임', '2타임', '3타임', '4타임', '5타임']
+	);
+	assert.deepEqual(table.rows[1], ['2타임', '0', '0.0%', '25.0%', '-25.0%p', '0', '—']);
+	assert.deepEqual(table.rows[4], ['5타임', '0', '0.0%', '75.0%', '-75.0%p', '0', '—']);
+	assert.equal(sumShares(table.rows, 2), '100.0');
+	assert.equal(sumShares(table.rows, 3), '100.0');
+});
+
+test('without 지난 학기, or with no plays then, the table keeps its five columns', () => {
+	const now = scheduleView(
+		weekdays([
+			[0, 4, 2],
+			[5, 1, 1]
+		]),
+		'weekday'
+	);
+	const own = scheduleTable(now, '요일');
+	assert.equal(own.columns.length, 5);
+	assert.deepEqual(scheduleTable(now, '요일', null), own);
+	assert.deepEqual(scheduleTable(now, '요일', scheduleView(weekdays([]), 'weekday')), own);
+	const zeros = { labels: ['월', '화', '수', '목', '금'], values: [0, 0, 0, 0, 0] };
+	assert.deepEqual(scheduleTable(now, '요일', zeros), own);
+});

@@ -3,6 +3,7 @@
 // 응답: { filters, total_plays, labels, values, items: [{ id, name, count, sessions }] }.
 // count 는 선곡 수, sessions 는 그 선곡이 든 타임의 수(서로 다른 날짜·타임)다.
 import { formatCount, formatShare, sharePercents, SHARE_PRECISION } from './statTable.js';
+import { formatChange, mergeLabels } from './semesterReport.js';
 
 // 요일의 id 는 0 = 월 … 6 = 일(백엔드, TimetableUnit.day 와 같다).
 const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
@@ -86,27 +87,66 @@ const perSession = (count, sessions) => (sessions > 0 ? (count / sessions).toFix
  * 표로 보기·CSV: 요일(타임) · 횟수 · 비율 · 타임 수 · 타임당 곡. 행은 요일·타임 순이므로 첫 열은
  * ordered: 머리줄로 정렬하면 가나다(금 목 수 월…)가 아니라 이 순서(월…일, 1타임…)와 그 역순이다.
  * 비율은 shareTable 처럼 최대 잔여 방식(소수 한 자리, 합계 100%).
+ * previous(앞 학기의 같은 보기, scheduleView 로 채운 것)에 선곡이 있으면 비율 뒤에 지난 학기 · 변화를
+ * 둔다(semesterReport.js 의 mixTable 처럼: 비율은 학기마다 따로, 변화는 보이는 두 비율의 차이). 행은 두 학기를
+ * 합친 요일·타임이고, 지난 학기에만 있는 행은 이 기간에 0곡·0타임이다. 앞 학기가 없거나(null) 선곡이 없으면
+ * 지난 학기 두 칸 없이 그대로다.
  * @param {{ labels: string[], values: number[], sessions?: number[] }} view
  * @param {string} nameHeader
+ * @param {{ labels: string[], values: number[] } | null} [previous]
  * @returns {import('./statTable.js').Table}
  */
-export function scheduleTable({ labels, values, sessions = [] }, nameHeader) {
+export function scheduleTable({ labels, values, sessions = [] }, nameHeader, previous = null) {
 	const shares = sharePercents(values, SHARE_PRECISION);
+	const before = previous && shareByLabel(previous);
+	/** @type {import('./statTable.js').Column[]} */
+	const columns = [
+		{ name: nameHeader, ordered: true },
+		{ name: '횟수', numeric: true },
+		{ name: '비율', numeric: true },
+		{ name: '타임 수', numeric: true },
+		{ name: '타임당 곡', numeric: true }
+	];
+	if (!before) {
+		return {
+			columns,
+			rowHeader: 0,
+			rows: labels.map((label, i) => [
+				label,
+				formatCount(values[i]),
+				formatShare(shares[i]),
+				formatCount(sessions[i]),
+				perSession(values[i], sessions[i])
+			])
+		};
+	}
+	columns.splice(3, 0, { name: '지난 학기', numeric: true }, { name: '변화', numeric: true });
+	const index = new Map(labels.map((label, i) => [label, i]));
 	return {
-		columns: [
-			{ name: nameHeader, ordered: true },
-			{ name: '횟수', numeric: true },
-			{ name: '비율', numeric: true },
-			{ name: '타임 수', numeric: true },
-			{ name: '타임당 곡', numeric: true }
-		],
+		columns,
 		rowHeader: 0,
-		rows: labels.map((label, i) => [
-			label,
-			formatCount(values[i]),
-			formatShare(shares[i]),
-			formatCount(sessions[i]),
-			perSession(values[i], sessions[i])
-		])
+		rows: mergeLabels(labels, previous.labels).map((label) => {
+			const i = index.get(label);
+			const [count, share, held] =
+				i === undefined ? [0, 0, 0] : [values[i], shares[i], sessions[i]];
+			const was = before.get(label) ?? 0;
+			return [
+				label,
+				formatCount(count),
+				formatShare(share),
+				formatShare(was),
+				formatChange(share - was),
+				formatCount(held),
+				perSession(count, held)
+			];
+		})
 	};
+}
+
+// 앞 학기의 이름 → 비율(소수 한 자리, 합계 100). 선곡이 없으면 null(지난 학기 칸을 두지 않는다).
+/** @param {{ labels: string[], values: number[] }} view */
+function shareByLabel({ labels, values }) {
+	if (values.reduce((sum, v) => sum + (v || 0), 0) === 0) return null;
+	const shares = sharePercents(values, SHARE_PRECISION);
+	return new Map(labels.map((label, i) => [label, shares[i]]));
 }
