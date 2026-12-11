@@ -2394,6 +2394,11 @@
 		.card.breakable {
 			break-inside: auto;
 		}
+		/* 나뉘는 카드도 제목과 부제는 그 아래의 표·'없습니다'와 같은 쪽에(통계의 #328 과 같다) */
+		.card.breakable > h2,
+		.card.breakable > .subtitle {
+			break-after: avoid;
+		}
 		.kpi-row {
 			gap: 6px;
 		}
