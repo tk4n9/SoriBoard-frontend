@@ -36,6 +36,8 @@
 		menteePlaysParams,
 		wholePeriodPlaysParams,
 		eraWidePlaysParams,
+		scheduleWidePlaysParams,
+		scheduleWideLabel,
 		requestedWidePlaysParams,
 		cdSearchPlaysParams,
 		readCd,
@@ -141,6 +143,10 @@
 	let eraWideCount = null;
 	/** @type {number | null} */
 	let requestedWideCount = null;
+	// 요일이나 타임을 고른 빈 목록에서 같은 조건으로 요일·타임 필터만 풀었을 때의 선곡 수. 보이는 목록의 것만 둔다.
+	// 없으면(목록에 행이 있다·요일도 타임도 없다·시작하지 않은 학기·불러오는 중·실패) null.
+	/** @type {number | null} */
+	let scheduleWideCount = null;
 	// 검색어가 있는 빈 목록에서 같은 조건으로 그 검색어를 음반 번호(cd_id)로 읽었을 때의 선곡 수. 보이는 목록의 것만
 	// 둔다. 없으면(목록에 행이 있다·검색어가 없다·음반 필터가 있다·시작하지 않은 학기·불러오는 중·실패) null.
 	/** @type {number | null} */
@@ -251,6 +257,7 @@
 				menteeCount = null;
 				wholeCount = null;
 				eraWideCount = null;
+				scheduleWideCount = null;
 				requestedWideCount = null;
 				cdSearchCount = null;
 				// 새 목록은 맨 위부터 보인다(상자가 남아 있으면 스크롤을 되돌린다).
@@ -267,6 +274,12 @@
 						(n) => (requestedWideCount = n)
 					);
 					loadCount(eraWidePlaysParams(wanted, current), clubSignal, id, (n) => (eraWideCount = n));
+					loadCount(
+						scheduleWidePlaysParams(wanted, current),
+						clubSignal,
+						id,
+						(n) => (scheduleWideCount = n)
+					);
 					loadCount(
 						cdSearchPlaysParams(wanted, current),
 						clubSignal,
@@ -293,6 +306,7 @@
 				menteeCount = null;
 				wholeCount = null;
 				eraWideCount = null;
+				scheduleWideCount = null;
 				requestedWideCount = null;
 				cdSearchCount = null;
 			}
@@ -307,7 +321,7 @@
 
 	// 빈 목록이면 같은 조건에서 견습 포함을 켠 선곡 수(지기를 골랐고 견습 포함이 꺼짐), 기간만 전체 기간으로
 	// 바꾼 선곡 수(전체 기간이 아님), 신청곡 필터만 푼 수(신청곡 필터가 있음), 시대만 모든 시대로 바꾼 수(시대를
-	// 고름)를 묻는다. 클럽 수와 같은 신호(clubSignal)를 써서 다음 새 목록이 끊고, 그
+	// 고름), 요일·타임 필터만 푼 수(요일이나 타임을 고름)를 묻는다. 클럽 수와 같은 신호(clubSignal)를 써서 다음 새 목록이 끊고, 그
 	// 목록(id)이 아직 보일 때만 set 으로 쓴다. 실패하면 null 로 둔다. query 가 null 이면 묻지 않는다.
 	/**
 	 * @param {URLSearchParams | null} query
@@ -617,6 +631,14 @@
 		era = '';
 		apply();
 	}
+	// 빈 목록에서 요일·타임 필터만 푼다. 요일 select 로 모든 요일을 고르고 타임 필터를 해제한 것과 같다(URL 에서
+	// weekday·slot 이 빠진다; 버튼이 사라지므로 포커스는 목록 카드로).
+	function widenSchedule(e) {
+		if (document.activeElement === e.currentTarget) listCard?.focus();
+		weekday = '';
+		slot = '';
+		apply();
+	}
 	// 빈 목록의 검색어를 음반 번호로 찾는다: 검색어를 지우고 음반 필터를 건다(표의 음반 링크와 같다). 보이는 목록이
 	// 답한 검색어(shownQ)를 쓴다: 새 검색을 부르는 중에 눌러도 말에 보인 음반 번호로 찾는다.
 	function searchCd(e) {
@@ -797,10 +819,12 @@
 	// 목록 자체가 실패하면 count 가 null 이라 목록의 '다시 시도'만 남는다.
 	$: clubShareFailed = clubFailed && count !== null && count > 0;
 	// 빈 목록의 말과 '견습 포함해 찾기'·'전체 기간에서 찾기'·'전체 지기에서 찾기'·'신청곡 포함해 찾기'·
-	// '모든 시대에서 찾기'(시대를 골랐고 시작하지 않은 학기가 아니면 보이고, 모든 시대에도 없으면 감춘다).
+	// '모든 시대에서 찾기'(시대를 골랐고 시작하지 않은 학기가 아니면 보이고, 모든 시대에도 없으면 감춘다),
+	// '모든 요일에서 찾기'(요일이나 타임을 고르면 같은 규칙; '모든 타임'·'모든 요일·타임'은 건 필터를 따른다).
 	// 검색어를 음반 번호로 읽은 선곡이 있으면 그 수와 '음반 번호로 찾기'를 맨 앞에 둔다.
-	// clubCount·menteeCount·wholeCount·eraWideCount·requestedWideCount·cdSearchCount 는 보이는 목록의 것이라 늦게
-	// 와도 그 목록과 맞는다.
+	// clubCount·menteeCount·wholeCount·eraWideCount·requestedWideCount·cdSearchCount·scheduleWideCount 는 보이는
+	// 목록의 것이라 늦게 와도 그 목록과 맞는다. 요일도 타임도 없으면 scheduleWide 를 넘기지 않는다(오늘과 같다).
+	$: scheduleLabel = scheduleWideLabel({ weekday, slot });
 	$: emptyList = emptyListText(
 		{ period, userId, upcoming, requested, includeMentees, era },
 		clubCount,
@@ -808,7 +832,8 @@
 		wholeCount,
 		eraWideCount,
 		requestedWideCount,
-		{ cd: readCd(shownQ), count: cdSearchCount }
+		{ cd: readCd(shownQ), count: cdSearchCount },
+		scheduleLabel ? { label: scheduleLabel, count: scheduleWideCount } : undefined
 	);
 	// 인쇄본에만: 불러온 행만 실린다는 말('n / N'과 더 보기·모두 보기가 보일 때와 같은 조건).
 	$: printNote = hasMore ? partialPrintText(rows.length, count) : '';
@@ -1080,6 +1105,11 @@
 				{#if emptyList.widenEra}
 					<button class="tool-btn" on:click={widenEra} title="시대 필터만 풀어 다시 찾기"
 						>모든 시대에서 찾기</button
+					>
+				{/if}
+				{#if emptyList.widenSchedule}
+					<button class="tool-btn" on:click={widenSchedule} title="요일·타임 필터만 풀어 다시 찾기"
+						>모든 {scheduleLabel}에서 찾기</button
 					>
 				{/if}
 			</div>

@@ -394,6 +394,26 @@ export function eraWidePlaysParams(filter, current) {
 	return playsParams({ ...filter, era: '', order: '' }, current, 0, 1);
 }
 
+// 빈 목록과 같은 조건(기간·검색·지기·견습 포함·신청곡·시대·id 필터·음반)에서 요일·타임 필터만 푼 선곡 수를 묻는
+// 쿼리. 수만 쓰므로 한 행(limit=1)만 받는다. 요일도 타임도 없으면(틀린 값은 없는 것) null 이다.
+/**
+ * @param {HistoryFilter} filter
+ * @param {{ start: string, end: string }} current
+ */
+export function scheduleWidePlaysParams(filter, current) {
+	if (!readWeekday(filter.weekday) && !readSlot(filter.slot)) return null;
+	return playsParams({ ...filter, weekday: '', slot: '', order: '' }, current, 0, 1);
+}
+
+// 빈 목록의 '모든 요일'·'모든 타임'·'모든 요일·타임'에 들어갈 말: 건 필터에 따라 '요일'·'타임'·'요일·타임',
+// 둘 다 없으면(틀린 값은 없는 것) ''.
+/** @param {{ weekday?: unknown, slot?: unknown }} filter */
+export function scheduleWideLabel({ weekday, slot }) {
+	return [readWeekday(weekday) ? '요일' : '', readSlot(slot) ? '타임' : '']
+		.filter(Boolean)
+		.join('·');
+}
+
 // 빈 목록과 같은 조건(기간·검색·지기·견습 포함·시대·id 필터·음반)에서 신청곡 필터만 푼(신청곡 포함) 선곡 수를
 // 묻는 쿼리. 수만 쓰므로 한 행(limit=1)만 받는다. 신청곡 필터가 없으면 null 이다.
 /**
@@ -545,6 +565,10 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
 // 검색어를 음반 번호로 읽은 선곡 수(cdSearch: { cd, count })를 넘기면 '음반 번호로 찾기'(searchCd)도 돌려준다:
 // 그 수가 0 보다 크고 시작하지 않은 학기가 아니면 보이고, 첫 문장 바로 뒤(견습으로·전체 기간 등의 앞)에
 // '· 음반 번호 DG-4471 3곡'을 넣는다. 0 이거나 모르면 감추고 말도 오늘과 같다. 넘기지 않으면 searchCd 는 없다.
+// 요일·타임 필터를 푼 수(scheduleWide: { label, count }, label 은 scheduleWideLabel)를 넘기면 '모든 요일에서 찾기'
+// (widenSchedule)도 돌려준다: label 이 있고 시작하지 않은 학기가 아니면 보이고, 그 수가 0 이면 감추며, 0 보다 크면
+// '· 모든 요일 12곡'을 모든 시대의 수 뒤, 클럽의 수 앞에 넣는다. 모르면 수 없이 버튼을 보인다. 넘기지 않으면
+// widenSchedule 은 없다.
 /**
  * @param {{ period: string, userId: number | string | null, upcoming?: string | boolean,
  *   requested?: string, includeMentees?: boolean, era?: string }} filter
@@ -554,8 +578,9 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
  * @param {number | null | undefined} [eraWideCount] 같은 조건에서 시대만 모든 시대로 바꾼 선곡 수
  * @param {number | null | undefined} [requestedWideCount] 같은 조건에서 신청곡 필터만 푼 선곡 수
  * @param {{ cd: string, count: number | null | undefined }} [cdSearch] 검색어를 음반 번호로 읽은 선곡 수
+ * @param {{ label: string, count: number | null | undefined }} [scheduleWide] 요일·타임 필터만 푼 선곡 수
  * @returns {{ text: string, widenMember: boolean, widenRequested: boolean, widenMentees: boolean,
- *   widenPeriod: boolean, widenEra?: boolean, searchCd?: boolean }}
+ *   widenPeriod: boolean, widenEra?: boolean, searchCd?: boolean, widenSchedule?: boolean }}
  */
 export function emptyListText(
 	{ period, userId, upcoming, requested = '', includeMentees = false, era },
@@ -564,7 +589,8 @@ export function emptyListText(
 	wholeCount,
 	eraWideCount,
 	requestedWideCount,
-	cdSearch
+	cdSearch,
+	scheduleWide
 ) {
 	const wholePeriod = period === ALL;
 	const widenPeriod = !wholePeriod && wholeCount !== 0;
@@ -574,6 +600,7 @@ export function emptyListText(
 			: '';
 	const eraFlag = era === undefined ? {} : { widenEra: false };
 	const cdFlag = cdSearch === undefined ? {} : { searchCd: false };
+	const scheduleFlag = scheduleWide === undefined ? {} : { widenSchedule: false };
 	if (upcoming && !wholePeriod)
 		return {
 			text: whole ? `아직 시작하지 않은 학기입니다${whole}` : '아직 시작하지 않은 학기입니다.',
@@ -582,7 +609,8 @@ export function emptyListText(
 			widenMentees: false,
 			widenPeriod,
 			...eraFlag,
-			...cdFlag
+			...cdFlag,
+			...scheduleFlag
 		};
 	const where = wholePeriod ? '' : '이 기간에는 ';
 	const noun = requested === 'true' ? '신청곡' : '선곡';
@@ -592,6 +620,8 @@ export function emptyListText(
 	const widenMentees =
 		!!userId && !includeMentees && typeof menteeCount === 'number' && menteeCount > 0;
 	const widenEra = !!era && eraWideCount !== 0;
+	const scheduleCount = scheduleWide?.count;
+	const widenSchedule = !!scheduleWide?.label && scheduleCount !== 0;
 	const cdCount = cdSearch?.count;
 	const byCd =
 		cdSearch?.cd && typeof cdCount === 'number' && cdCount > 0
@@ -606,6 +636,9 @@ export function emptyListText(
 			: '') +
 		(widenEra && typeof eraWideCount === 'number' && eraWideCount > 0
 			? ` · 모든 시대 ${eraWideCount.toLocaleString('ko-KR')}곡`
+			: '') +
+		(widenSchedule && typeof scheduleCount === 'number' && scheduleCount > 0
+			? ` · 모든 ${scheduleWide.label} ${scheduleCount.toLocaleString('ko-KR')}곡`
 			: '');
 	const flags = {
 		widenMember,
@@ -613,7 +646,8 @@ export function emptyListText(
 		widenMentees,
 		widenPeriod,
 		...(era === undefined ? {} : { widenEra }),
-		...(cdSearch === undefined ? {} : { searchCd })
+		...(cdSearch === undefined ? {} : { searchCd }),
+		...(scheduleWide === undefined ? {} : { widenSchedule })
 	};
 	if (widenMember && typeof clubCount === 'number')
 		return {

@@ -14,6 +14,8 @@ import {
 	menteePlaysParams,
 	wholePeriodPlaysParams,
 	eraWidePlaysParams,
+	scheduleWidePlaysParams,
+	scheduleWideLabel,
 	requestedWidePlaysParams,
 	cdSearchPlaysParams,
 	appendPage,
@@ -2884,4 +2886,200 @@ test('targetHistoryHref and workHistoryHref open one 요일 when the member has 
 			'/stat/history?semester_id=2&player_id=5'
 		);
 	}
+});
+
+// #401: 요일·타임 필터가 있는 빈 목록의 '· 모든 요일 12곡'과 '모든 요일에서 찾기'
+const scheduleWide = (filter) => {
+	const p = scheduleWidePlaysParams({ ...DEFAULT, ...filter }, CURRENT_RANGE);
+	return p && Object.fromEntries(p);
+};
+
+test('the 모든 요일·타임 count asks nothing without a 요일 or 타임, or with wrong ones', () => {
+	assert.equal(scheduleWide({}), null);
+	assert.equal(scheduleWide({ weekday: '', slot: '' }), null);
+	assert.equal(scheduleWide({ weekday: '9', slot: '0' }), null);
+	assert.equal(scheduleWide({ weekday: '7', slot: '1.5' }), null);
+	assert.equal(
+		scheduleWide({
+			period: '3',
+			q: '바흐',
+			userId: '2',
+			requested: 'true',
+			era: '바로크',
+			cd: 'DG-1'
+		}),
+		null
+	);
+});
+
+test('the 모든 요일·타임 count asks one row of the same plays, without 요일, 타임 or the order', () => {
+	const rest = {
+		q: ' 첼로 ',
+		userId: '7',
+		includeMentees: true,
+		requested: 'false',
+		era: '바로크',
+		targets: WIDE_TARGETS,
+		cd: 'DG-4471',
+		order: 'oldest'
+	};
+	for (const schedule of [{ weekday: '5' }, { slot: '3' }, { weekday: '0', slot: '2' }])
+		for (const [period, range] of [
+			[{ period: '3' }, { semester_id: '3' }],
+			[{ period: 'current' }, CURRENT_RANGE],
+			[
+				{ period: 'custom', start: '2025-03-01', end: '2025-06-30' },
+				{ start: '2025-03-01', end: '2025-06-30' }
+			],
+			[{ period: 'all' }, {}]
+		]) {
+			const p = scheduleWide({ ...period, ...rest, ...schedule });
+			assert.deepEqual(p, {
+				...range,
+				q: '첼로',
+				loose: 'true',
+				user_id: '7',
+				include_mentees: 'true',
+				requested: 'false',
+				era: '바로크',
+				composer_id: '4',
+				player_id: '12',
+				cd_id: 'DG-4471',
+				limit: '1'
+			});
+			// 모든 요일·타임의 목록(최근 순)과 다른 것은 limit 뿐이다(offset 은 없다).
+			assert.deepEqual(p, {
+				...params({ ...period, ...rest, order: '' }),
+				limit: '1'
+			});
+			for (const key of ['weekday', 'slot', 'order', 'offset']) assert.equal(key in p, false);
+		}
+	// 틀린 타임은 없는 것이다: 요일만 있는 것과 같다.
+	assert.deepEqual(scheduleWide({ weekday: '6', slot: '99' }), { ...CURRENT_RANGE, limit: '1' });
+});
+
+test('scheduleWideLabel names the filters set: 요일, 타임 or 요일·타임', () => {
+	assert.equal(scheduleWideLabel({ weekday: '0' }), '요일');
+	assert.equal(scheduleWideLabel({ weekday: '6', slot: '' }), '요일');
+	assert.equal(scheduleWideLabel({ slot: '3' }), '타임');
+	assert.equal(scheduleWideLabel({ weekday: '', slot: '1' }), '타임');
+	assert.equal(scheduleWideLabel({ weekday: '5', slot: '3' }), '요일·타임');
+	assert.equal(scheduleWideLabel({}), '');
+	assert.equal(scheduleWideLabel({ weekday: '', slot: '' }), '');
+	assert.equal(scheduleWideLabel({ weekday: '7', slot: '0' }), '');
+	assert.equal(scheduleWideLabel({ weekday: '월', slot: '99' }), '');
+});
+
+test('emptyListText: 요일·타임을 고르면 그 필터를 푼 수와 버튼, 0이면 감추고, 모르면 수 없이', () => {
+	const view = { period: '12', userId: null, upcoming: '' };
+	const base = {
+		widenMember: false,
+		widenRequested: false,
+		widenMentees: false,
+		widenPeriod: true
+	};
+	assert.deepEqual(
+		emptyListText(view, null, null, null, undefined, undefined, undefined, {
+			label: '요일',
+			count: 12
+		}),
+		{
+			text: '이 기간에는 조건에 맞는 선곡이 없습니다 · 모든 요일 12곡',
+			...base,
+			widenSchedule: true
+		}
+	);
+	assert.deepEqual(
+		emptyListText(view, null, null, null, undefined, undefined, undefined, {
+			label: '요일',
+			count: 0
+		}),
+		{ text: '이 기간에는 조건에 맞는 선곡이 없습니다', ...base, widenSchedule: false }
+	);
+	for (const unknown of [null, undefined])
+		assert.deepEqual(
+			emptyListText(view, null, null, null, undefined, undefined, undefined, {
+				label: '요일',
+				count: unknown
+			}),
+			{ text: '이 기간에는 조건에 맞는 선곡이 없습니다', ...base, widenSchedule: true }
+		);
+	for (const label of ['타임', '요일·타임'])
+		assert.equal(
+			emptyListText(view, null, null, null, undefined, undefined, undefined, {
+				label,
+				count: 1234
+			}).text,
+			`이 기간에는 조건에 맞는 선곡이 없습니다 · 모든 ${label} ${(1234).toLocaleString('ko-KR')}곡`
+		);
+	// 요일도 타임도 없으면(label '') 수를 쓰지 않고 버튼도 없다.
+	assert.deepEqual(
+		emptyListText(view, null, null, null, undefined, undefined, undefined, { label: '', count: 5 }),
+		{ text: '이 기간에는 조건에 맞는 선곡이 없습니다', ...base, widenSchedule: false }
+	);
+});
+
+test('emptyListText: 모든 요일의 수는 모든 시대 뒤, 클럽 전체 앞이고, 넘기지 않으면 widenSchedule 이 없다', () => {
+	const view = { period: '4', userId: 4, upcoming: '', requested: 'true', era: '바로크' };
+	const found = { cd: 'DG-4471', count: 3 };
+	assert.deepEqual(emptyListText(view, 40, 2, 12, 9, 5, found, { label: '요일·타임', count: 7 }), {
+		text:
+			'이 기간에는 이 지기의 신청곡이 없습니다 · 음반 번호 DG-4471 3곡 · 견습으로 2곡 · 전체 기간 12곡' +
+			' · 신청곡 포함 5곡 · 모든 시대 9곡 · 모든 요일·타임 7곡 · 클럽 전체 40곡',
+		widenMember: true,
+		widenRequested: true,
+		widenMentees: true,
+		widenPeriod: true,
+		widenEra: true,
+		searchCd: true,
+		widenSchedule: true
+	});
+	// 전체 지기, 전체 기간
+	assert.equal(
+		emptyListText(
+			{ period: 'all', userId: null, era: '고전' },
+			null,
+			null,
+			null,
+			9,
+			undefined,
+			undefined,
+			{
+				label: '타임',
+				count: 4
+			}
+		).text,
+		'조건에 맞는 선곡이 없습니다 · 모든 시대 9곡 · 모든 타임 4곡'
+	);
+	const today = emptyListText(view, 40, 2, 12, 9, 5, found);
+	assert.equal('widenSchedule' in today, false);
+	// 0이면 버튼만 없고 말은 오늘과 같다.
+	assert.deepEqual(emptyListText(view, 40, 2, 12, 9, 5, found, { label: '요일', count: 0 }), {
+		...today,
+		widenSchedule: false
+	});
+});
+
+test('emptyListText: 시작하지 않은 학기는 모든 요일의 수를 쓰지 않고 버튼도 없다', () => {
+	const view = { period: '13', userId: 4, upcoming: '시작 전 · 2027-03-01부터' };
+	for (const count of [7, 0, null])
+		assert.deepEqual(
+			emptyListText(view, 40, 3, 12, undefined, undefined, undefined, { label: '요일', count }),
+			{
+				text: '아직 시작하지 않은 학기입니다 · 전체 기간 12곡',
+				widenMember: false,
+				widenRequested: false,
+				widenMentees: false,
+				widenPeriod: true,
+				widenSchedule: false
+			}
+		);
+	// 전체 기간은 시작하지 않은 학기가 아니다.
+	assert.equal(
+		emptyListText({ ...view, period: 'all' }, 40, 3, 12, undefined, undefined, undefined, {
+			label: '요일',
+			count: 7
+		}).widenSchedule,
+		true
+	);
 });
