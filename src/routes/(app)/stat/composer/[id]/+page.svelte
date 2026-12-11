@@ -360,6 +360,20 @@
 						})
 					)
 						loadWeekdayWide(id, gen);
+					// 타임을 빼면 전체 기록이면(전체 기간·전체 지기·신청곡 포함·모든 요일) 그 수는 wholeSummary 다.
+					if (
+						slot &&
+						!upcomingNow() &&
+						!composerIsWholeRecord({
+							period,
+							start: customStart,
+							end: customEnd,
+							userId,
+							requested,
+							weekday
+						})
+					)
+						loadSlotWide(id, gen);
 				}
 			})
 			.catch((e) => {
@@ -529,6 +543,23 @@
 				console.error('작곡가 통계 로딩 실패 (같은 기간·지기·신청곡 필터의 모든 요일 요약)', e);
 		}
 	}
+	// 타임 하나로 이 기간에 이 작곡가를 튼 적이 없으면(아직 시작하지 않은 학기가 아닐 때) 같은 기간·지기·견습 포함·
+	// 신청곡·요일 필터로 타임 없이 한 번 더 센다: '모든 타임에서 보기'가 열 수다. 빈 보기의 말에 '· 모든 타임 12곡'을
+	// 달고, 0 이면 그 단추를 두지 않는다(composerEmptyText). 그 보기의 요약과 같은 주소라(getJson) 단추를 누르면 기억한
+	// 응답을 쓴다. 타임을 빼면 전체 기록이면 묻지 않는다(wholeSummary). 카드가 아니다: 실패하면 수만 없다.
+	let slotWideSummary = null;
+	async function loadSlotWide(id, gen) {
+		try {
+			const result = await getJson('summary', id, { slot: '' }, true, cardAbort.signal);
+			if (gen === cardGeneration) slotWideSummary = result;
+		} catch (e) {
+			if (gen === cardGeneration)
+				console.error(
+					'작곡가 통계 로딩 실패 (같은 기간·지기·신청곡·요일 필터의 모든 타임 요약)',
+					e
+				);
+		}
+	}
 	// 지난 학기에 이 작곡가의 선곡이 없으면(previousEmpty) 바로 위 줄이 이미 말하므로 '(지난 학기에는 틀지 않음)'을
 	// 붙이지 않는다.
 	$: rankNote = composerRankNote(
@@ -563,6 +594,7 @@
 		memberWholeSummary = null;
 		requestedWideSummary = null;
 		weekdayWideSummary = null;
+		slotWideSummary = null;
 		timelineBucket = nextTimelineBucket();
 		loading = Object.fromEntries(CARD_KEYS.map((key) => [key, Boolean(id)]));
 		loadPreviousSummary();
@@ -691,10 +723,16 @@
 		applyMember();
 	}
 	// 빈 보기에서 요일 필터만 푼다. 요일 select 로 모든 요일을 고른 것과 같다(단추가 사라지므로 포커스는 h1 으로).
-	// 타임은 그대로다(타임을 푸는 단추는 없다: 타임 select 가 바로 옆에 있다).
+	// 타임은 그대로다(타임은 widenSlot 이 푼다).
 	function widenWeekday(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
 		weekday = '';
+		applyMember();
+	}
+	// 빈 보기에서 타임 필터만 푼다. 타임 select 로 모든 타임을 고른 것과 같다(단추가 사라지므로 포커스는 h1 으로).
+	function widenSlot(e) {
+		if (document.activeElement === e.currentTarget) heading?.focus();
+		slot = '';
 		applyMember();
 	}
 	// 고른 지기가 견습으로만 이 작곡가를 튼 빈 보기에서 견습 포함을 켠다. 지기 옆 '견습 포함'을 누른 것과 같다
@@ -1552,7 +1590,9 @@
 	// 기간·지기·견습의 requestedWideSummary)를 첫 말 바로 뒤에 넣고, 0 이면 그 단추를 두지 않는다.
 	// 요일을 골랐으면 '모든 요일에서 보기'가 열 수(요일을 빼면 전체 기록이면 wholeSummary, 아니면 같은 기간·지기·
 	// 견습·신청곡 필터의 weekdayWideSummary)를 그보다도 먼저 넣고, 0 이면 그 단추를 두지 않는다.
-	// 타임을 골랐으면 그 이름을 요일 뒤에 넣고, 모든 수를 같은 타임으로 센다(타임을 푸는 단추는 없다).
+	// 타임을 골랐으면 그 이름을 요일 뒤에 넣고, 모든 수를 같은 타임으로 센다. '모든 타임에서 보기'가 열 수(타임을 빼면
+	// 전체 기록이면 wholeSummary, 아니면 같은 기간·지기·견습·신청곡·요일 필터의 slotWideSummary)를 모든 요일 수 뒤,
+	// 신청곡 포함 수 앞에 넣고, 0 이면 그 단추를 두지 않는다.
 	$: emptyState = composerEmptyText(
 		{
 			period,
@@ -1575,7 +1615,17 @@
 			: requestedWideSummary?.total_plays,
 		composerIsWholeRecord({ period, start: customStart, end: customEnd, userId, requested, slot })
 			? wholeSummary?.total_plays
-			: weekdayWideSummary?.total_plays
+			: weekdayWideSummary?.total_plays,
+		composerIsWholeRecord({
+			period,
+			start: customStart,
+			end: customEnd,
+			userId,
+			requested,
+			weekday
+		})
+			? wholeSummary?.total_plays
+			: slotWideSummary?.total_plays
 	);
 	// 화면 낭독기에 알릴 로드 상태(통계와 같다): 작곡가 정보나 카드를 불러오는 동안과 작곡가를 찾을 수 없을 때는
 	// 비우고, 다 끝나면 실패한 카드의 이름(페이지 순서)이나 다 불러왔음을, 선곡이 없는 기간이면 그 말을 한다.
@@ -2068,6 +2118,11 @@
 				{#if emptyState.widenWeekday}
 					<button class="tool-btn" on:click={widenWeekday} title="요일 필터만 풀어 다시 보기"
 						>모든 요일에서 보기</button
+					>
+				{/if}
+				{#if emptyState.widenSlot}
+					<button class="tool-btn" on:click={widenSlot} title="타임 필터만 풀어 다시 보기"
+						>모든 타임에서 보기</button
 					>
 				{/if}
 				{#if emptyState.widenRequested}

@@ -2391,18 +2391,21 @@ test('a 타임 is not the whole record, so the 전체 기록 line shows', () => 
 	);
 });
 
-test('composerEmptyText: a 타임 is named after the 요일, without 아직 and without a widening flag', () => {
+// #421: the 모든 타임 count not given (unknown) still shows 모든 타임에서 보기 (widenSlot: true).
+test('composerEmptyText: a 타임 is named after the 요일, without 아직', () => {
 	assert.deepEqual(composerEmptyText({ period: 'all', slot: '3' }, null), {
 		text: '3타임에 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
 		widenMentees: false,
-		widenPeriod: false
+		widenPeriod: false,
+		widenSlot: true
 	});
 	assert.deepEqual(composerEmptyText({ period: '12', slot: '3' }, null, undefined, 4), {
 		text: '이 기간에는 3타임에 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 4곡',
 		widenMember: false,
 		widenMentees: false,
-		widenPeriod: true
+		widenPeriod: true,
+		widenSlot: true
 	});
 	// 요일 뒤에 둔다. 모든 요일의 수도 페이지가 같은 타임으로 센 것이다.
 	assert.deepEqual(
@@ -2412,7 +2415,8 @@ test('composerEmptyText: a 타임 is named after the 요일, without 아직 and 
 			widenMember: false,
 			widenMentees: false,
 			widenPeriod: true,
-			widenWeekday: true
+			widenWeekday: true,
+			widenSlot: true
 		}
 	);
 	assert.equal(
@@ -2440,4 +2444,162 @@ test('composerEmptyText: a 타임 is named after the 요일, without 아직 and 
 			composerEmptyText({ period: '12', weekday: '5' }, null, undefined, 4, null, 2)
 		);
 	}
+});
+
+// #421: '모든 타임에서 보기' and what 모든 타임 holds on the empty view under a 타임.
+test('composerEmptyText: under a 타임 it says what 모든 타임 holds and offers its button (#421)', () => {
+	assert.deepEqual(
+		composerEmptyText({ period: '12', slot: '3' }, 5, undefined, 40, undefined, undefined, 12),
+		{
+			text: '이 기간에는 3타임에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 타임 12곡 · 전체 기간 40곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenSlot: true
+		}
+	);
+	assert.equal(
+		composerEmptyText({ period: 'all', slot: '24' }, null, null, null, null, null, 1234).text,
+		'24타임에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 타임 1,234곡'
+	);
+	// 0: no number and no button.
+	assert.deepEqual(
+		composerEmptyText({ period: 'all', slot: '3' }, null, null, null, null, null, 0),
+		{
+			text: '3타임에 이 작곡가의 곡을 튼 적이 없습니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: false,
+			widenSlot: false
+		}
+	);
+	// Unknown (loading or failed): no number, but the button.
+	for (const unknown of [null, undefined]) {
+		assert.deepEqual(
+			composerEmptyText({ period: 'all', slot: '3' }, null, null, null, null, null, unknown),
+			{
+				text: '3타임에 이 작곡가의 곡을 튼 적이 없습니다.',
+				widenMember: false,
+				widenMentees: false,
+				widenPeriod: false,
+				widenSlot: true
+			}
+		);
+	}
+});
+
+test('composerEmptyText: the 모든 타임 count goes after 모든 요일 and before 신청곡 포함 (#421)', () => {
+	assert.deepEqual(
+		composerEmptyText(
+			{ period: '4', weekday: '5', slot: '3', requested: 'true' },
+			null,
+			null,
+			7,
+			5,
+			12,
+			9
+		),
+		{
+			text: '이 기간에는 토요일 3타임에 이 작곡가의 신청곡을 튼 적이 없습니다 · 모든 요일 12곡 · 모든 타임 9곡 · 신청곡 포함 5곡 · 전체 기간 7곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenRequested: true,
+			widenWeekday: true,
+			widenSlot: true
+		}
+	);
+	assert.deepEqual(
+		composerEmptyText({ period: '4', userId: '7', slot: '2' }, 52, 3, 20, null, null, 6),
+		{
+			text: '이 기간에는 이 지기가 2타임에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 타임 6곡 · 견습으로 3곡 · 전체 기간 20곡 · 클럽 전체 52곡',
+			widenMember: true,
+			widenMentees: true,
+			widenPeriod: true,
+			widenSlot: true
+		}
+	);
+	// The 모든 타임 count at 0 drops only its own part and button.
+	assert.deepEqual(
+		composerEmptyText(
+			{ period: '4', weekday: '5', slot: '3', requested: 'true' },
+			null,
+			null,
+			7,
+			5,
+			12,
+			0
+		),
+		{
+			text: '이 기간에는 토요일 3타임에 이 작곡가의 신청곡을 튼 적이 없습니다 · 모든 요일 12곡 · 신청곡 포함 5곡 · 전체 기간 7곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenRequested: true,
+			widenWeekday: true,
+			widenSlot: false
+		}
+	);
+});
+
+test('composerEmptyText: a 학기 not yet begun or no 타임 ignores the 모든 타임 count (#421)', () => {
+	assert.deepEqual(
+		composerEmptyText({ period: '5', slot: '3', upcoming: true }, null, null, null, null, null, 12),
+		{
+			text: '아직 시작하지 않은 학기입니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenSlot: false
+		}
+	);
+	assert.deepEqual(
+		composerEmptyText(
+			{ period: '5', weekday: '6', slot: '3', upcoming: true },
+			null,
+			null,
+			8,
+			null,
+			4,
+			12
+		),
+		{
+			text: '아직 시작하지 않은 학기입니다 · 전체 기간 8곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenWeekday: false,
+			widenSlot: false
+		}
+	);
+	// No 타임 (or a stray value): exactly the result without the count, with no widenSlot key.
+	for (const slot of ['', '0', '25', undefined]) {
+		assert.deepEqual(
+			composerEmptyText({ period: 'all', slot }, null, null, null, null, null, 12),
+			composerEmptyText({ period: 'all' }, null)
+		);
+		assert.deepEqual(
+			composerEmptyText(
+				{ period: '4', userId: '7', weekday: '5', slot, requested: 'true' },
+				52,
+				3,
+				20,
+				5,
+				12,
+				9
+			),
+			composerEmptyText(
+				{ period: '4', userId: '7', weekday: '5', requested: 'true' },
+				52,
+				3,
+				20,
+				5,
+				12
+			)
+		);
+	}
+	assert.equal(
+		'widenSlot' in composerEmptyText({ period: '4', userId: '7' }, 52, 3, 20, null, null, 12),
+		false
+	);
 });
