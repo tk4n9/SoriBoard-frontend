@@ -282,7 +282,8 @@
 	// 현재 필터를 쿼리스트링으로. withMember 가 false 면 개인 범위여도 지기를 빼고 클럽 전체를 묻는다.
 	// 고른 시대(era)·신청곡(requested)·요일(weekday)은 모든 요청에 넣는다(클럽 전체·앞 학기·drill-down·전체 기간 요청도 그것만 센다).
 	// extra 가 기간(start·end 또는 semester_id)을 주면 보기의 기간 대신 그것만 보낸다(앞 학기 요청).
-	// extra 의 빈 era·requested 는 그 필터를 뺀다(빈 보기의 '· 모든 시대 41곡'·'· 신청곡 포함 7곡'): 주소가
+	// extra 의 빈 era·requested·weekday 는 그 필터를 뺀다(빈 보기의 '· 모든 시대 41곡'·'· 신청곡 포함 7곡'·'· 모든 요일
+	// 41곡'): 주소가
 	// 그 단추가 여는 보기의 것과 같아 답을 함께 쓴다.
 	const PERIOD_KEYS = ['start', 'end', 'semester_id'];
 	function buildQuery(extra = {}, withMember = true) {
@@ -305,7 +306,7 @@
 		if (requested) params.set('requested', requested);
 		if (weekday) params.set('weekday', weekday);
 		for (const [k, v] of Object.entries(extra))
-			if (v === '' && (k === 'era' || k === 'requested')) params.delete(k);
+			if (v === '' && (k === 'era' || k === 'requested' || k === 'weekday')) params.delete(k);
 			else params.set(k, v);
 		const s = params.toString();
 		return s ? `?${s}` : '';
@@ -396,7 +397,8 @@
 	// 기간이 전체 기록이 아니면 기간 없이 같은 보기의 총 선곡(wholeSummary)도 붙인다.
 	$: wholeRecord = period === ALL || (period === CUSTOM && !customStart && !customEnd);
 	// 아직 시작하지 않은 학기(머리말의 '시작 전', upcoming)면 전체·개인 모두 그렇다고만 한다.
-	// 시대를 골랐으면 말이 그 시대를 말하고 '모든 시대에서 보기'를 먼저 보인다(eraName, 시대 미상은 '시대 미상').
+	// 요일을 골랐으면 말이 그 요일을 말하고 '모든 요일에서 보기'를 가장 먼저 보인다(weekdayName).
+	// 시대를 골랐으면 말이 그 시대를 말하고 '모든 시대에서 보기'를 그다음에 보인다(eraName, 시대 미상은 '시대 미상').
 	// 신청곡만이면 '신청곡이 없습니다', 신청곡 필터가 있으면 '신청곡 포함해 보기'를 그다음에 보인다.
 	$: emptyState = emptyPeriodState(
 		{
@@ -413,7 +415,8 @@
 		menteeSummary?.total_plays,
 		wholeSummary?.total_plays,
 		eraWideSummary?.total_plays,
-		requestedWideSummary?.total_plays
+		requestedWideSummary?.total_plays,
+		weekdayWideSummary?.total_plays
 	);
 	// 칸의 고른정도: 잴 것이 없으면(불러오는 중·실패·센 선곡 없음) null 이고 칸은 '—'다.
 	$: eraEvenness = groupEvenness(tiles?.era);
@@ -435,11 +438,18 @@
 		if (keys.includes('summary')) {
 			loadPreviousSummary();
 			loadClubSummary(unsure);
-			// 견습 포함·전체 기간·모든 시대·신청곡 포함 선곡은 새 요약이 0 일 때만 부른다: 그 전에는 이전 보기의
-			// 수가 남지 않게 비운다.
-			requests.begin(['menteeSummary', 'wholeSummary', 'eraWideSummary', 'requestedWideSummary']);
+			// 견습 포함·전체 기간·모든 요일·모든 시대·신청곡 포함 선곡은 새 요약이 0 일 때만 부른다: 그 전에는
+			// 이전 보기의 수가 남지 않게 비운다.
+			requests.begin([
+				'menteeSummary',
+				'wholeSummary',
+				'weekdayWideSummary',
+				'eraWideSummary',
+				'requestedWideSummary'
+			]);
 			menteeSummary = null;
 			wholeSummary = null;
+			weekdayWideSummary = null;
 			eraWideSummary = null;
 			requestedWideSummary = null;
 		}
@@ -479,6 +489,7 @@
 						if (key === 'summary' && data.summary?.total_plays === 0) {
 							loadMenteeSummary();
 							loadWholeSummary();
+							loadWeekdayWideSummary();
 							loadEraWideSummary();
 							loadRequestedWideSummary();
 						}
@@ -798,9 +809,10 @@
 				console.error('통계 로딩 실패 (전체 기간 요약)', e);
 		}
 	}
-	// 보기가 비었고 시대·신청곡 필터가 있으면, 그 필터만 뺀 같은 보기의 요약을 부른다(빈 줄의 '· 모든 시대 41곡'·
-	// '· 신청곡 포함 7곡', 0 이면 그 단추를 숨긴다, statCards.js). 아직 시작하지 않은 학기면 단추가 없으므로
-	// 묻지 않는다. 실패하면 오늘의 말과 단추 그대로다.
+	// 보기가 비었고 요일·시대·신청곡 필터가 있으면, 그 필터만 뺀 같은 보기의 요약을 부른다(빈 줄의 '· 모든 요일 41곡'·
+	// '· 모든 시대 41곡'·'· 신청곡 포함 7곡', 0 이면 그 단추를 숨긴다, statCards.js). 아직 시작하지 않은 학기면 단추가
+	// 없으므로 묻지 않는다. 실패하면 오늘의 말과 단추 그대로다.
+	let weekdayWideSummary = null;
 	let eraWideSummary = null;
 	let requestedWideSummary = null;
 	async function loadWideSummary(key, filter, set) {
@@ -814,6 +826,8 @@
 			if (requests.isLatest(key, id)) console.error(`통계 로딩 실패 (${key})`, e);
 		}
 	}
+	const loadWeekdayWideSummary = () =>
+		loadWideSummary('weekdayWideSummary', weekday && 'weekday', (v) => (weekdayWideSummary = v));
 	const loadEraWideSummary = () =>
 		loadWideSummary('eraWideSummary', era && 'era', (v) => (eraWideSummary = v));
 	const loadRequestedWideSummary = () =>
@@ -945,12 +959,15 @@
 	let drillEmptyEra = null;
 	/** @type {number | null} */
 	let drillEmptyRequested = null;
+	/** @type {number | null} */
+	let drillEmptyWeekday = null;
 	const DRILL_EMPTY_KEYS = [
 		'drillEmptyClub',
 		'drillEmptyWhole',
 		'drillEmptyMentee',
 		'drillEmptyEra',
-		'drillEmptyRequested'
+		'drillEmptyRequested',
+		'drillEmptyWeekday'
 	];
 
 	async function loadPreviousDrill() {
@@ -988,7 +1005,7 @@
 		const id = requests.begin(['drill', ...DRILL_EMPTY_KEYS]);
 		drillWorks = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
-		drillEmptyEra = drillEmptyRequested = null;
+		drillEmptyEra = drillEmptyRequested = drillEmptyWeekday = null;
 		drillLoading = true;
 		drillError = '';
 		if (hold) {
@@ -1016,7 +1033,8 @@
 		}
 	}
 	// 곡이 없는 패널의 수: 같은 대상의 요약(stats/summary, buildQuery 가 기간·지기를 works 요청과 같게 넣는다)을 클럽 전체(지기 없이)·전체 기간(빈 start 는
-	// 기간을 모두 뺀다, buildQuery)·견습 포함·모든 시대(빈 era 는 시대만 뺀다)·신청곡 포함(빈 requested 는 신청곡 필터만 뺀다)으로.
+	// 기간을 모두 뺀다, buildQuery)·견습 포함·모든 시대(빈 era 는 시대만 뺀다)·신청곡 포함(빈 requested 는 신청곡 필터만 뺀다)·
+	// 모든 요일(빈 weekday 는 요일만 뺀다)로.
 	// 새 loadDrill 이 시작되면 버린다(같은 id).
 	function loadDrillEmpty(target, id) {
 		const individual = scope === 'individual';
@@ -1029,7 +1047,8 @@
 				'drillEmptyRequested',
 				{ requested: '' },
 				true
-			]
+			],
+			weekday && ['drillEmptyWeekday', { weekday: '' }, true]
 		];
 		for (const count of counts) if (count) loadDrillEmptyCount(target, id, ...count);
 	}
@@ -1038,7 +1057,8 @@
 		drillEmptyWhole: (n) => (drillEmptyWhole = n),
 		drillEmptyMentee: (n) => (drillEmptyMentee = n),
 		drillEmptyEra: (n) => (drillEmptyEra = n),
-		drillEmptyRequested: (n) => (drillEmptyRequested = n)
+		drillEmptyRequested: (n) => (drillEmptyRequested = n),
+		drillEmptyWeekday: (n) => (drillEmptyWeekday = n)
 	};
 	async function loadDrillEmptyCount(target, id, key, extra, withMember) {
 		try {
@@ -1053,8 +1073,9 @@
 			if (requests.isLatest(key, id)) console.error(`통계 로딩 실패 (drill ${key})`, e);
 		}
 	}
-	// 시대·신청곡 필터도 통계의 빈 보기처럼 말에 넣고 '모든 시대에서 보기'·'신청곡 포함해 보기'를 보인다.
-	// 그 필터만 뺀 수가 오면 '· 모든 시대 12곡'·'· 신청곡 포함 7곡'을 쓰고, 0 이면 그 단추를 숨긴다.
+	// 요일·시대·신청곡 필터도 통계의 빈 보기처럼 말에 넣고 '모든 요일에서 보기'·'모든 시대에서 보기'·'신청곡 포함해
+	// 보기'를 보인다. 그 필터만 뺀 수가 오면 '· 모든 요일 12곡'·'· 모든 시대 12곡'·'· 신청곡 포함 7곡'을 쓰고, 0 이면
+	// 그 단추를 숨긴다.
 	$: drillEmpty = emptyPeriodState(
 		{
 			wholePeriod: period === ALL,
@@ -1069,12 +1090,14 @@
 		drillEmptyMentee,
 		drillEmptyWhole,
 		drillEmptyEra,
-		drillEmptyRequested
+		drillEmptyRequested,
+		drillEmptyWeekday
 	);
-	// 패널의 넓히는 단추: 통계의 빈 보기의 단추(widenEra·widenRequested·widenMentees·widenPeriod·widenScope)와
+	// 패널의 넓히는 단추: 통계의 빈 보기의 단추(widenWeekday·widenEra·widenRequested·widenMentees·widenPeriod·widenScope)와
 	// 같은 보기로 바꾼다. 패널은 같은 대상으로 다시 불러온다(drill 은 그대로). 포커스는 패널이 먼저 자기로 옮긴다.
 	function onDrillWiden(e) {
-		if (e.detail === 'era') onEraChange({ currentTarget: { value: '' } });
+		if (e.detail === 'weekday') onWeekdayChange({ currentTarget: { value: '' } });
+		else if (e.detail === 'era') onEraChange({ currentTarget: { value: '' } });
 		else if (e.detail === 'requested') onRequestedChange({ currentTarget: { value: '' } });
 		else if (e.detail === 'mentees') onMemberChange({ detail: { userId, includeMentees: true } });
 		else if (e.detail === 'period') onPeriodChange({ detail: ALL });
@@ -1125,7 +1148,7 @@
 		drill = null;
 		drillWorks = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
-		drillEmptyEra = drillEmptyRequested = null;
+		drillEmptyEra = drillEmptyRequested = drillEmptyWeekday = null;
 		previousDrillWorks = null;
 		previousDrillFailed = false;
 		clearDrillSort();
@@ -1167,7 +1190,7 @@
 		requests.begin(['drill', 'previousDrill', ...DRILL_EMPTY_KEYS]);
 		drill = drillWorks = previousDrillWorks = null;
 		drillEmptyClub = drillEmptyWhole = drillEmptyMentee = null;
-		drillEmptyEra = drillEmptyRequested = null;
+		drillEmptyEra = drillEmptyRequested = drillEmptyWeekday = null;
 		previousDrillFailed = drillLoading = false;
 		drillOpener = null;
 		linkedDrill = readDrillQuery(params);
@@ -1291,6 +1314,14 @@
 	// 요일을 고르면 시대·신청곡처럼 모든 카드를 다시 부른다.
 	function onWeekdayChange(e) {
 		weekday = e.currentTarget.value;
+		syncUrl();
+		loadAll();
+	}
+	// 빈 보기에서 요일 필터만 푼다. 요일 select 로 모든 요일을 고른 것과 같다(URL 에서 weekday 가 빠진다.
+	// 단추가 사라지므로 포커스는 KPI 칸으로).
+	function widenWeekday(e) {
+		if (document.activeElement === e.currentTarget) summaryRow?.focus();
+		weekday = '';
 		syncUrl();
 		loadAll();
 	}
@@ -2281,6 +2312,11 @@
 		{#if empty}
 			<div class="empty-hint">
 				{emptyState.text}
+				{#if emptyState.widenWeekday}
+					<button class="tool-btn" on:click={widenWeekday} title="요일 필터만 풀어 다시 보기"
+						>모든 요일에서 보기</button
+					>
+				{/if}
 				{#if emptyState.widenEra}
 					<button class="tool-btn" on:click={widenEra} title="시대 필터만 풀어 다시 보기"
 						>모든 시대에서 보기</button
@@ -2650,6 +2686,7 @@
 						previousWorkTitle={previousLink ? `${previousLink.label}의 이 곡 선곡 기록 보기` : ''}
 						emptyText={drillEmpty.text.replace(/\.$/, '')}
 						widen={{
+							weekday: drillEmpty.widenWeekday,
 							era: drillEmpty.widenEra,
 							requested: drillEmpty.widenRequested,
 							mentees: drillEmpty.widenMentees,

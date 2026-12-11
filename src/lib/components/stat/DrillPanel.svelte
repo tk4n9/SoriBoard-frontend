@@ -42,9 +42,16 @@
 	export let note = ''; // 표 아래의 알림(예: 작품 번호가 같은 곡을 따로 센다, drillSplitNote)
 	export let noteLink = null; // { href, text }: 알림 뒤에 붙는 링크(예: 표기 정리), ChartCard 와 같다
 	// 곡이 없을 때의 말과 그 뒤의 넓히는 단추(통계의 빈 보기와 같은 말·단추, statCards.js 의 emptyPeriodState).
-	// 단추를 누르면 widen 이벤트('era' | 'requested' | 'mentees' | 'period' | 'scope')로 페이지의 보기를 바꾼다.
+	// 단추를 누르면 widen 이벤트('weekday' | 'era' | 'requested' | 'mentees' | 'period' | 'scope')로 페이지의 보기를 바꾼다.
 	export let emptyText = DRILL_EMPTY_TEXT;
-	export let widen = { era: false, requested: false, mentees: false, period: false, scope: false };
+	export let widen = {
+		weekday: false,
+		era: false,
+		requested: false,
+		mentees: false,
+		period: false,
+		scope: false
+	};
 
 	const dispatch = createEventDispatcher();
 	let panel;
@@ -78,7 +85,7 @@
 		retryPrevious();
 	}
 	// 넓히면 패널이 같은 대상으로 다시 불러오며 단추가 사라지므로, 이것도 먼저 패널로 포커스를 옮긴다.
-	/** @param {'era' | 'requested' | 'mentees' | 'period' | 'scope'} kind */
+	/** @param {'weekday' | 'era' | 'requested' | 'mentees' | 'period' | 'scope'} kind */
 	function onWiden(kind) {
 		panel.focus();
 		dispatch('widen', kind);
@@ -188,9 +195,16 @@
 				{/if}
 			</div>
 		{:else}
-			<!-- 버튼 차례는 통계의 빈 보기와 같다: 모든 시대, 신청곡 포함, 견습 포함, 전체 기간, 전체 통계 -->
+			<!-- 버튼 차례는 통계의 빈 보기와 같다: 모든 요일, 모든 시대, 신청곡 포함, 견습 포함, 전체 기간, 전체 통계 -->
 			<div class="placeholder empty">
 				<span>{emptyText}</span>
+				{#if widen.weekday}
+					<button
+						class="tool-btn"
+						on:click={() => onWiden('weekday')}
+						title="요일 필터만 풀어 다시 보기">모든 요일에서 보기</button
+					>
+				{/if}
 				{#if widen.era}
 					<button
 						class="tool-btn"
