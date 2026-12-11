@@ -2235,40 +2235,43 @@
 					csvHeaders={['장르', '횟수']}
 				/>
 				<!-- 요일·타임별 선곡: 이 작곡가를 어느 요일, 몇 번째 타임에 트는지(stats/weekdays·slots, 통계와 같다).
-				     기간이 한 학기일 때만 툴팁과 표의 시각 열이 그 학기의 시각을 적는다(slotHours.js) -->
-				<ChartCard
-					showTable={allTables !== toggledCards.includes('weekdays')}
-					on:tabletoggle={(e) => toggleCard('weekdays', e.detail)}
-					bind:tableSort={tableSorts.weekdays}
-					title="요일별 선곡"
-					option={weekdayOnly ? null : weekdayOpt}
-					data={weekdayOnly ? null : weekdayView}
-					emptyText={weekdayOnly}
-					loading={loading.weekdays}
-					error={errors.weekdays}
-					retry={() => retry('weekdays')}
-					{fileTag}
-					table={weekdayOnly ? null : weekdayTable}
-					on:itemclick={(e) => openBar(weekdayLinks, e, false)}
-					cellLinks={{ 1: { hrefs: weekdayRowLinks, title: '이 요일의 선곡 보기' } }}
-					csv={weekdayOnly ? null : weekdayTable && tableCsv(weekdayTable)}
-				/>
-				<ChartCard
-					showTable={allTables !== toggledCards.includes('slots')}
-					on:tabletoggle={(e) => toggleCard('slots', e.detail)}
-					bind:tableSort={tableSorts.slots}
-					title="타임별 선곡"
-					option={slotOpt}
-					data={slotView}
-					loading={loading.slots}
-					error={errors.slots}
-					retry={() => retry('slots')}
-					{fileTag}
-					table={slotTable}
-					on:itemclick={(e) => openBar(slotLinks, e, false)}
-					cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
-					csv={slotTable && tableCsv(slotTable)}
-				/>
+				     기간이 한 학기일 때만 툴팁과 표의 시각 열이 그 학기의 시각을 적는다(slotHours.js).
+				     두 카드는 제 격자에 든다: 넓은 창에서는 나란히, 1280px 미만에서는 한 줄에 하나 -->
+				<div class="chart-grid schedule-grid">
+					<ChartCard
+						showTable={allTables !== toggledCards.includes('weekdays')}
+						on:tabletoggle={(e) => toggleCard('weekdays', e.detail)}
+						bind:tableSort={tableSorts.weekdays}
+						title="요일별 선곡"
+						option={weekdayOnly ? null : weekdayOpt}
+						data={weekdayOnly ? null : weekdayView}
+						emptyText={weekdayOnly}
+						loading={loading.weekdays}
+						error={errors.weekdays}
+						retry={() => retry('weekdays')}
+						{fileTag}
+						table={weekdayOnly ? null : weekdayTable}
+						on:itemclick={(e) => openBar(weekdayLinks, e, false)}
+						cellLinks={{ 1: { hrefs: weekdayRowLinks, title: '이 요일의 선곡 보기' } }}
+						csv={weekdayOnly ? null : weekdayTable && tableCsv(weekdayTable)}
+					/>
+					<ChartCard
+						showTable={allTables !== toggledCards.includes('slots')}
+						on:tabletoggle={(e) => toggleCard('slots', e.detail)}
+						bind:tableSort={tableSorts.slots}
+						title="타임별 선곡"
+						option={slotOpt}
+						data={slotView}
+						loading={loading.slots}
+						error={errors.slots}
+						retry={() => retry('slots')}
+						{fileTag}
+						table={slotTable}
+						on:itemclick={(e) => openBar(slotLinks, e, false)}
+						cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
+						csv={slotTable && tableCsv(slotTable)}
+					/>
+				</div>
 				<!-- 처음 튼 곡: 클럽 전체에서 처음 튼 날이 이 기간에 드는 이 작곡가의 곡(stats/firsts, 통계와 같다).
 				     기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 곡이 '처음'이므로 카드가 없다.
 				     지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0곡'을 쓰지 않는다 -->
@@ -2596,6 +2599,17 @@
 	.wide {
 		grid-column: 1 / -1;
 		min-width: 0;
+	}
+	/* 요일·타임별 선곡: 격자의 한 줄을 다 쓰는 제 격자. 좁은 창(1280px 미만)에서는 카드가 한 줄에 하나:
+	   한 학기를 보면 타임별 표가 시각까지 8칸이라 반쪽 카드에 다 들어가지 않는다(1024px 에서 표 508px, 칸 410px) */
+	.schedule-grid {
+		grid-column: 1 / -1;
+		min-width: 0;
+	}
+	@media screen and (max-width: 1279px) {
+		.schedule-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 	/* ChartCard 와 같은 카드 */
 	.card {

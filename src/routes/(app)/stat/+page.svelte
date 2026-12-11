@@ -2770,7 +2770,7 @@
 			<div class="section-head">
 				<h2>요일·타임별 선곡</h2>
 			</div>
-			<div class="chart-grid">
+			<div class="chart-grid schedule-grid">
 				<ChartCard
 					showTable={allTables !== toggledCards.includes('weekdays')}
 					on:tabletoggle={(e) => toggleCard('weekdays', e.detail)}
@@ -3355,6 +3355,13 @@
 		/* 캔버스 폭이 칸의 최소 폭이 되지 않게: 창을 줄이면 카드도 줄어든다 */
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 16px;
+	}
+	/* 좁은 창(1280px 미만): 요일·타임별 선곡은 한 줄에 하나. 한 학기를 보면 타임별 표가 시각까지 8칸이라
+	   반쪽 카드에 다 들어가지 않는다(1024px 에서 표 505px, 칸 410px) */
+	@media screen and (max-width: 1279px) {
+		.schedule-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 	.section-head {
 		display: flex;
