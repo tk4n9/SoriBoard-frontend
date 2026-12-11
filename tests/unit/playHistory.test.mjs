@@ -43,6 +43,8 @@ import {
 	SHOW_ALL_LIMIT,
 	partialPrintText,
 	emptyListText,
+	weekdayText,
+	slotText,
 	ORDER_OLDEST
 } from '../../src/lib/playHistory.js';
 
@@ -2720,4 +2722,118 @@ test('emptyListText: 음반 번호의 수가 0 이거나 모르거나 시작하�
 			searchCd: false
 		}
 	);
+});
+
+test('readHistoryQuery reads weekday and slot, and historyHref writes them back after cd_id', () => {
+	assert.deepEqual(read('weekday=0&slot=3'), { ...DEFAULT, weekday: '0', slot: '3' });
+	assert.equal(read('weekday=6').weekday, '6');
+	assert.equal(read('slot=24').slot, '24');
+	assert.equal(
+		historyHref({ ...DEFAULT, weekday: '0', slot: '3' }),
+		'/stat/history?weekday=0&slot=3'
+	);
+	const filter = {
+		...DEFAULT,
+		period: '3',
+		userId: '2',
+		includeMentees: true,
+		requested: 'false',
+		era: '바로크',
+		order: 'oldest',
+		targets: [
+			{ param: 'composer_id', id: '4' },
+			{ param: 'music_id', id: '9' }
+		],
+		cd: 'DG-4471',
+		weekday: '4',
+		slot: '2'
+	};
+	const href = historyHref(filter);
+	assert.equal(
+		href,
+		'/stat/history?semester_id=3&user_id=2&include_mentees=true&requested=false&era=%EB%B0%94%EB%A1%9C%ED%81%AC' +
+			'&composer_id=4&music_id=9&cd_id=DG-4471&weekday=4&slot=2&order=oldest'
+	);
+	assert.deepEqual(read(new URL(href, 'http://x').search), filter);
+});
+
+test('a wrong weekday or slot reads as no filter, so a bad link never brings the 400', () => {
+	for (const value of ['7', '-1', '%EC%9B%94', '1.5', '', '00', '%200', '0%20', '+0', '9']) {
+		assert.equal('weekday' in read(`weekday=${value}`), false, value);
+	}
+	for (const value of ['0', '-2', '1.5', 'abc', '25', '99', '03', '1e1', '']) {
+		assert.equal('slot' in read(`slot=${value}`), false, value);
+	}
+	assert.deepEqual(read('weekday=9&slot=0'), DEFAULT);
+	// 직접 만든 필터의 틀린 값도 쓰지 않는다.
+	assert.equal(historyHref({ ...DEFAULT, weekday: '7', slot: '25' }), '/stat/history');
+	assert.equal(historyHref({ ...DEFAULT, weekday: '', slot: '' }), '/stat/history');
+	assert.equal('weekday' in params({ weekday: '월', slot: '0' }), false);
+	assert.equal('slot' in params({ weekday: '월', slot: '0' }), false);
+});
+
+test('every plays/ request of the list carries weekday and slot, so the side counts match', () => {
+	const filter = {
+		...DEFAULT,
+		period: '3',
+		q: 'DG-4471',
+		userId: '7',
+		requested: 'true',
+		era: '낭만',
+		weekday: '0',
+		slot: '3'
+	};
+	for (const p of [
+		params(filter),
+		params(filter, 50),
+		club(filter),
+		mentee(filter),
+		whole(filter),
+		eraWide(filter),
+		requestedWide(filter),
+		cdSearch(filter)
+	]) {
+		assert.equal(p.weekday, '0');
+		assert.equal(p.slot, '3');
+	}
+	assert.deepEqual(Object.keys(params({ weekday: '0' })), ['start', 'end', 'weekday', 'limit']);
+	assert.equal('weekday' in params({ slot: '3' }), false);
+	assert.equal('slot' in params({ weekday: '0' }), false);
+});
+
+test('통계, a target link, 곡·연주·음반 links drop weekday and slot; a 지기 link keeps them', () => {
+	const view = { ...DEFAULT, period: '3', era: '바로크', weekday: '0', slot: '3' };
+	assert.equal(statHref(view), '/stat?semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC');
+	assert.equal(targetHistoryHref('player_id', 5, '3'), '/stat/history?semester_id=3&player_id=5');
+	const work = playWorkHref({ music_id: 9, music_title: '가상 곡' }, view);
+	assert.equal(work, '/stat/history?semester_id=3&music_id=9');
+	const [performer] = performerEntries(
+		{ player_names: ['피아노: 가상 연주자'], player_ids: [11] },
+		view
+	);
+	assert.equal(performer.href, '/stat/history?semester_id=3&player_id=11');
+	assert.equal(recordingHref({ cd_id: 'PH-1' }, view), '/stat/history?semester_id=3&cd_id=PH-1');
+	assert.equal(
+		jigiHistoryHref('가상일', false, null, view, 1),
+		'/stat/history?semester_id=3&user_id=1&era=%EB%B0%94%EB%A1%9C%ED%81%AC&weekday=0&slot=3'
+	);
+});
+
+test('weekdayText and slotText name the filter; historyFileTags puts them after 음반, before 시대', () => {
+	assert.deepEqual(['0', '1', '2', '3', '4', '5', '6'].map(weekdayText), [
+		'월요일',
+		'화요일',
+		'수요일',
+		'목요일',
+		'금요일',
+		'토요일',
+		'일요일'
+	]);
+	assert.equal(slotText('3'), '3타임');
+	for (const bad of ['', '7', undefined, null, 0]) assert.equal(weekdayText(bad), '', String(bad));
+	for (const bad of ['', '0', '25', undefined, 3]) assert.equal(slotText(bad), '', String(bad));
+	const filter = { ...DEFAULT, cd: 'DG-4471', era: '바로크', weekday: '0', slot: '3' };
+	assert.deepEqual(historyFileTags(filter), ['음반 DG-4471', '월요일', '3타임', '바로크', '', '']);
+	assert.deepEqual(historyFileTags({ ...DEFAULT, slot: '3' }), ['3타임', '', '']);
+	assert.deepEqual(historyFileTags({ ...DEFAULT, weekday: '9' }), ['', '']);
 });

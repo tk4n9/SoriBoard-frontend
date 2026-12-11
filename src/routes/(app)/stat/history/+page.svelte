@@ -46,6 +46,8 @@
 		targetText,
 		historyFileTags,
 		eraText,
+		weekdayText,
+		slotText,
 		historyPeriod,
 		partialPrintText,
 		emptyListText,
@@ -67,7 +69,7 @@
 	} from '$lib/catalogSpelling.js';
 	import { ERAS } from '$lib/composerCatalog.js';
 
-	// 검색어·기간·지기·신청곡·시대·순서와 통계 drill-down 의 id 필터, 음반 번호는 URL에 둔다(링크로 같은 목록을 연다).
+	// 검색어·기간·지기·신청곡·시대·순서와 통계 drill-down 의 id 필터, 음반 번호, 요일·타임은 URL에 둔다(링크로 같은 목록을 연다).
 	// 페이지가 시작될 때 읽고, 이 페이지 안의 링크(곡·지기·음반·표기만 다른 이름)와 뒤로·앞으로 때 다시 읽는다(afterNavigate).
 	const initial = readHistoryQuery($page.url.searchParams);
 	let period = initial.period; // 'current' | 'all' | 'custom' | 학기 id
@@ -82,6 +84,8 @@
 	let order = initial.order ?? ''; // '' (최근 순) | 'oldest' (오래된 순)
 	let targets = initial.targets; // 작곡가·연주자·지휘자·오케스트라·곡의 id 필터, 없으면 []
 	let cd = initial.cd ?? ''; // 음반 번호 필터(표의 음반 링크), 없으면 ''
+	let weekday = initial.weekday ?? ''; // 요일 필터('0' = 월 … '6' = 일, 통계의 요일별 선곡 링크), 없으면 ''
+	let slot = initial.slot ?? ''; // 타임 필터(타임 번호, 통계의 타임별 선곡 링크), 없으면 ''
 	// 필터마다(param) 보일 문구. 이름을 찾으면 바꾼다.
 	let targetLabels = Object.fromEntries(targets.map((t) => [t.param, targetText(t, null)]));
 	/** @type {Record<string, string | null>} */
@@ -100,7 +104,9 @@
 		era,
 		order,
 		targets,
-		cd
+		cd,
+		weekday,
+		slot
 	});
 
 	/** @type {import('$lib/playHistory.js').Play[]} */
@@ -464,7 +470,9 @@
 		era,
 		order,
 		targets,
-		cd
+		cd,
+		weekday,
+		slot
 	};
 	$: variantLines = targets
 		.map((target) => {
@@ -538,6 +546,8 @@
 		order = next.order ?? '';
 		targets = next.targets;
 		cd = next.cd ?? '';
+		weekday = next.weekday ?? '';
+		slot = next.slot ?? '';
 		targetLabels = Object.fromEntries(targets.map((t) => [t.param, targetText(t, null)]));
 		targetNames = {};
 		exportError = '';
@@ -713,6 +723,20 @@
 		searchInput.focus();
 	}
 
+	// 요일·타임 필터를 해제한다. clearCd 와 같이 포커스를 검색란으로 옮긴다.
+	async function clearWeekday() {
+		weekday = '';
+		apply();
+		await tick();
+		searchInput.focus();
+	}
+	async function clearSlot() {
+		slot = '';
+		apply();
+		await tick();
+		searchInput.focus();
+	}
+
 	// 머리말의 기간과, 직접 지정을 고르면 입력란에 채울 범위(지금 보이는 기간, 전체 기간이면 이번 학기).
 	// 학기의 날짜는 학기 목록(PeriodSelect)의 연도·학기로 정한다(백엔드의 semester_id 와 같은 규칙).
 	let semesters = [];
@@ -785,12 +809,15 @@
 	);
 	// 인쇄본에만: 불러온 행만 실린다는 말('n / N'과 더 보기·모두 보기가 보일 때와 같은 조건).
 	$: printNote = hasMore ? partialPrintText(rows.length, count) : '';
-	// 탭 제목: id 필터(이름을 찾기 전에는 '작곡가 #12'), 음반('음반 DG-4471'), 시대(모든 시대는 빼고), 신청곡(신청곡 포함은 빼고),
+	// 탭 제목: id 필터(이름을 찾기 전에는 '작곡가 #12'), 음반('음반 DG-4471'), 요일·타임('월요일 · 3타임'),
+	// 시대(모든 시대는 빼고), 신청곡(신청곡 포함은 빼고),
 	// 지기, 기간(이번 학기는 빼고). 통계의 제목·CSV 파일 이름과 같은 말이다. 검색어는 넣지 않는다:
 	// '가상 작곡가 D · 시대 미상 · 신청곡만 · 전체 기간 · 선곡 기록'.
 	$: tabTitle = pageTitle(
 		...targets.map((t) => targetNames[t.param] || targetText(t, null)),
 		cd ? `음반 ${cd}` : '',
+		weekdayText(weekday),
+		slotText(slot),
 		eraText(era),
 		REQUESTED_LABEL[requested] ?? '',
 		memberFileText({ userId, name: userName, includeMentees }),
@@ -850,6 +877,30 @@
 				<span class="target">
 					음반: {cd}
 					<button class="tool-btn" on:click={clearCd} aria-label={`음반: ${cd} 필터 해제`}>
+						해제
+					</button>
+				</span>
+			{/if}
+			{#if weekday}
+				<span class="target">
+					요일: {weekdayText(weekday)}
+					<button
+						class="tool-btn"
+						on:click={clearWeekday}
+						aria-label={`요일: ${weekdayText(weekday)} 필터 해제`}
+					>
+						해제
+					</button>
+				</span>
+			{/if}
+			{#if slot}
+				<span class="target">
+					타임: {slotText(slot)}
+					<button
+						class="tool-btn"
+						on:click={clearSlot}
+						aria-label={`타임: ${slotText(slot)} 필터 해제`}
+					>
 						해제
 					</button>
 				</span>

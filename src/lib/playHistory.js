@@ -3,8 +3,9 @@
 // 그 밖에 q(검색어), user_id·include_mentees(지기, 없으면 전체), requested(true = 신청곡만,
 // false = 신청곡 제외), era(시대 하나: 중세·바로크·고전·낭만·근현대·미상, 없으면 모든 시대), 그리고 id 필터(통계
 // drill-down 의 composer_id, player_id, conductor_id, orchestra_id 와 곡 하나의 music_id, 함께 주면 모두 맞는 선곡),
-// cd_id(음반 번호 하나, 대소문자·앞뒤 공백 무시하고 같은 선곡), order(oldest = 오래된 순, 없으면 최근 순)를 둔다. 기본값은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로
-// 읽는다(그래서 틀린 링크가 백엔드의 400 을 부르지 않는다).
+// cd_id(음반 번호 하나, 대소문자·앞뒤 공백 무시하고 같은 선곡), weekday(요일 하나: 0 = 월 … 6 = 일, 통계의 요일별 선곡과
+// 같은 id), slot(타임 하나: 타임 번호 1–24, 타임별 선곡과 같은 id), order(oldest = 오래된 순, 없으면 최근 순)를 둔다.
+// 기본값은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로 읽는다(그래서 틀린 링크가 백엔드의 400 을 부르지 않는다).
 import {
 	CURRENT,
 	ALL,
@@ -33,14 +34,20 @@ export const ORDER_OLDEST = 'oldest';
 const LOOKUP_LIMIT = 100;
 // 음반 번호(cd_id)의 최대 글자 수(백엔드 열의 max_length). 더 길면 plays/ 가 400 을 준다.
 const CD_MAX_LENGTH = 20;
+// 요일 필터의 글자(0 = 월 … 6 = 일, 백엔드 stats/weekdays 의 id). statSchedule.js 와 같지만 그 파일을 부르지 않는다.
+const WEEKDAY_NAMES = ['월', '화', '수', '목', '금', '토', '일'];
+// 타임 필터로 믿을 만한 가장 큰 타임 번호(statSchedule.js 의 MAX_SLOT 과 같다).
+const MAX_SLOT = 24;
 
 /** @typedef {{ param: string, id: string }} HistoryTarget */
 /**
  * era 는 ERAS 중 하나, 없거나 '' 이면 모든 시대. order 는 'oldest'(오래된 순), 없거나 '' 이면 최근 순.
  * cd 는 음반 번호 하나(앞뒤 공백을 뺀 것), 없거나 '' 이면 모든 음반.
+ * weekday 는 요일 하나('0' = 월 … '6' = 일), slot 은 타임 번호 하나('1'–'24'), 없거나 '' 이면 모든 요일·타임.
  * @typedef {{ period: string, start: string, end: string, q: string, userId: string | null,
  *   includeMentees: boolean, requested: '' | 'true' | 'false', era?: string,
- *   order?: string, targets?: HistoryTarget[], cd?: string }} HistoryFilter
+ *   order?: string, targets?: HistoryTarget[], cd?: string, weekday?: string,
+ *   slot?: string }} HistoryFilter
  */
 
 // 시대 select 와 CSV 파일 이름의 시대 문구: 미상은 '시대 미상', 나머지는 그 이름.
@@ -56,6 +63,30 @@ const readId = (raw) => (raw && ID.test(raw) && Number.isSafeInteger(Number(raw)
 export function readCd(raw) {
 	const cd = typeof raw === 'string' ? raw.trim() : '';
 	return Array.from(cd).length <= CD_MAX_LENGTH ? cd : '';
+}
+
+// 요일 필터: 한 자리 '0'–'6' 만 그 값, 그 밖('7', '월', '00', '1.5', '')은 ''(필터 없음). 백엔드는 0..6 밖을
+// 400 으로 받으므로 틀린 링크가 그것을 부르지 않는다.
+/** @param {unknown} raw */
+export const readWeekday = (raw) => (typeof raw === 'string' && /^[0-6]$/.test(raw) ? raw : '');
+
+// 타임 필터: 양의 정수(readId 와 같은 규칙)이고 MAX_SLOT 이하인 타임 번호, 그 밖('0', '1.5', '99')은 ''.
+/** @param {unknown} raw */
+export function readSlot(raw) {
+	const id = typeof raw === 'string' ? readId(raw) : null;
+	return id && Number(id) <= MAX_SLOT ? id : '';
+}
+
+// 필터 표시·탭 제목·CSV 파일 이름의 요일과 타임: '월요일', '3타임'. 틀린 값이나 ''이면 ''.
+/** @param {unknown} weekday */
+export function weekdayText(weekday) {
+	const id = readWeekday(weekday);
+	return id ? `${WEEKDAY_NAMES[Number(id)]}요일` : '';
+}
+/** @param {unknown} slot */
+export function slotText(slot) {
+	const id = readSlot(slot);
+	return id ? `${id}타임` : '';
 }
 
 // id 필터가 걸러 내는 대상: drill-down 의 카드들과 곡(stats/works 의 music_id).
@@ -98,6 +129,8 @@ export function readHistoryQuery(params) {
 	const requested = params.get('requested');
 	const era = params.get('era') ?? '';
 	const cd = readCd(params.get('cd_id'));
+	const weekday = readWeekday(params.get('weekday'));
+	const slot = readSlot(params.get('slot'));
 	return {
 		period,
 		start,
@@ -113,7 +146,10 @@ export function readHistoryQuery(params) {
 		...(params.get('order') === ORDER_OLDEST ? { order: ORDER_OLDEST } : {}),
 		targets: readTargets(params),
 		// 음반 번호도 고른 때만 둔다(비었거나 너무 길면 모든 음반).
-		...(cd ? { cd } : {})
+		...(cd ? { cd } : {}),
+		// 요일·타임도 고른 때만 둔다(형식이 틀리면 모든 요일·타임).
+		...(weekday ? { weekday } : {}),
+		...(slot ? { slot } : {})
 	};
 }
 
@@ -124,6 +160,18 @@ export function readHistoryQuery(params) {
 function writeCd(params, cd) {
 	const value = readCd(cd);
 	if (value) params.set('cd_id', value);
+}
+
+// 요일·타임 필터를 URL·plays/ 쿼리에 쓴다(틀린 값은 쓰지 않는다).
+/**
+ * @param {URLSearchParams} params
+ * @param {Pick<HistoryFilter, 'weekday' | 'slot'>} filter
+ */
+function writeSchedule(params, { weekday, slot }) {
+	const day = readWeekday(weekday);
+	const time = readSlot(slot);
+	if (day) params.set('weekday', day);
+	if (time) params.set('slot', time);
 }
 
 // 필터 → 선곡 기록의 경로(pathname?search).
@@ -140,6 +188,7 @@ export function historyHref(filter, pathname = '/stat/history') {
 	if (filter.era) params.set('era', filter.era);
 	writeTargets(params, filter.targets);
 	writeCd(params, filter.cd);
+	writeSchedule(params, filter);
 	if (filter.order === ORDER_OLDEST) params.set('order', ORDER_OLDEST);
 	const search = params.toString();
 	return `${pathname}${search ? `?${search}` : ''}`;
@@ -241,7 +290,7 @@ export function drillWorkTargets(drill, musicId) {
 		: [{ param: drill.param, id: String(drill.id) }, work];
 }
 
-// 필터 → 같은 기간·지기·시대·신청곡의 통계 보기 경로(검색어, id 필터와 순서는 통계에 없다).
+// 필터 → 같은 기간·지기·시대·신청곡의 통계 보기 경로(검색어, id 필터, 음반, 요일·타임과 순서는 통계에 없다).
 // 시대와 신청곡은 통계와 같은 키(statQuery.js)로 쓰고, 틀린 값은 쓰지 않는다.
 /** @param {HistoryFilter} filter */
 export function statHref(filter) {
@@ -260,7 +309,8 @@ export function statHref(filter) {
 
 // plays/ 에 보낼 쿼리. 이번 학기는 그 날짜 범위(current)로 보낸다. offset 부터 limit 개. 검색어가 있으면
 // loose=true 도 보내, 띄어쓰기·점·줄표·대소문자만 다른 표기('JS Bach' → J.S. Bach, J. S. Bach)까지 찾는다.
-// 목록·더 보기·CSV·곁의 수(클럽 몫·견습 포함·전체 기간)가 모두 이것을 거쳐 같은 선곡을 센다(음반 번호 cd_id 도).
+// 목록·더 보기·CSV·곁의 수(클럽 몫·견습 포함·전체 기간)가 모두 이것을 거쳐 같은 선곡을 센다(음반 번호 cd_id,
+// 요일 weekday·타임 slot 도).
 // URL에는 쓰지 않는다.
 // 오래된 순이면 order=oldest 도 보내, 목록·더 보기·모두 보기·CSV 가 같은 순서로 이어진다.
 /**
@@ -288,6 +338,7 @@ export function playsParams(filter, current, offset = 0, limit = PAGE_SIZE) {
 	if (filter.era) params.set('era', filter.era);
 	writeTargets(params, filter.targets);
 	writeCd(params, filter.cd);
+	writeSchedule(params, filter);
 	if (filter.order === ORDER_OLDEST) params.set('order', ORDER_OLDEST);
 	params.set('limit', String(limit));
 	if (offset > 0) params.set('offset', String(offset));
@@ -395,7 +446,7 @@ export function targetText(target, name) {
 }
 
 // CSV 파일 이름에 넣을 기간·지기 밖의 조건: id 필터마다 그 이름(모르면 '작곡가 #12'), 음반 번호(고른 때만,
-// '음반 DG-4471'), 시대(고른 때만,
+// '음반 DG-4471'), 요일·타임(고른 때만, '월요일'·'3타임'), 시대(고른 때만,
 // '바로크'·'시대 미상'), 신청곡, 검색어('검색 베토벤'). 긴 이름과 검색어는 앞의 FILE_TEXT_LENGTH 자에 '…' 를 붙인다.
 const FILE_TEXT_LENGTH = 40;
 /** @type {Record<string, string>} */
@@ -416,6 +467,7 @@ export function historyFileTags(filter, names = {}) {
 			clipFileText(names[target.param] || targetText(target, null))
 		),
 		...(filter.cd ? [`음반 ${clipFileText(filter.cd)}`] : []),
+		...[weekdayText(filter.weekday), slotText(filter.slot)].filter(Boolean),
 		...(filter.era ? [eraText(filter.era)] : []),
 		REQUESTED_FILE_TEXT[filter.requested] ?? '',
 		filter.q ? `검색 ${clipFileText(filter.q)}` : ''
@@ -635,7 +687,7 @@ export function playWorkHref(play, view) {
 const isRowId = (id) => typeof id === 'number' && Number.isSafeInteger(id) && id > 0;
 
 // 표의 한 이름 → 목록과 같은 기간·지기·견습 포함·순서에서 그 대상(id 필터 하나)만 고른 선곡 기록. 검색어·신청곡·
-// 시대와 다른 id 필터는 버린다. id 가 양의 정수가 아니거나 목록이 이미 그 대상이면 null(링크하지 않는다).
+// 시대·음반·요일·타임과 다른 id 필터는 버린다. id 가 양의 정수가 아니거나 목록이 이미 그 대상이면 null(링크하지 않는다).
 /**
  * @param {string} param
  * @param {unknown} id
@@ -735,7 +787,7 @@ export function recordingParts(play) {
 }
 
 // 선곡의 음반 번호 → 목록과 같은 기간·지기·견습 포함·순서에서 그 음반(?cd_id=)으로 튼 선곡 기록. 곡 제목·연주자
-// 링크처럼 검색어·신청곡·시대·id 필터는 버린다. 음반 번호가 없거나(너무 길어 백엔드가 받지 않는 것도) 목록이 이미
+// 링크처럼 검색어·신청곡·시대·요일·타임·id 필터는 버린다. 음반 번호가 없거나(너무 길어 백엔드가 받지 않는 것도) 목록이 이미
 // 그 음반이면(대소문자·앞뒤 공백 무시) null(링크하지 않는다).
 /**
  * @param {Play} play
@@ -790,7 +842,7 @@ export function jigiNames(play) {
 	return jigiEntries(play).map((entry) => entry.text);
 }
 
-// 선곡의 지기 이름 하나 → 목록의 다른 조건(기간·검색어·신청곡·시대·순서·id 필터)은 그대로 두고 그 지기만 고른
+// 선곡의 지기 이름 하나 → 목록의 다른 조건(기간·검색어·신청곡·시대·순서·id 필터·음반·요일·타임)은 그대로 두고 그 지기만 고른
 // 선곡 기록. 견습 이름(mentee)이면 견습 포함을 켜고, 지기 이름이면 끈다. 그 행이 준 id(jigiEntries 의 id,
 // 양의 정수)가 있으면 그 사람이다: 동명이인도 저마다 링크되고, 지기 목록을 기다리지 않는다. id 가 없으면(이전
 // 백엔드) 지기 목록(users, /api/user/ 의 { id, name })에서 이름이 같은 사람을 찾는다. 목록이 없거나, 그 이름이
