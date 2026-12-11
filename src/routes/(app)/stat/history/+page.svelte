@@ -12,7 +12,7 @@
 	import { downloadName, memberFileText } from '$lib/statFileName.js';
 	import { pageTitle, periodTitle } from '$lib/statTitle.js';
 	import { semesterRangeOf, semesterOf, semesterIdOf } from '$lib/statBucket.js';
-	import { slotHours, slotTipName } from '$lib/slotHours.js';
+	import { slotHours, slotTipName, slotChoices } from '$lib/slotHours.js';
 	import { ongoingText, upcomingText, reportHref } from '$lib/semesterReport.js';
 	import {
 		REQUESTED_LABEL,
@@ -633,8 +633,8 @@
 		era = '';
 		apply();
 	}
-	// 빈 목록에서 요일·타임 필터만 푼다. 요일 select 로 모든 요일을 고르고 타임 필터를 해제한 것과 같다(URL 에서
-	// weekday·slot 이 빠진다; 버튼이 사라지므로 포커스는 목록 카드로).
+	// 빈 목록에서 요일·타임 필터만 푼다. 요일 select 로 모든 요일을, 타임 select 로 모든 타임을 고른 것과 같다(URL
+	// 에서 weekday·slot 이 빠진다; 버튼이 사라지므로 포커스는 목록 카드로).
 	function widenSchedule(e) {
 		if (document.activeElement === e.currentTarget) listCard?.focus();
 		weekday = '';
@@ -665,6 +665,10 @@
 	}
 	function onWeekdayChange(e) {
 		weekday = e.target.value;
+		apply();
+	}
+	function onSlotChange(e) {
+		slot = e.target.value;
 		apply();
 	}
 	// 순서를 바꾸면 같은 조건의 목록을 처음부터 다시 부른다(곁의 수는 순서와 상관이 없어 기억한 것을 쓴다).
@@ -753,14 +757,6 @@
 		searchInput.focus();
 	}
 
-	// 타임 필터를 해제한다. clearCd 와 같이 포커스를 검색란으로 옮긴다(요일은 select 로 고르고 푼다).
-	async function clearSlot() {
-		slot = '';
-		apply();
-		await tick();
-		searchInput.focus();
-	}
-
 	// 머리말의 기간과, 직접 지정을 고르면 입력란에 채울 범위(지금 보이는 기간, 전체 기간이면 이번 학기).
 	// 학기의 날짜는 학기 목록(PeriodSelect)의 연도·학기로 정한다(백엔드의 semester_id 와 같은 규칙).
 	let semesters = [];
@@ -774,12 +770,15 @@
 	$: semesterRange = semesterRangeOf(period, semesters);
 	$: ongoing = ongoingText(semesterRange, current.end);
 	$: upcoming = upcomingText(semesterRange, current.end);
-	// 타임 필터의 이름: 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 그 학기의 시각을 붙인다
-	// ('3타임 · 13:40~15:35', 통계의 타임별 선곡 툴팁과 같다). 그 밖에는 '3타임'. 탭 제목·CSV 이름은 '3타임' 그대로.
+	// 타임 select 의 타임들: 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 그 학기의 타임 수까지, 아니면 학기들
+	// 가운데 가장 큰 타임 수까지(통계와 같은 slotChoices). 그보다 큰 고른 타임(?slot=9)도 둔다. 한 학기면 각 타임에
+	// 그 학기의 시각을 붙인다('3타임 · 13:40~15:35', 통계의 타임별 선곡 툴팁과 같다). 그 밖에는 '3타임'. 탭 제목·CSV
+	// 이름은 '3타임' 그대로.
 	$: slotSemesterId =
 		period === CURRENT ? semesterIdOf(semesterOf(current.start), semesters) : period;
-	$: slotHourList = slotHours(semesters.find((s) => String(s.id) === slotSemesterId));
-	$: slotName = slotTipName(slotText(slot), slotHourList);
+	$: slotSemester = semesters.find((s) => String(s.id) === slotSemesterId);
+	$: slotHourList = slotHours(slotSemester);
+	$: slotOptions = slotChoices(semesters, slotSemester, slot);
 	$: statLink = statHref({
 		period,
 		start: customStart,
@@ -920,14 +919,6 @@
 					</button>
 				</span>
 			{/if}
-			{#if slot}
-				<span class="target">
-					타임: {slotName}
-					<button class="tool-btn" on:click={clearSlot} aria-label={`타임: ${slotName} 필터 해제`}>
-						해제
-					</button>
-				</span>
-			{/if}
 			<PeriodSelect
 				bind:period
 				bind:start={customStart}
@@ -959,6 +950,12 @@
 				<option value="">모든 요일</option>
 				{#each WEEKDAY_IDS as value (value)}
 					<option {value}>{weekdayText(value)}</option>
+				{/each}
+			</select>
+			<select value={slot} on:change={onSlotChange} aria-label="타임">
+				<option value="">모든 타임</option>
+				{#each slotOptions as value (value)}
+					<option {value}>{slotTipName(slotText(value), slotHourList)}</option>
 				{/each}
 			</select>
 			<select value={order} on:change={onOrderChange} aria-label="순서">
