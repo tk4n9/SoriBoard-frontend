@@ -361,7 +361,13 @@ export function timelineOption({ labels, values }, title, subtitle, { tipNames =
 
 // 세로 막대 (주/월별 선곡 수 등 시계열 카운트). tipNames: 툴팁의 이름(timeTooltip).
 // 마지막 버킷이 진행 중이면 그 막대만 흰 안쪽에 점선 윤곽이다(timelineOption 처럼, 덜 센 값이라).
-export function countBarOption({ labels, values }, title, subtitle, { tipNames = null } = {}) {
+// clickable 이 거짓이면(통계의 요일별·타임별 선곡: 열리는 것이 없다) 막대와 축 이름에 손가락 커서를 쓰지 않는다.
+export function countBarOption(
+	{ labels, values },
+	title,
+	subtitle,
+	{ tipNames = null, clickable = true } = {}
+) {
 	const running = runningIndex(labels, values);
 	const data =
 		running < 0
@@ -390,7 +396,7 @@ export function countBarOption({ labels, values }, title, subtitle, { tipNames =
 		xAxis: {
 			type: 'category',
 			data: labels,
-			triggerEvent: true, // 날짜를 눌러도 그 점·막대를 누른 것으로(그 기간의 선곡 기록)
+			triggerEvent: clickable, // 날짜를 눌러도 그 점·막대를 누른 것으로(그 기간의 선곡 기록)
 			axisLine: AXIS_LINE,
 			axisLabel: {
 				fontFamily: FONT,
@@ -411,6 +417,7 @@ export function countBarOption({ labels, values }, title, subtitle, { tipNames =
 				type: 'bar',
 				data,
 				barMaxWidth: COLUMN_MAX,
+				...(clickable ? {} : { cursor: 'default' }),
 				itemStyle: {
 					color: ACCENT,
 					borderColor: OUTLINE,

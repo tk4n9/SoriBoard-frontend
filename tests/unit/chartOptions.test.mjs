@@ -212,6 +212,22 @@ test('a clickable 시대 donut shows the hand on its slices and labels; the defa
 	}
 });
 
+test('a count bar that opens nothing keeps the arrow on its bars and names; the default keeps the hand', () => {
+	const data = { labels: ['월', '화', '수'], values: [3, 0, 1] };
+	// 통계의 요일별·타임별 선곡: 선곡 기록에 요일·타임 필터가 없어 막대도 이름도 열리는 것이 없다.
+	const still = countBarOption(data, '요일별 선곡', '전체', { clickable: false });
+	assert.equal(still.series[0].cursor, 'default');
+	assert.equal(still.xAxis.triggerEvent, false);
+	// 선곡 추이·작곡가 페이지(옵션 없이)는 그대로 손가락 커서, 날짜를 눌러도 연다.
+	for (const bar of [
+		countBarOption(data, '월별 선곡 수', '전체'),
+		countBarOption(data, '월별 선곡 수', '전체', { tipNames: null })
+	]) {
+		assert.equal('cursor' in bar.series[0], false);
+		assert.equal(bar.xAxis.triggerEvent, true);
+	}
+});
+
 test('time charts open a bucket from its date too, as a bar opens from its name', () => {
 	// 날짜 이름의 클릭은 그 점·막대와 같은 dataIndex(카테고리 순서)로 itemclick 이 된다.
 	for (const option of [
