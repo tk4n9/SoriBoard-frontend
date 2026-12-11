@@ -70,6 +70,17 @@ function hoursOf(label, hours) {
 }
 
 /**
+ * 타임 이름('3타임') → 그 학기의 시각을 붙인 이름('3타임 · 13:40~15:35'). 통계의 타임별 선곡 툴팁과 선곡 기록의
+ * 타임 필터가 쓴다. 시각이 없거나(null), 학기의 타임 수를 넘는 타임이거나, 타임이 아닌 이름이면 이름 그대로.
+ * @param {string} label
+ * @param {string[] | null | undefined} hours slotHours
+ */
+export function slotTipName(label, hours) {
+	const when = hours ? hoursOf(label, hours) : '—';
+	return when === '—' ? label : `${label} · ${when}`;
+}
+
+/**
  * 타임별 선곡의 보기(scheduleView 의 'slot') → 학기의 마지막 타임까지 0 으로 채운 보기와 툴팁 이름(tipNames:
  * '3타임 · 13:40~15:35', 타임 수를 넘는 타임은 이름 그대로). 채운 타임의 id 는 그 번호다(선곡이 없어 링크는 없다).
  * 시각이 없거나(null), 선곡이 없거나(빈 보기는 그대로 비어 '데이터가 없습니다'), 이름이 1타임 … k타임 의 차례가
@@ -92,10 +103,7 @@ export function withSlotHours(view, hours) {
 		sessions.push(0);
 		ids.push(n);
 	}
-	const tipNames = labels.map((label) => {
-		const when = hoursOf(label, hours);
-		return when === '—' ? label : `${label} · ${when}`;
-	});
+	const tipNames = labels.map((label) => slotTipName(label, hours));
 	return { ...view, labels, values, sessions, ids, tipNames };
 }
 

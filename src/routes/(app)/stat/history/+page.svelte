@@ -5,13 +5,14 @@
 	import PeriodSelect from '$lib/components/stat/PeriodSelect.svelte';
 	import MemberSelect from '$lib/components/stat/MemberSelect.svelte';
 	import PlayTable from '$lib/components/stat/PlayTable.svelte';
-	import { ALL, currentSemesterRange } from '$lib/statPeriod.js';
+	import { ALL, CURRENT, currentSemesterRange } from '$lib/statPeriod.js';
 	import { composerHref } from '$lib/composerStats.js';
 	import { downloadCsvTable } from '$lib/csvTable.js';
 	import { todayStamp } from '$lib/csv.js';
 	import { downloadName, memberFileText } from '$lib/statFileName.js';
 	import { pageTitle, periodTitle } from '$lib/statTitle.js';
-	import { semesterRangeOf } from '$lib/statBucket.js';
+	import { semesterRangeOf, semesterOf, semesterIdOf } from '$lib/statBucket.js';
+	import { slotHours, slotTipName } from '$lib/slotHours.js';
 	import { ongoingText, upcomingText, reportHref } from '$lib/semesterReport.js';
 	import {
 		REQUESTED_LABEL,
@@ -773,6 +774,12 @@
 	$: semesterRange = semesterRangeOf(period, semesters);
 	$: ongoing = ongoingText(semesterRange, current.end);
 	$: upcoming = upcomingText(semesterRange, current.end);
+	// 타임 필터의 이름: 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 그 학기의 시각을 붙인다
+	// ('3타임 · 13:40~15:35', 통계의 타임별 선곡 툴팁과 같다). 그 밖에는 '3타임'. 탭 제목·CSV 이름은 '3타임' 그대로.
+	$: slotSemesterId =
+		period === CURRENT ? semesterIdOf(semesterOf(current.start), semesters) : period;
+	$: slotHourList = slotHours(semesters.find((s) => String(s.id) === slotSemesterId));
+	$: slotName = slotTipName(slotText(slot), slotHourList);
 	$: statLink = statHref({
 		period,
 		start: customStart,
@@ -914,12 +921,8 @@
 			{/if}
 			{#if slot}
 				<span class="target">
-					타임: {slotText(slot)}
-					<button
-						class="tool-btn"
-						on:click={clearSlot}
-						aria-label={`타임: ${slotText(slot)} 필터 해제`}
-					>
+					타임: {slotName}
+					<button class="tool-btn" on:click={clearSlot} aria-label={`타임: ${slotName} 필터 해제`}>
 						해제
 					</button>
 				</span>

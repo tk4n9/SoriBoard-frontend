@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slotHours, withSlotHours, slotHoursTable, slotChoices } from '../../src/lib/slotHours.js';
+import {
+	slotHours,
+	slotTipName,
+	withSlotHours,
+	slotHoursTable,
+	slotChoices
+} from '../../src/lib/slotHours.js';
 import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
 import { sortLabel } from '../../src/lib/tableSort.js';
 
@@ -215,4 +221,18 @@ test('slotChoices: before the 학기 list loads, only the chosen 타임', () => 
 	assert.deepEqual(slotChoices([], null, ''), []);
 	assert.deepEqual(slotChoices(undefined, undefined, ''), []);
 	assert.deepEqual(slotChoices([{ total_time: 'x' }], null, '9'), ['9']);
+});
+
+test("slotTipName names a 타임's hours in one 학기, as 통계's tooltip and 선곡 기록's 타임 filter show them", () => {
+	const hours = slotHours({ start_time: '09:30', end_time: '17:40', total_time: 4, rest_time: 10 });
+	assert.equal(slotTipName('3타임', hours), '3타임 · 13:40~15:35');
+	assert.equal(slotTipName('1타임', hours), '1타임 · 09:30~11:25');
+});
+
+test('slotTipName keeps the name when the hours cannot be read', () => {
+	assert.equal(slotTipName('5타임', FOUR), '5타임'); // 타임 수를 넘는다
+	assert.equal(slotTipName('3타임', null), '3타임'); // 시각이 없다(전체 기간, 직접 지정, 학기 목록을 아직 못 받았다)
+	assert.equal(slotTipName('3타임', undefined), '3타임');
+	assert.equal(slotTipName('', FOUR), ''); // 타임 필터가 없다
+	assert.equal(slotTipName('기타', FOUR), '기타'); // 타임이 아닌 이름
 });
