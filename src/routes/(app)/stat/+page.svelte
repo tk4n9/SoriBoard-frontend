@@ -1625,8 +1625,7 @@
 		);
 	$: worksTable =
 		works && rankChangeTable(works, previousRanks.works, '곡', Infinity, firstIdSet(firstWorks));
-	// url 에 시대·신청곡(과 요일)을 적어 돌려준다(기본값이면 지운다, syncUrl 과 같다). 학기 결산에는 요일 select 가
-	// 없으므로 요일은 지난 학기 칸만 싣는다.
+	// url 에 시대·신청곡과 요일을 적어 돌려준다(기본값이면 지운다, syncUrl 과 같다).
 	const withStatFilters = (url, era, requested, weekday = '') => {
 		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
@@ -1777,12 +1776,13 @@
 	$: historyLink = historyHref(historyFilter);
 	// 머리말의 '학기 결산' 링크: 기간이 학기면 그 학기의, 아니면 가장 최근 학기의 결산(by_count 를 이어 간다).
 	// 개인에서 지기를 골랐으면 그 지기(와 견습 포함)의 결산. 지기 없는 개인 결산은 안내뿐이므로 클럽 결산을 연다.
-	// 시대와 신청곡만·신청곡 제외도 잇는다(결산에도 그 select 가 있다).
+	// 시대와 신청곡만·신청곡 제외, 요일도 잇는다(결산에도 그 select 가 있다).
 	$: reportLink = statQueryHref(
 		withStatFilters(
 			new URL(firstsByCountHref(reportHref(period), firstsByCount), 'http://localhost'),
 			era,
-			requested
+			requested,
+			weekday
 		),
 		scope === 'individual' && userId
 			? { scope, userId, includeMentees }

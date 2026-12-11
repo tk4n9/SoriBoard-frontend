@@ -12,6 +12,7 @@
 		groupEvenness,
 		unknownEraNote,
 		eraOnlyText,
+		weekdayOnlyText,
 		topOf,
 		PERFORMER_EMPTY
 	} from '$lib/statTable.js';
@@ -22,6 +23,8 @@
 		writeStatEra,
 		readStatRequested,
 		writeStatRequested,
+		readStatWeekday,
+		writeStatWeekday,
 		REQUESTED_LABEL,
 		tableViewHref,
 		readFirstsByCount,
@@ -41,7 +44,8 @@
 		historyHref,
 		workHistoryHref,
 		targetHistoryHref,
-		bucketHistoryLinks
+		bucketHistoryLinks,
+		weekdayText
 	} from '$lib/playHistory.js';
 	import { DRILL_CARDS, WORKS_LIMIT } from '$lib/statDrill.js';
 	import {
@@ -137,6 +141,10 @@
 	// 시대 하나로 좁힌 결산(통계와 같은 키 era: 바로크, 시대 미상은 미상). 신청곡 필터처럼 모든 카드가 그 시대만 센다
 	// (cachedJson 이 붙인다). '' 이면 모든 시대, ERAS 밖의 값도 모든 시대로 읽는다.
 	let era = readStatEra($page.url.searchParams);
+	// 요일 하나로 좁힌 결산(통계와 같은 키 weekday: 5 는 토요일, 0 = 월 … 6 = 일). 시대처럼 모든 카드가 그 요일만 센다
+	// (cachedJson 이 붙인다). '' 이면 모든 요일, 한 자리 0–6 밖의 값도 모든 요일로 읽는다.
+	let weekday = readStatWeekday($page.url.searchParams);
+	const WEEKDAY_IDS = ['0', '1', '2', '3', '4', '5', '6']; // 요일 select 의 차례(월 … 일)
 	// 고른 지기의 이름(MemberSelect 가 채운다. 목록을 받기 전에는 '').
 	let userName = '';
 	// 카드의 요청과 링크가 거르는 지기: 개인이면 그 지기(와 견습 포함), 전체면 없음(userId null).
@@ -164,13 +172,14 @@
 	// 2025-2 의 이 학기 쪽을, 전체의 요약이 개인의 클럽 줄을 그린다. 실패·취소된 요청은 넣지 않으므로
 	// '다시 시도'는 늘 서버에 묻는다. 통계의 레이아웃이 건네는 기억이라(stat/+layout.svelte) 통계에 갔다가
 	// 돌아와도 남아 있다.
-	// 시대·신청곡 필터는 여기서 붙인다: 이 페이지의 모든 stats/ 요청이 이것을 거치므로 빠지는 요청이 없다. 열쇠가
+	// 시대·신청곡·요일 필터는 여기서 붙인다: 이 페이지의 모든 stats/ 요청이 이것을 거치므로 빠지는 요청이 없다. 열쇠가
 	// 주소이므로 거른 응답과 거르지 않은 응답은 섞이지 않는다. filters 를 주면 페이지의 필터 대신 그것을 붙인다
-	// (빈 결산의 '모든 시대'·'신청곡 포함' 수, 아래 loadWideSummary). 기본값은 부를 때마다 지금의 era·requested 다.
+	// (빈 결산의 '모든 시대'·'신청곡 포함' 수, 아래 loadWideSummary). 기본값은 부를 때마다 지금의 era·requested·weekday 다.
 	const answers = getContext(ANSWERS_KEY) ?? createAnswerCache();
-	const cachedJson = async (endpoint, params, signal, filters = { era, requested }) => {
+	const cachedJson = async (endpoint, params, signal, filters = { era, requested, weekday }) => {
 		writeStatEra(params, filters.era);
 		writeStatRequested(params, filters.requested);
+		writeStatWeekday(params, filters.weekday);
 		const url = `/api/stats/${endpoint}?${params}`;
 		const kept = answers.get(url);
 		if (kept !== undefined) return kept;
@@ -431,7 +440,8 @@
 				firstsByCountHref(tableViewHref(`/stat?semester_id=${semester.id}`, true), statFirsts),
 				view,
 				era,
-				requested
+				requested,
+				weekday
 			)
 		: '';
 	// 상위 10 표의 지난 학기 칸('23위')은 지난 학기(previous, 그 칸을 셈한 기간)의 같은 목록을 연다.
@@ -447,7 +457,8 @@
 				),
 				view,
 				era,
-				requested
+				requested,
+				weekday
 			)
 		: '';
 	// KPI 칸은 이 학기의 요약, 그 아래 줄은 지난 학기의 요약과 견준다(없거나 실패하면 줄을 뺀다).
@@ -493,11 +504,16 @@
 					loadMenteeSummary(gen);
 				if (key === 'summary' && begunEmpty(result.current)) {
 					if (era && eraWideSummary === null)
-						loadWideSummary(gen, { era: '', requested }, (r) => (eraWideSummary = r), '모든 시대');
+						loadWideSummary(
+							gen,
+							{ era: '', requested, weekday },
+							(r) => (eraWideSummary = r),
+							'모든 시대'
+						);
 					if (requested && requestedWideSummary === null)
 						loadWideSummary(
 							gen,
-							{ era, requested: '' },
+							{ era, requested: '', weekday },
 							(r) => (requestedWideSummary = r),
 							'신청곡 포함'
 						);
@@ -575,7 +591,7 @@
 		includeMentees = e.detail.includeMentees;
 		onViewChange();
 	}
-	// 신청곡만·신청곡 제외나 시대를 고르면 범위·지기처럼 URL 을 고치고 모든 카드를 다시 부른다(통계와 같다).
+	// 신청곡만·신청곡 제외나 시대·요일을 고르면 범위·지기처럼 URL 을 고치고 모든 카드를 다시 부른다(통계와 같다).
 	function onRequestedChange(e) {
 		requested = e.currentTarget.value;
 		onViewChange();
@@ -584,10 +600,15 @@
 		era = e.currentTarget.value;
 		onViewChange();
 	}
+	function onWeekdayChange(e) {
+		weekday = e.currentTarget.value;
+		onViewChange();
+	}
 	function onViewChange() {
 		const url = new URL($page.url);
 		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
+		writeStatWeekday(url.searchParams, weekday);
 		goto(statQueryHref(url, { scope, userId, includeMentees }), {
 			replaceState: true,
 			keepFocus: true,
@@ -760,7 +781,7 @@
 				label: previousLabel,
 				subject: scope !== 'individual' ? 'club' : userId ? 'member' : null,
 				partial: !!span,
-				era: eraName,
+				era: [weekdayName, eraName].filter(Boolean).join(' '),
 				requested
 			})
 		: '';
@@ -829,14 +850,15 @@
 	// 보기(범위·지기·견습 포함)와, 카드의 링크가 거르는 지기(요청과 같다).
 	$: view = { scope, userId, includeMentees };
 	$: member = memberOf(scope, userId, includeMentees);
-	// 순위 표의 이름 링크(작곡가 페이지·선곡 기록)는 지기와 신청곡 필터를 함께 잇는다. 시대는 선곡 기록
-	// (곡·연주자)만 잇는다: 작곡가 페이지에는 시대 필터가 없다(composerHref 는 era 를 쓰지 않는다).
-	$: linkMember = { ...member, requested, era };
-	// 통계로 가는 링크(머리의 통계, 통계에서 모두 보기, 지난 학기 칸)는 개인 보기의 지기와 시대·신청곡 필터를 잇는다.
-	const statViewHref = (href, state, era, requested) => {
+	// 순위 표의 이름 링크(작곡가 페이지·선곡 기록)는 지기와 신청곡 필터를 함께 잇는다. 시대·요일은 선곡 기록
+	// (곡·연주자)만 잇는다: 작곡가 페이지에는 시대·요일 필터가 없다(composerHref 는 era·weekday 를 쓰지 않는다).
+	$: linkMember = { ...member, requested, era, weekday };
+	// 통계로 가는 링크(머리의 통계, 통계에서 모두 보기, 지난 학기 칸)는 개인 보기의 지기와 시대·신청곡·요일 필터를 잇는다.
+	const statViewHref = (href, state, era, requested, weekday) => {
 		const url = new URL(href, 'http://localhost');
 		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
+		writeStatWeekday(url.searchParams, weekday);
 		return statQueryHref(url, state);
 	};
 	// 개인 보기의 지기: 머리말(인쇄에도 남는다), 탭 제목, CSV 이름에 둔다. 전체면 ''.
@@ -844,7 +866,8 @@
 		scope === 'individual' ? memberFileText({ userId, name: userName, includeMentees }) : '';
 	// 머리말의 '선곡 기록' 링크와 총 선곡 칸의 숫자: 이 학기의(개인이면 그 지기의) 선곡 목록(통계와 같은 링크).
 	// 신청곡 칸의 숫자는 같은 목록에서 신청곡만. 학기가 없으면(목록을 불러오는 중·실패) 링크도 없다.
-	// 시대·신청곡 필터로 좁힌 결산이면 목록도 그렇게 연다(월별·시대의 링크도 이것을 쓴다. 시대 카드의 행은 제 시대).
+	// 시대·신청곡·요일 필터로 좁힌 결산이면 목록도 그렇게 연다(월별·시대·요일·타임의 링크도 이것을 쓴다. 시대 카드의
+	// 행은 제 시대, 요일·타임 표의 행은 제 요일·타임).
 	$: historyFilter = semester && {
 		period: String(semester.id),
 		start: '',
@@ -853,7 +876,8 @@
 		userId: member.userId,
 		includeMentees: member.includeMentees,
 		requested,
-		era
+		era,
+		weekday
 	};
 	$: kpiLinks = historyFilter
 		? {
@@ -1194,6 +1218,10 @@
 	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 표와 도넛 대신 그 까닭을 보인다(부제는 그대로).
 	const eraOnlyCard = (card, name) =>
 		name ? { ...card, table: null, note: '', empty: eraOnlyText(name) } : card;
+	// 요일 하나를 골랐으면(?weekday=) 요일별 선곡도 그 요일 100%뿐이라 표 대신 그 까닭을 보인다(통계와 같은 말).
+	// 타임별 선곡은 그대로 그 요일의 선곡을 타임별로 보인다.
+	const weekdayOnlyCard = (card, name) =>
+		name ? { ...card, table: null, note: '', empty: weekdayOnlyText(name) } : card;
 	// 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 부제에 '지난 학기 총 0곡'을 쓰지 않는다.
 	$: mixCards = [
 		withEraLinks(
@@ -1251,7 +1279,13 @@
 			'slot',
 			'이 타임의 선곡 보기'
 		)
-	].map((card) => (card.key === 'eras' ? eraOnlyCard(card, eraName) : card));
+	].map((card) =>
+		card.key === 'eras'
+			? eraOnlyCard(card, eraName)
+			: card.key === 'weekdays'
+				? weekdayOnlyCard(card, weekdayName)
+				: card
+	);
 
 	// 선곡 다양성: 통계의 시대·장르 다양성 칸과 같은 정수 %와 지난 학기와 견준 줄(%p).
 	const pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
@@ -1334,12 +1368,13 @@
 			composers: firstsByCount.firstComposers,
 			works: firstsByCount.firstWorks
 		});
-	// 학기의 URL(reportHref 는 semester_id 만 쓴다)에 by_count, 시대·신청곡 필터와 보기(범위·지기·견습 포함)를 잇는다.
+	// 학기의 URL(reportHref 는 semester_id 만 쓴다)에 by_count, 시대·신청곡·요일 필터와 보기(범위·지기·견습 포함)를 잇는다.
 	function reportUrl(id) {
 		const url = new URL(reportHref(id), $page.url);
 		writeFirsts(url.searchParams);
 		writeStatEra(url.searchParams, era);
 		writeStatRequested(url.searchParams, requested);
+		writeStatWeekday(url.searchParams, weekday);
 		return statQueryHref(url, { scope, userId, includeMentees });
 	}
 	// 누르면 지금 URL 의 by_count 만 고친다.
@@ -1420,7 +1455,16 @@
 		const { headers, rows } = card.csv ?? tableCsv(card.table);
 		downloadCsvTable(
 			downloadName(
-				['학기결산', label, memberText, eraName, requestedName, card.title, todayStamp()],
+				[
+					'학기결산',
+					label,
+					memberText,
+					eraName,
+					requestedName,
+					weekdayName,
+					card.title,
+					todayStamp()
+				],
 				'csv'
 			),
 			headers,
@@ -1444,6 +1488,8 @@
 	$: requestedName = REQUESTED_LABEL[requested] ?? '';
 	// 고른 시대의 이름(시대 미상은 '시대 미상'): 머리말, 탭 제목, CSV 이름, 빈 결산의 말에 둔다. 모든 시대면 ''.
 	$: eraName = era ? eraLabel(era) : '';
+	// 고른 요일의 이름('토요일'): 머리말(인쇄에도 남는다), 탭 제목, CSV 이름, 빈 결산의 말에 둔다. 모든 요일이면 ''.
+	$: weekdayName = weekdayText(weekday);
 
 	// 선곡이 없는 학기에 카드 대신 보이는 말. 화면 낭독기의 로드 상태도 같은 말을 한다.
 	// 개인에서는 그 지기의 선곡만 센 요약이므로, 학기가 아니라 이 지기가 튼 곡이 없다고 한다(통계와 같은 말).
@@ -1458,7 +1504,8 @@
 			userId: scope === 'individual' ? userId : null,
 			includeMentees,
 			requested,
-			era: eraName
+			era: eraName,
+			weekday: weekdayName
 		},
 		clubSummary?.total_plays,
 		menteeSummary?.total_plays,
@@ -1518,7 +1565,7 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle(memberText, eraName, requestedName, label, '학기 결산')}</title>
+	<title>{pageTitle(memberText, eraName, requestedName, weekdayName, label, '학기 결산')}</title>
 </svelte:head>
 
 <div class="report-page">
@@ -1531,6 +1578,7 @@
 				{#if memberText}<span class="semester">{memberText}</span>{/if}
 				{#if eraName}<span class="semester">{eraName}</span>{/if}
 				{#if requestedName}<span class="semester">{requestedName}</span>{/if}
+				{#if weekdayName}<span class="semester">{weekdayName}</span>{/if}
 				<span class="range">{rangeText}</span>
 				{#if ongoing}<span class="range">{ongoing}</span>{/if}
 				{#if upcoming}<span class="range">{upcoming}</span>{/if}
@@ -1544,7 +1592,8 @@
 						firstsByCountHref(`/stat?semester_id=${semester.id}`, statFirsts),
 						view,
 						era,
-						requested
+						requested,
+						weekday
 					)}>통계</a
 				>
 				<a class="page-link" href={kpiLinks.total_plays}>선곡 기록</a>
@@ -1568,7 +1617,7 @@
 			{#if scope === 'individual'}
 				<MemberSelect bind:userId bind:includeMentees bind:userName on:change={onMemberChange} />
 			{/if}
-			<!-- 학기 select 와 같은 모양(아래 select 규칙). 통계의 시대·신청곡 select 와 같은 말 -->
+			<!-- 학기 select 와 같은 모양(아래 select 규칙). 통계의 시대·신청곡·요일 select 와 같은 말 -->
 			<select aria-label="시대" value={era} on:change={onEraChange}>
 				<option value="">모든 시대</option>
 				{#each ERAS as value}
@@ -1579,6 +1628,12 @@
 				<option value="">신청곡 포함</option>
 				<option value="true">신청곡만</option>
 				<option value="false">신청곡 제외</option>
+			</select>
+			<select aria-label="요일" value={weekday} on:change={onWeekdayChange}>
+				<option value="">모든 요일</option>
+				{#each WEEKDAY_IDS as value}
+					<option {value}>{weekdayText(value)}</option>
+				{/each}
 			</select>
 			<button class="print-btn" on:click={() => window.print()} disabled={!semester}> 인쇄 </button>
 		</div>
