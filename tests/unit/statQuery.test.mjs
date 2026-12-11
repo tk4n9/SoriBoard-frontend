@@ -20,6 +20,8 @@ import {
 	writeStatEra,
 	readStatRequested,
 	writeStatRequested,
+	readStatWeekday,
+	writeStatWeekday,
 	REQUESTED_LABEL
 } from '../../src/lib/statQuery.js';
 import { ERAS } from '../../src/lib/composerCatalog.js';
@@ -647,4 +649,55 @@ test('신청곡 names the narrowed views as 선곡 기록 does, and nothing for 
 		REQUESTED_LABEL[readStatRequested(new URLSearchParams('requested=TRUE'))],
 		undefined
 	);
+});
+
+const weekdayOf = (search) => readStatWeekday(new URLSearchParams(search));
+
+test('요일 is read from weekday=0 (월) to weekday=6 (일)', () => {
+	assert.equal(weekdayOf('weekday=0'), '0');
+	assert.equal(weekdayOf('semester_id=3&weekday=6'), '6');
+	assert.equal(weekdayOf('era=%EB%B0%94%EB%A1%9C%ED%81%AC&weekday=5&requested=true'), '5');
+});
+
+test('요일 outside one digit 0–6, blank or missing reads as 모든 요일', () => {
+	for (const weekday of ['7', '-1', '월', '1.5', ' 3', '3 ', '00', '05', '']) {
+		assert.equal(readStatWeekday(new URLSearchParams({ weekday })), '', weekday);
+	}
+	assert.equal(weekdayOf('semester_id=3&requested=true'), '');
+	assert.equal(weekdayOf(''), '');
+});
+
+test('요일 writes weekday=5 and removes it for 모든 요일 or a bad value', () => {
+	const params = new URLSearchParams('semester_id=3');
+	writeStatWeekday(params, '5');
+	assert.equal(params.toString(), 'semester_id=3&weekday=5');
+	writeStatWeekday(params, '0');
+	assert.equal(params.get('weekday'), '0');
+	assert.equal(params.getAll('weekday').length, 1);
+	writeStatWeekday(params, '');
+	assert.equal(params.has('weekday'), false);
+	assert.equal(params.toString(), 'semester_id=3');
+	for (const bad of ['7', '월', '1.5', ' 3', undefined, null, 5]) {
+		writeStatWeekday(params, '5');
+		writeStatWeekday(params, bad);
+		assert.equal(params.has('weekday'), false, String(bad));
+	}
+});
+
+test('요일 reads back what it writes and keeps the other keys', () => {
+	const others =
+		'semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC&requested=true&sort=works%3A%EB%A7%88%EC%A7%80%EB%A7%89%3Aasc';
+	for (const weekday of ['', '0', '5', '6']) {
+		const params = new URLSearchParams(others);
+		writeStatWeekday(params, weekday);
+		writeStatWeekday(params, weekday);
+		assert.equal(params.getAll('weekday').length, weekday ? 1 : 0);
+		assert.equal(readStatWeekday(new URLSearchParams(params.toString())), weekday);
+		assert.equal(params.get('semester_id'), '3');
+		assert.equal(params.get('era'), '바로크');
+		assert.equal(params.get('requested'), 'true');
+		assert.equal(params.get('sort'), 'works:마지막:asc');
+		params.delete('weekday');
+		assert.equal(params.toString(), others);
+	}
 });

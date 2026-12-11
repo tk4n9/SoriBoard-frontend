@@ -1291,3 +1291,102 @@ test('withEmptyPeriod: the 지난 학기 sentence still follows the hint', () =>
 		`이 기간에는 선곡이 없습니다. ${PREVIOUS}`
 	);
 });
+
+test('emptyPeriodText: a 요일 names it before the 시대, in 전체 and 개인', () => {
+	const day = { weekday: '토요일' };
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, ...day }),
+		'이 기간에는 토요일 선곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, era: '바로크', ...day }),
+		'이 기간에는 토요일 바로크 선곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, requested: 'true', ...day }),
+		'이 기간에는 토요일 신청곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({
+			wholePeriod: false,
+			individual: false,
+			era: '바로크',
+			requested: 'true',
+			...day
+		}),
+		'이 기간에는 토요일 바로크 신청곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: true, ...day }),
+		'이 기간에는 이 지기가 튼 토요일 곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: true, includeMentees: true, ...day }),
+		'이 기간에는 이 지기가 지기·견습으로 튼 토요일 곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: true, individual: false, ...day }),
+		'아직 토요일 선곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: true, individual: true, era: '중세', ...day }),
+		'아직 이 지기가 튼 토요일 중세 곡이 없습니다.'
+	);
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, upcoming: true, ...day }),
+		'아직 시작하지 않은 학기입니다.'
+	);
+});
+
+test('emptyPeriodText: no 요일, or an empty one, keeps the words as they were', () => {
+	for (const view of [
+		{ wholePeriod: false, individual: false },
+		{ wholePeriod: true, individual: false, era: '바로크' },
+		{ wholePeriod: false, individual: true, includeMentees: true, requested: 'true' },
+		{ wholePeriod: false, individual: false, upcoming: true }
+	]) {
+		assert.equal(emptyPeriodText({ ...view, weekday: '' }), emptyPeriodText(view));
+	}
+	assert.equal(
+		emptyPeriodText({ wholePeriod: false, individual: false, era: '바로크' }),
+		'이 기간에는 바로크 선곡이 없습니다.'
+	);
+});
+
+test('emptyPeriodState: a 요일 names it in the text and changes no widening button', () => {
+	assert.deepEqual(
+		emptyPeriodState({ ...SEMESTER, individual: false, weekday: '일요일' }, 2887, undefined, 12),
+		{
+			text: '이 기간에는 일요일 선곡이 없습니다 · 전체 기간 12곡',
+			widenEra: false,
+			widenRequested: false,
+			widenPeriod: true,
+			widenScope: false,
+			widenMentees: false
+		}
+	);
+	assert.equal(
+		emptyPeriodState(
+			{ ...SEMESTER, individual: true, era: '바로크', weekday: '토요일' },
+			40,
+			3,
+			12,
+			5
+		).text,
+		'이 기간에는 이 지기가 튼 토요일 바로크 곡이 없습니다 · 모든 시대 5곡 · 견습으로 3곡 · 전체 기간 12곡 · 클럽 전체 40곡'
+	);
+	const flags = ({ text, ...rest }) => (assert.ok(text), rest);
+	for (const view of [
+		{ ...SEMESTER, individual: false },
+		{ ...WHOLE, individual: false, era: '중세' },
+		{ ...SEMESTER, individual: true, requested: 'false' },
+		{ ...SEMESTER, individual: true, includeMentees: true, upcoming: true }
+	]) {
+		for (const counts of [[], [0, 0, 0, 0, 0], [40, 3, 12, 5, 7]]) {
+			assert.deepEqual(
+				flags(emptyPeriodState({ ...view, weekday: '토요일' }, ...counts)),
+				flags(emptyPeriodState(view, ...counts))
+			);
+		}
+	}
+});

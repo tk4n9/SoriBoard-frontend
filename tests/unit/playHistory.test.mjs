@@ -372,6 +372,30 @@ test("the 통계 link keeps the list's 시대 and 신청곡, and drops a wrong o
 	assert.deepEqual(statParams({ era: 'nope', requested: 'true' }), { requested: 'true' });
 });
 
+test("the 통계 link keeps the list's 요일, not its 타임, and drops a wrong 요일", () => {
+	const statParams = (filter) => {
+		const href = statHref({ ...DEFAULT, ...filter });
+		return Object.fromEntries(new URL(href, 'http://x').searchParams);
+	};
+	assert.equal(
+		statHref({ ...DEFAULT, period: '3', weekday: '5' }),
+		'/stat?semester_id=3&weekday=5'
+	);
+	assert.deepEqual(statParams({ weekday: '0' }), { weekday: '0' });
+	// 요일은 시대·신청곡 뒤에 온다.
+	assert.equal(
+		statHref({ ...DEFAULT, period: 'all', era: '고전', requested: 'true', weekday: '6' }),
+		'/stat?period=all&era=%EA%B3%A0%EC%A0%84&requested=true&weekday=6'
+	);
+	// 통계에는 타임 필터가 없다: 타임만이면 아무것도 쓰지 않고, 요일과 함께면 요일만 쓴다.
+	assert.deepEqual(statParams({ slot: '3' }), {});
+	assert.deepEqual(statParams({ weekday: '5', slot: '3' }), { weekday: '5' });
+	// 모든 요일('')과 틀린 값은 쓰지 않는다.
+	for (const weekday of ['', '9', '7', '월', '1.5']) {
+		assert.deepEqual(statParams({ weekday }), {}, weekday);
+	}
+});
+
 test('plays/ gets the period as dates or a 학기', () => {
 	assert.deepEqual(params({}), { ...CURRENT_RANGE, limit: String(PAGE_SIZE) });
 	assert.deepEqual(params({ period: 'all' }), { limit: '50' });
@@ -2801,9 +2825,9 @@ test('every plays/ request of the list carries weekday and slot, so the side cou
 	assert.equal('slot' in params({ weekday: '0' }), false);
 });
 
-test('통계, a target link, 곡·연주·음반 links drop weekday and slot; a 지기 link keeps them', () => {
+test('통계 keeps weekday but not slot; a target link, 곡·연주·음반 links drop both; a 지기 link keeps them', () => {
 	const view = { ...DEFAULT, period: '3', era: '바로크', weekday: '0', slot: '3' };
-	assert.equal(statHref(view), '/stat?semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC');
+	assert.equal(statHref(view), '/stat?semester_id=3&era=%EB%B0%94%EB%A1%9C%ED%81%AC&weekday=0');
 	assert.equal(targetHistoryHref('player_id', 5, '3'), '/stat/history?semester_id=3&player_id=5');
 	const work = playWorkHref({ music_id: 9, music_title: '가상 곡' }, view);
 	assert.equal(work, '/stat/history?semester_id=3&music_id=9');

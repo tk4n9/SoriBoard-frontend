@@ -758,7 +758,8 @@
 		userId,
 		includeMentees,
 		requested,
-		era
+		era,
+		weekday
 	});
 	/** @param {string} period @param {string} requested */
 	const reportUrl = (period, era, requested) => {

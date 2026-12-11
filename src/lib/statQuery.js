@@ -2,7 +2,8 @@
 // `/stat?scope=individual&user_id=12` 처럼 링크로 같은 보기를 열 수 있게 한다.
 // 기본값(전체 범위)은 URL에 남기지 않고, 형식이 틀린 값은 기본값으로 읽는다.
 // user_id·include_mentees 는 개인 범위에서만 보기를 바꾸므로 그때만 읽고 쓴다.
-// 시대 하나로 좁힌 보기는 era(readStatEra·writeStatEra, 아래)에, 신청곡만·신청곡 제외는 requested 에 둔다.
+// 시대 하나로 좁힌 보기는 era(readStatEra·writeStatEra, 아래)에, 신청곡만·신청곡 제외는 requested 에, 요일 하나는
+// weekday 에 둔다.
 
 import { ERAS } from './composerCatalog.js';
 
@@ -83,6 +84,27 @@ export function readStatRequested(params) {
 export function writeStatRequested(params, requested) {
 	if (requested === 'true' || requested === 'false') params.set('requested', requested);
 	else params.delete('requested');
+}
+
+// 통계를 요일 하나로 좁힌 보기도 URL에 둔다(weekday=5 는 토요일, 0 = 월 … 6 = 일: stats/weekdays 의 id, 선곡 기록과
+// 같은 키). 백엔드는 모든 stats/ 카드를 그 요일로 센다. 기본값(모든 요일, '')은 URL에 남기지 않고, 한 자리 0–6 밖의
+// 값('7', '월', '1.5', ' 3')은 모든 요일로 읽는다: 백엔드는 모르는 값에 400 을 답한다. 선곡 기록의 readWeekday 와
+// 같은 규칙이지만 그 파일(playHistory.js)이 이 파일을 부르므로 따로 둔다.
+const WEEKDAY = /^[0-6]$/;
+
+/** @param {URLSearchParams} params */
+export function readStatWeekday(params) {
+	const weekday = params.get('weekday') ?? '';
+	return WEEKDAY.test(weekday) ? weekday : '';
+}
+
+/**
+ * @param {URLSearchParams} params
+ * @param {string} weekday '' 이면 모든 요일
+ */
+export function writeStatWeekday(params, weekday) {
+	if (typeof weekday === 'string' && WEEKDAY.test(weekday)) params.set('weekday', weekday);
+	else params.delete('weekday');
 }
 
 // 통계의 '모든 차트 표로 보기'는 URL의 view=table 에 둔다(링크로 표만 보는 통계를 연다).
