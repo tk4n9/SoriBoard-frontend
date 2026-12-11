@@ -50,7 +50,7 @@
 		withPreviousFailure,
 		withFailedLines
 	} from '$lib/statCards.js';
-	import { schedulePair } from '$lib/statSchedule.js';
+	import { schedulePair, scheduleHistoryLinks } from '$lib/statSchedule.js';
 	import { pageTitle } from '$lib/statTitle.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
 	import { downloadCsvTable, tableCsv } from '$lib/csvTable.js';
@@ -1171,6 +1171,26 @@
 					: {}
 		};
 	};
+	// 요일·타임 표의 횟수도 이 학기(개인이면 그 지기·견습 포함, 시대·신청곡도)의 선곡 기록에서 그 요일(?weekday=)·
+	// 타임(?slot=)만으로 간다(통계의 표와 같은 scheduleHistoryLinks). 이 학기에 0곡인 행(채운 0, 지난 학기에만
+	// 있는 행)은 글자 그대로. filter 는 historyFilter: 학기 목록을 불러오는 중(null)이면 링크가 없다.
+	const withScheduleLinks = (card, filter, axis, title) =>
+		card.table && filter
+			? {
+					...card,
+					cellLinks: {
+						1: {
+							hrefs: scheduleHistoryLinks(
+								filter,
+								card.pair.current,
+								axis,
+								card.table.rows.map(([label]) => label)
+							),
+							title
+						}
+					}
+				}
+			: card;
 	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 표와 도넛 대신 그 까닭을 보인다(부제는 그대로).
 	const eraOnlyCard = (card, name) =>
 		name ? { ...card, table: null, note: '', empty: eraOnlyText(name) } : card;
@@ -1199,27 +1219,37 @@
 			previousLabel,
 			previousEmpty
 		),
-		mixCard(
-			'weekdays',
-			'weekdays',
-			'요일별 선곡',
-			weekdays,
-			'요일',
-			label,
-			previousLabel,
-			previousEmpty,
-			false
+		withScheduleLinks(
+			mixCard(
+				'weekdays',
+				'weekdays',
+				'요일별 선곡',
+				weekdays,
+				'요일',
+				label,
+				previousLabel,
+				previousEmpty,
+				false
+			),
+			historyFilter,
+			'weekday',
+			'이 요일의 선곡 보기'
 		),
-		mixCard(
-			'slots',
-			'slots',
-			'타임별 선곡',
-			slots,
-			'타임',
-			label,
-			previousLabel,
-			previousEmpty,
-			false
+		withScheduleLinks(
+			mixCard(
+				'slots',
+				'slots',
+				'타임별 선곡',
+				slots,
+				'타임',
+				label,
+				previousLabel,
+				previousEmpty,
+				false
+			),
+			historyFilter,
+			'slot',
+			'이 타임의 선곡 보기'
 		)
 	].map((card) => (card.key === 'eras' ? eraOnlyCard(card, eraName) : card));
 
