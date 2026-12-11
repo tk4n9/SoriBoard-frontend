@@ -2,6 +2,8 @@
 // 그 글자에서 값을 읽는다: 수('1,268', '41%', '+1.2%p', '1.7배', '3위'), 날짜('2026-03-02',
 // 주 이름 '2026-03-02 ~ 03-08'), 글자(이름). 값이 없는 칸('—', '없음', '100위 밖', '첫 선곡')은
 // 어느 쪽으로 정렬해도 맨 아래에, 표의 원래 순서대로 둔다. 같은 값도 원래 순서를 지킨다(안정 정렬).
+// 행이 이미 그 열의 제 순서인 열(ordered: 요일 월…일, 타임 1타임…)은 글자가 아니라 행의 위치로 정렬한다:
+// 처음 누르면 원래 순서(▲, '요일 순'), 두 번째는 거꾸로('요일 역순'). 가나다순(금 목 수 월…)이 되지 않는다.
 
 /** @typedef {'ascending' | 'descending'} SortDirection */
 /** @typedef {{ kind: 'number' | 'date' | 'text' | 'none', value: number | string | null }} SortKey */
@@ -83,12 +85,13 @@ function isRankColumn(table, index) {
 
 /**
  * 처음 누르면 어느 쪽으로 정렬하는지: 이름·라벨 열(수치 열이 아닌 것, 주·월 이름도)과 순위는 오름차순
- * (가나다, 1위부터), 횟수·비율·배율과 날짜는 내림차순(많은 것, 최근 것부터).
+ * (가나다, 1위부터; ordered 열은 표의 순서대로), 횟수·비율·배율과 날짜는 내림차순(많은 것, 최근 것부터).
  * @param {import('./statTable.js').Table} table
  * @param {number} index
  * @returns {SortDirection}
  */
 export function firstDirection(table, index) {
+	if (table.columns[index]?.ordered) return 'ascending';
 	if (!table.columns[index]?.numeric) return 'ascending';
 	if (isRankColumn(table, index)) return 'ascending';
 	const kind = columnKeys(table, index)[0]?.kind;
@@ -103,6 +106,10 @@ export function firstDirection(table, index) {
  * @returns {number[]}
  */
 export function sortedOrder(table, index, direction) {
+	if (table.columns[index]?.ordered) {
+		const own = table.rows.map((_, r) => r);
+		return direction === 'descending' ? own.reverse() : own;
+	}
 	const sign = direction === 'descending' ? -1 : 1;
 	const keyed = table.rows.map((row, r) => ({ r, key: sortKey(row[index]) }));
 	const valued = keyed.filter(({ key }) => key.kind !== 'none');
@@ -127,7 +134,7 @@ export function nextSort(current, index, first) {
 }
 
 /**
- * 정렬을 말로: '마지막 오래된 순', '횟수 많은 순', '작곡가 가나다순', '순위 높은 순'.
+ * 정렬을 말로: '마지막 오래된 순', '횟수 많은 순', '작곡가 가나다순', '순위 높은 순', '요일 순'(ordered).
  * @param {import('./statTable.js').Table} table
  * @param {number} index
  * @param {SortDirection} direction
@@ -138,7 +145,8 @@ export function sortLabel(table, index, direction) {
 	const kind = columnKeys(table, index)[0]?.kind;
 	const numeric = !!table.columns[index]?.numeric;
 	let words;
-	if (kind === 'date') words = up ? '오래된 순' : '최근 순';
+	if (table.columns[index]?.ordered) words = up ? '순' : '역순';
+	else if (kind === 'date') words = up ? '오래된 순' : '최근 순';
 	else if (numeric && isRankColumn(table, index)) words = up ? '높은 순' : '낮은 순';
 	else if (numeric && kind === 'number') {
 		const ratio = table.rows.some((row) => /(%p?|배)$/.test(String(row[index] ?? '').trim()));

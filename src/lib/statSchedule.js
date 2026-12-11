@@ -83,7 +83,8 @@ export function schedulePair(pair, axis) {
 const perSession = (count, sessions) => (sessions > 0 ? (count / sessions).toFixed(1) : '—');
 
 /**
- * 표로 보기·CSV: 요일(타임) · 횟수 · 비율 · 타임 수 · 타임당 곡. 행은 요일·타임 순이다.
+ * 표로 보기·CSV: 요일(타임) · 횟수 · 비율 · 타임 수 · 타임당 곡. 행은 요일·타임 순이므로 첫 열은
+ * ordered: 머리줄로 정렬하면 가나다(금 목 수 월…)가 아니라 이 순서(월…일, 1타임…)와 그 역순이다.
  * 비율은 shareTable 처럼 최대 잔여 방식(소수 한 자리, 합계 100%).
  * @param {{ labels: string[], values: number[], sessions?: number[] }} view
  * @param {string} nameHeader
@@ -93,7 +94,7 @@ export function scheduleTable({ labels, values, sessions = [] }, nameHeader) {
 	const shares = sharePercents(values, SHARE_PRECISION);
 	return {
 		columns: [
-			{ name: nameHeader },
+			{ name: nameHeader, ordered: true },
 			{ name: '횟수', numeric: true },
 			{ name: '비율', numeric: true },
 			{ name: '타임 수', numeric: true },

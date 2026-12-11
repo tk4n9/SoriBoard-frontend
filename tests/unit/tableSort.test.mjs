@@ -12,6 +12,7 @@ import {
 import { composerWorksTable } from '../../src/lib/composerStats.js';
 import { seriesTable, rankTable } from '../../src/lib/statTable.js';
 import { rankChangeTable, mixTable } from '../../src/lib/semesterReport.js';
+import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
 
 const rowsIn = (table, order, column) => order.map((r) => table.rows[r][column]);
 
@@ -347,4 +348,81 @@ test('sortColumnIndex: -1 with no sort', () => {
 	const table = rankTable(rankedNow, '지휘자');
 	assert.equal(sortColumnIndex(table, null), -1);
 	assert.equal(sortColumnIndex(table, undefined), -1);
+});
+
+// 통계의 요일별·타임별 선곡: 요일·타임 열은 ordered, 행은 이미 월…일·1타임…의 순서다.
+const scheduleAnswer = (ids, name) => ({
+	items: ids.map((id, i) => ({
+		id,
+		name: name(id),
+		count: [5, 9, 2, 7, 3, 1, 4][i % 7],
+		sessions: 2
+	}))
+});
+
+test('a 요일 column sorts 월 to 일 and back, by the week, never 가나다', () => {
+	const days = ['월', '화', '수', '목', '금', '토', '일'];
+	const table = scheduleTable(
+		scheduleView(
+			scheduleAnswer([0, 1, 2, 3, 4, 5, 6], (id) => days[id]),
+			'weekday'
+		),
+		'요일'
+	);
+	assert.equal(firstDirection(table, 0), 'ascending');
+	assert.deepEqual(sortedOrder(table, 0, 'ascending'), [0, 1, 2, 3, 4, 5, 6]);
+	assert.deepEqual(rowsIn(table, sortedOrder(table, 0, 'ascending'), 0), days);
+	assert.deepEqual(sortedOrder(table, 0, 'descending'), [6, 5, 4, 3, 2, 1, 0]);
+	assert.equal(sortLabel(table, 0, 'ascending'), '요일 순');
+	assert.equal(sortLabel(table, 0, 'descending'), '요일 역순');
+	// 횟수로 정렬한 뒤 요일을 한 번 누르면(nextSort) 다시 월…일.
+	const byCount = nextSort(null, 1, firstDirection(table, 1));
+	assert.deepEqual(rowsIn(table, sortedOrder(table, 1, byCount.direction), 0), [
+		'화',
+		'목',
+		'월',
+		'일',
+		'금',
+		'수',
+		'토'
+	]);
+	const back = nextSort(byCount, 0, firstDirection(table, 0));
+	assert.deepEqual(back, { index: 0, direction: 'ascending' });
+	assert.deepEqual(rowsIn(table, sortedOrder(table, 0, back.direction), 0), days);
+});
+
+test('a 타임 column sorts 1타임 first, 11타임 first reversed, titled 타임 순', () => {
+	const table = scheduleTable(
+		scheduleView(
+			scheduleAnswer([1, 2, 9, 10, 11], (id) => `${id}타임`),
+			'slot'
+		),
+		'타임'
+	);
+	// scheduleView 가 3–8타임을 0 으로 채운다.
+	assert.equal(table.rows.length, 11);
+	assert.equal(firstDirection(table, 0), 'ascending');
+	assert.equal(rowsIn(table, sortedOrder(table, 0, 'ascending'), 0)[0], '1타임');
+	assert.deepEqual(rowsIn(table, sortedOrder(table, 0, 'descending'), 0).slice(0, 3), [
+		'11타임',
+		'10타임',
+		'9타임'
+	]);
+	assert.equal(sortLabel(table, 0, 'ascending'), '타임 순');
+	assert.equal(sortLabel(table, 0, 'descending'), '타임 역순');
+});
+
+test('a name column without ordered still sorts and reads 가나다순', () => {
+	const table = {
+		columns: [{ name: '요일' }, { name: '횟수', numeric: true }],
+		rowHeader: 0,
+		rows: [
+			['월', '1'],
+			['화', '2'],
+			['수', '3']
+		]
+	};
+	assert.deepEqual(rowsIn(table, sortedOrder(table, 0, 'ascending'), 0), ['수', '월', '화']);
+	assert.equal(sortLabel(table, 0, 'ascending'), '요일 가나다순');
+	assert.equal(sortLabel(table, 0, 'descending'), '요일 가나다 역순');
 });

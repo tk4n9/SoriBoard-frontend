@@ -2,7 +2,8 @@
 // 같은 수치를 표로도 보여 준다. 표 = { columns: [{ name, numeric }], rowHeader, rows: [[셀…]] }.
 // rowHeader 는 행의 이름 칸(<th scope="row">)의 위치, 셀은 화면에 그대로 쓰는 문자열이다.
 
-/** @typedef {{ name: string, numeric?: boolean }} Column */
+// ordered: 행이 이미 이 열의 제 순서다(요일 월…일, 타임 1타임…). 정렬은 행의 위치로 한다(tableSort.js).
+/** @typedef {{ name: string, numeric?: boolean, ordered?: boolean }} Column */
 /** @typedef {{ columns: Column[], rowHeader: number, rows: string[][] }} Table */
 
 const DASH = '—';

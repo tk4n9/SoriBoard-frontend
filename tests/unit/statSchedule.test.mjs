@@ -116,6 +116,11 @@ test('the table adds 타임 수 and 타임당 곡, keeps calendar order and shar
 		table.columns.map((column) => !!column.numeric),
 		[false, true, true, true, true]
 	);
+	// 행이 요일 순이므로 요일 열은 ordered(머리줄 정렬이 가나다순이 아니라 월…일), 다른 열은 아니다.
+	assert.deepEqual(
+		table.columns.map((column) => !!column.ordered),
+		[true, false, false, false, false]
+	);
 	assert.equal(table.rowHeader, 0);
 	assert.deepEqual(table.rows[0], ['월', '10', '76.9%', '3', '3.3']);
 	// 선곡이 없는 요일: 0 곡, 0 타임, 타임당 곡은 잴 수 없다.
