@@ -884,7 +884,7 @@
 	$: member = memberOf(scope, userId, includeMentees);
 	// 순위 표의 이름 링크(작곡가 페이지·선곡 기록)는 지기와 신청곡·요일 필터를 함께 잇는다. 시대는 선곡 기록
 	// (곡·연주자)만 잇는다: 작곡가 페이지에는 시대 필터가 없다(composerHref 는 era 를 쓰지 않는다). 타임은 작곡가
-	// 페이지만 잇는다(composerHref 가 slot 을 쓴다, 선곡 기록 링크의 targetHistoryHref 는 쓰지 않는다).
+	// 페이지와 선곡 기록 둘 다 잇는다(composerHref 와 targetHistoryHref 가 slot 을 쓴다).
 	$: linkMember = { ...member, requested, era, weekday, slot };
 	// 통계로 가는 링크(머리의 통계, 통계에서 모두 보기, 지난 학기 칸)는 개인 보기의 지기와 시대·신청곡·요일·타임
 	// 필터를 잇는다.

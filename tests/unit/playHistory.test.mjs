@@ -2941,6 +2941,31 @@ test('targetHistoryHref and workHistoryHref open one 요일 when the member has 
 	}
 });
 
+// #422: 타임 하나로 좁힌 학기 결산의 곡·연주자 행은 그 타임의 선곡 기록을 연다.
+test('targetHistoryHref and workHistoryHref open one 타임 when the member has a slot (학기 결산)', () => {
+	assert.equal(
+		workHistoryHref(20, '2', { userId: 5, era: '바로크', weekday: '5', slot: '3' }),
+		'/stat/history?semester_id=2&user_id=5&era=%EB%B0%94%EB%A1%9C%ED%81%AC&music_id=20&weekday=5&slot=3'
+	);
+	assert.equal(
+		targetHistoryHref('orchestra_id', 1, '2', { slot: '3' }),
+		'/stat/history?semester_id=2&orchestra_id=1&slot=3'
+	);
+	assert.deepEqual(read(targetHistoryHref('player_id', 5, '2', { slot: '4' }).split('?')[1]), {
+		...DEFAULT,
+		period: '2',
+		targets: [{ param: 'player_id', id: '5' }],
+		slot: '4'
+	});
+	// 모든 타임('')이나 틀린 값은 쓰지 않는다.
+	for (const slot of ['', '0', '25', '3.5', ' 3', undefined]) {
+		assert.equal(
+			targetHistoryHref('player_id', 5, '2', { slot }),
+			'/stat/history?semester_id=2&player_id=5'
+		);
+	}
+});
+
 // #401: 요일·타임 필터가 있는 빈 목록의 '· 모든 요일 12곡'과 '모든 요일에서 찾기'
 const scheduleWide = (filter) => {
 	const p = scheduleWidePlaysParams({ ...DEFAULT, ...filter }, CURRENT_RANGE);
