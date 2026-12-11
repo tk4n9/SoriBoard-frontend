@@ -171,6 +171,11 @@ export function unknownEraNote(eras) {
 /** @param {string} eraName */
 export const eraOnlyText = (eraName) =>
 	eraName ? `${eraName}만 보고 있습니다 · 비율은 모든 시대에서 보입니다` : '';
+// 요일 하나를 골랐을 때(?weekday=5) 요일별 선곡 카드가 보이는 말(통계의 요일 카드와 같은 말). weekdayName 은
+// 화면의 이름('토요일'), 모든 요일('')이면 ''.
+/** @param {string} weekdayName */
+export const weekdayOnlyText = (weekdayName) =>
+	weekdayName ? `${weekdayName}만 보고 있습니다 · 비율은 모든 요일에서 보입니다` : '';
 
 // 시계열(선곡 추이·선곡 수·다양성 추이): 기간과 계열마다 한 칸.
 /**

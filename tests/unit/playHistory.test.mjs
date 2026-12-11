@@ -2861,3 +2861,27 @@ test('weekdayText and slotText name the filter; historyFileTags puts them after 
 	assert.deepEqual(historyFileTags({ ...DEFAULT, slot: '3' }), ['3타임', '', '']);
 	assert.deepEqual(historyFileTags({ ...DEFAULT, weekday: '9' }), ['', '']);
 });
+
+test('targetHistoryHref and workHistoryHref open one 요일 when the member has a weekday (학기 결산)', () => {
+	assert.equal(
+		workHistoryHref(20, '2', { userId: 5, era: '바로크', weekday: '5' }),
+		'/stat/history?semester_id=2&user_id=5&era=%EB%B0%94%EB%A1%9C%ED%81%AC&music_id=20&weekday=5'
+	);
+	assert.equal(
+		targetHistoryHref('conductor_id', 6, '2', { weekday: '0' }),
+		'/stat/history?semester_id=2&conductor_id=6&weekday=0'
+	);
+	assert.deepEqual(read(targetHistoryHref('player_id', 5, '2', { weekday: '6' }).split('?')[1]), {
+		...DEFAULT,
+		period: '2',
+		targets: [{ param: 'player_id', id: '5' }],
+		weekday: '6'
+	});
+	// 모든 요일('')이나 틀린 값은 쓰지 않는다.
+	for (const weekday of ['', '7', '토', ' 5', undefined]) {
+		assert.equal(
+			targetHistoryHref('player_id', 5, '2', { weekday }),
+			'/stat/history?semester_id=2&player_id=5'
+		);
+	}
+});

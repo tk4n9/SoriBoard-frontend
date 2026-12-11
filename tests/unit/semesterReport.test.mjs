@@ -1952,3 +1952,80 @@ test('reportEmptyText: 시작 전 학기와 필터가 없는 결산은 두 수�
 		reportEmptyText({ upcoming: false, userId: 4 }, 2887, 177)
 	);
 });
+
+test('reportEmptyText: 요일 하나로 좁힌 결산은 시대보다 앞에 그 요일을 말한다', () => {
+	assert.deepEqual(reportEmptyText({ upcoming: false, userId: null, weekday: '토요일' }, null), {
+		text: '이 학기에는 토요일 선곡이 없습니다.',
+		widenMember: false,
+		widenMentees: false
+	});
+	assert.deepEqual(
+		reportEmptyText(
+			{ upcoming: false, userId: null, weekday: '토요일', era: '바로크' },
+			null,
+			null,
+			5
+		),
+		{
+			text: '이 학기에는 토요일 바로크 선곡이 없습니다 · 모든 시대 5곡',
+			widenMember: false,
+			widenMentees: false,
+			widenEra: true
+		}
+	);
+	assert.equal(
+		reportEmptyText({ upcoming: false, userId: null, weekday: '일요일', requested: 'true' }, null)
+			.text,
+		'이 학기에는 일요일 신청곡이 없습니다.'
+	);
+	assert.equal(
+		reportEmptyText({ upcoming: false, userId: null, weekday: '일요일', requested: 'false' }, null)
+			.text,
+		'이 학기에는 신청곡 말고는 일요일 선곡이 없습니다.'
+	);
+	// 개인: 견습 포함이 꺼졌으면 견습의 수와 단추, 켰으면 '지기·견습으로'.
+	assert.deepEqual(reportEmptyText({ upcoming: false, userId: 7, weekday: '토요일' }, 24, 3), {
+		text: '이 학기에 이 지기가 튼 토요일 곡이 없습니다 · 견습으로 3곡 · 클럽 전체 24곡',
+		widenMember: true,
+		widenMentees: true
+	});
+	assert.equal(
+		reportEmptyText(
+			{ upcoming: false, userId: 7, includeMentees: true, weekday: '토요일', era: '바로크' },
+			null
+		).text,
+		'이 학기에 이 지기가 지기·견습으로 튼 토요일 바로크 곡이 없습니다.'
+	);
+	// 시작 전 학기는 요일과 상관없이 같은 말이다.
+	for (const userId of [null, 7]) {
+		assert.deepEqual(
+			reportEmptyText({ upcoming: true, userId, weekday: '토요일' }, 90, 3),
+			reportEmptyText({ upcoming: true, userId }, 90, 3)
+		);
+	}
+});
+
+test('reportEmptyText: 요일이 없으면 말이 그대로이고, 단추는 요일과 상관없다', () => {
+	const views = [
+		{ upcoming: false, userId: null },
+		{ upcoming: false, userId: null, era: '중세', requested: 'true' },
+		{ upcoming: false, userId: 7, era: '바로크', requested: 'false' },
+		{ upcoming: false, userId: '7', includeMentees: true },
+		{ upcoming: true, userId: 7, era: '중세' }
+	];
+	for (const view of views) {
+		for (const counts of [
+			[90, 3, 41, 7],
+			[0, 0, 0, 0],
+			[null, null, null, null]
+		]) {
+			const plain = reportEmptyText(view, ...counts);
+			assert.deepEqual(reportEmptyText({ ...view, weekday: '' }, ...counts), plain);
+			const { text, ...flags } = reportEmptyText({ ...view, weekday: '수요일' }, ...counts);
+			const { text: plainText, ...plainFlags } = plain;
+			assert.deepEqual(flags, plainFlags);
+			assert.equal(text.includes('수요일'), !view.upcoming);
+			assert.equal(text.replace('수요일 ', ''), plainText);
+		}
+	}
+});

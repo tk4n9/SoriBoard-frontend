@@ -16,6 +16,7 @@ import {
 	PERFORMER_EMPTY,
 	unknownEraNote,
 	eraOnlyText,
+	weekdayOnlyText,
 	topOf,
 	rankCapNote,
 	rankCapSubtitle
@@ -308,4 +309,10 @@ test('under one 시대 the 시대별 분포 card says why it shows no 비율', (
 	);
 	// 모든 시대: 말이 없고 카드는 그대로다.
 	assert.equal(eraOnlyText(''), '');
+});
+
+test('under one 요일 the 요일별 선곡 card says why it shows no 비율', () => {
+	assert.equal(weekdayOnlyText('토요일'), '토요일만 보고 있습니다 · 비율은 모든 요일에서 보입니다');
+	// 모든 요일: 말이 없고 카드는 그대로다.
+	assert.equal(weekdayOnlyText(''), '');
 });
