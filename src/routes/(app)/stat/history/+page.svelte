@@ -86,6 +86,7 @@
 	let targets = initial.targets; // 작곡가·연주자·지휘자·오케스트라·곡의 id 필터, 없으면 []
 	let cd = initial.cd ?? ''; // 음반 번호 필터(표의 음반 링크), 없으면 ''
 	let weekday = initial.weekday ?? ''; // 요일 필터('0' = 월 … '6' = 일, 통계의 요일별 선곡 링크), 없으면 ''
+	const WEEKDAY_IDS = ['0', '1', '2', '3', '4', '5', '6']; // 요일 select 의 차례(월 … 일)
 	let slot = initial.slot ?? ''; // 타임 필터(타임 번호, 통계의 타임별 선곡 링크), 없으면 ''
 	// 필터마다(param) 보일 문구. 이름을 찾으면 바꾼다.
 	let targetLabels = Object.fromEntries(targets.map((t) => [t.param, targetText(t, null)]));
@@ -638,6 +639,10 @@
 		era = e.target.value;
 		apply();
 	}
+	function onWeekdayChange(e) {
+		weekday = e.target.value;
+		apply();
+	}
 	// 순서를 바꾸면 같은 조건의 목록을 처음부터 다시 부른다(곁의 수는 순서와 상관이 없어 기억한 것을 쓴다).
 	function onOrderChange(e) {
 		order = e.target.value;
@@ -724,13 +729,7 @@
 		searchInput.focus();
 	}
 
-	// 요일·타임 필터를 해제한다. clearCd 와 같이 포커스를 검색란으로 옮긴다.
-	async function clearWeekday() {
-		weekday = '';
-		apply();
-		await tick();
-		searchInput.focus();
-	}
+	// 타임 필터를 해제한다. clearCd 와 같이 포커스를 검색란으로 옮긴다(요일은 select 로 고르고 푼다).
 	async function clearSlot() {
 		slot = '';
 		apply();
@@ -885,18 +884,6 @@
 					</button>
 				</span>
 			{/if}
-			{#if weekday}
-				<span class="target">
-					요일: {weekdayText(weekday)}
-					<button
-						class="tool-btn"
-						on:click={clearWeekday}
-						aria-label={`요일: ${weekdayText(weekday)} 필터 해제`}
-					>
-						해제
-					</button>
-				</span>
-			{/if}
 			{#if slot}
 				<span class="target">
 					타임: {slotText(slot)}
@@ -934,6 +921,12 @@
 				<option value="">모든 시대</option>
 				{#each ERAS as value (value)}
 					<option {value}>{eraText(value)}</option>
+				{/each}
+			</select>
+			<select value={weekday} on:change={onWeekdayChange} aria-label="요일">
+				<option value="">모든 요일</option>
+				{#each WEEKDAY_IDS as value (value)}
+					<option {value}>{weekdayText(value)}</option>
 				{/each}
 			</select>
 			<select value={order} on:change={onOrderChange} aria-label="순서">
