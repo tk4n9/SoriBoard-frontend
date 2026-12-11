@@ -1848,7 +1848,8 @@
 							end: customEnd,
 							userId: scope === 'individual' ? userId : null,
 							includeMentees,
-							requested
+							requested,
+							weekday
 						}),
 						allTables
 					),
@@ -2654,7 +2655,8 @@
 											end: customEnd,
 											userId: scope === 'individual' ? userId : null,
 											includeMentees,
-											requested
+											requested,
+											weekday
 										}),
 										allTables
 									),

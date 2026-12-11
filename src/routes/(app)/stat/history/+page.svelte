@@ -779,7 +779,7 @@
 			? { scope: 'individual', userId, includeMentees }
 			: { scope: 'all', userId: null, includeMentees: false }
 	);
-	// 작곡가로 좁힌 목록은 그 작곡가 페이지를 링크한다(행의 작곡가 링크와 같은 기간·지기·신청곡).
+	// 작곡가로 좁힌 목록은 그 작곡가 페이지를 링크한다(행의 작곡가 링크와 같은 기간·지기·신청곡·요일, 타임은 없다).
 	$: composerTarget = targets.find((t) => t.param === 'composer_id');
 	$: composerLink =
 		composerTarget &&
@@ -789,7 +789,8 @@
 			end: customEnd,
 			userId,
 			includeMentees,
-			requested
+			requested,
+			weekday
 		});
 	$: hasMore = count !== null && offset < count;
 	$: shareText = clubShareText(count, clubCount, '곡');
@@ -1036,7 +1037,8 @@
 						end: customEnd,
 						userId,
 						includeMentees,
-						requested
+						requested,
+						weekday
 					}}
 					listView={variantView}
 					{users}
