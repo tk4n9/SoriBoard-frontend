@@ -245,3 +245,74 @@ export function timelineView(envelope, today = '') {
 		labels: envelope.labels.map((label) => name(label) + mark(label))
 	};
 }
+
+// padRunning 이 한 번에 덧붙이는 버킷의 상한. 진행 중인 학기는 주별이어도 26주 남짓이다.
+const PAD_LIMIT = 60;
+
+// 날짜(YYYY-MM-DD)가 든 버킷의 라벨: 주 = 그 주의 월요일, 월 = 'YYYY-MM', 학기 = semesterOf.
+/**
+ * @param {string} bucket 'week' | 'month' | 'semester'
+ * @param {string} date YYYY-MM-DD
+ */
+function labelOf(bucket, date) {
+	if (bucket === 'month') return date.slice(0, 7);
+	if (bucket === 'semester') return semesterOf(date);
+	const day = new Date(`${date}T00:00:00Z`);
+	day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+	return isoDate(day);
+}
+
+// 라벨의 다음 버킷 라벨. 모든 라벨이 bucketRange 로 읽힌 뒤에만 부른다.
+/**
+ * @param {string} bucket 'week' | 'month' | 'semester'
+ * @param {string} label
+ */
+function nextLabel(bucket, label) {
+	const range = /** @type {{ start: string, end: string }} */ (bucketRange(bucket, label));
+	const day = new Date(`${range.end}T00:00:00Z`);
+	day.setUTCDate(day.getUTCDate() + 1);
+	return labelOf(bucket, isoDate(day));
+}
+
+// 진행 중인 기간(응답의 filters.end 가 없거나 오늘 이후)의 timeline 응답을 기간의 첫 버킷부터 오늘이 든
+// 버킷까지 잇는다. 백엔드는 첫 선곡과 마지막 선곡 사이만 0 으로 채우므로, 그 앞(filters.start 가 든 버킷부터)과
+// 뒤(오늘이 든 버킷까지)의 빈 주·월·학기를 0 으로 붙인다. 그래야 차트가 머리말의 '…까지'와 같은 곳에서
+// 끝나고, 이번 주(달)에 아직 틀지 않았다는 것이 보인다. labels·values 만 늘고 filters·items 는 그대로다.
+// 지난 기간, 아직 오지 않은 기간, 빈 응답, 모르는 bucket, 읽을 수 없는 라벨, 이미 다 있는 범위, 덧붙일
+// 버킷이 PAD_LIMIT 를 넘으면 받은 응답을 그대로 돌려준다.
+/**
+ * @template {{ filters?: { bucket?: string, start?: string | null, end?: string | null },
+ *   labels: string[], values: number[] }} E
+ * @param {E} envelope stats/timeline 응답
+ * @param {string} [today] YYYY-MM-DD
+ * @returns {E}
+ */
+export function padRunning(envelope, today = '') {
+	const { labels, values, filters } = envelope;
+	const bucket = filters?.bucket ?? '';
+	const start = filters?.start && isIsoDate(filters.start) ? filters.start : '';
+	if (!isIsoDate(today) || (filters?.end && filters.end < today) || start > today) return envelope;
+	if (!labels.length || !Array.isArray(values) || values.length !== labels.length) return envelope;
+	if (!['week', 'month', 'semester'].includes(bucket)) return envelope;
+	if (!labels.every((label) => bucketRange(bucket, label))) return envelope;
+	const last = labelOf(bucket, today);
+	if (last < labels[0]) return envelope;
+	/** @type {string[]} */
+	const before = [];
+	for (let label = start && labelOf(bucket, start); label && label < labels[0]; ) {
+		if (before.push(label) > PAD_LIMIT) return envelope;
+		label = nextLabel(bucket, label);
+	}
+	/** @type {string[]} */
+	const after = [];
+	for (let label = nextLabel(bucket, labels.at(-1) ?? ''); label <= last; ) {
+		if (before.length + after.push(label) > PAD_LIMIT) return envelope;
+		label = nextLabel(bucket, label);
+	}
+	if (!before.length && !after.length) return envelope;
+	return /** @type {E} */ ({
+		...envelope,
+		labels: [...before, ...labels, ...after],
+		values: [...before.map(() => 0), ...values, ...after.map(() => 0)]
+	});
+}

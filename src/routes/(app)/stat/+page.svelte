@@ -56,6 +56,7 @@
 		chooseTimelineBucket,
 		timelineBucketName,
 		timelineView,
+		padRunning,
 		readDiversityBucket,
 		writeDiversityBucket,
 		semesterRangeOf,
@@ -1474,13 +1475,17 @@
 		),
 		{ tail: [clubShareFailed && [CLUB_SHARE_FAILED, '클럽 몫 다시 시도']] }
 	);
-	$: timelineData = timeline && timelineView(timeline, endDate);
+	// 진행 중인 기간이면 첫 버킷부터 오늘이 든 버킷까지, 빈 주·월·학기는 0 으로 잇는다(statBucket.js).
+	// 차트·표·CSV·툴팁·링크가 모두 이 답을 읽어야 서로 어긋나지 않는다.
+	$: shownTimeline = timeline && padRunning(timeline, endDate);
+	$: timelineData = shownTimeline && timelineView(shownTimeline, endDate);
 	// 주별이면 툴팁은 그 주의 날짜를 적는다('2026-06-01 ~ 06-07', statBucket.js 의 bucketTipName).
 	// 월·학기별은 축의 이름 그대로라 주지 않는다(ECharts 기본 툴팁).
 	const weekTipNames = (bucket, labels) =>
 		bucket === 'week' ? labels.map((label) => bucketTipName(bucket, label)) : null;
 	$: timelineTipNames =
-		timelineData && weekTipNames(timeline.filters?.bucket ?? timelineBucket, timelineData.labels);
+		timelineData &&
+		weekTipNames(shownTimeline.filters?.bucket ?? timelineBucket, timelineData.labels);
 	$: timelineOpt =
 		timelineData &&
 		timelineOption(timelineData, timelineTitle, viewLabel, { tipNames: timelineTipNames });
@@ -1490,7 +1495,7 @@
 		: timelineData;
 	// 선곡이 없어 빠진 주·월·학기 수(bucketGaps.js). '(진행 중)'이 붙기 전의 원래 라벨로 센다.
 	$: timelineGapNote =
-		timeline && gapNote(timeline.filters?.bucket ?? timelineBucket, timeline.labels);
+		shownTimeline && gapNote(shownTimeline.filters?.bucket ?? timelineBucket, shownTimeline.labels);
 	// 시대의 조각(과 이름표)은 그 시대의 선곡 기록을 열므로 손가락 커서다(장르 도넛은 그대로 화살표).
 	$: eraOpt = eras && eraPieOption(eras, '시대별 분포', subtitleFor(eras), { clickable: true });
 	$: eraNote = unknownEraNote(eras);
@@ -1813,7 +1818,7 @@
 	$: firstOrchestraDayLinks = firstPerformerDayLinks(firstOrchestras, 'orchestra');
 	const firstDayTitle = '이 날 처음 튼 선곡 보기';
 	// 시계열 카드의 주·월·학기마다: 같은 지기의 그 기간 선곡 기록(표의 기간, 차트의 막대·점).
-	$: timelineLinks = bucketHistoryLinks(historyFilter, timeline, semesters);
+	$: timelineLinks = bucketHistoryLinks(historyFilter, shownTimeline, semesters);
 	$: diversityLinks = bucketHistoryLinks(
 		historyFilter,
 		diversity && { filters: diversity.filters, labels: diversity.timeline.labels }

@@ -14,7 +14,8 @@ import {
 	semesterIdOf,
 	semesterRangeOf,
 	semesterBefore,
-	sameSpanBefore
+	sameSpanBefore,
+	padRunning
 } from '../../src/lib/statBucket.js';
 
 const TODAY = '2026-10-26';
@@ -464,4 +465,136 @@ test('sameSpanBefore: null without a previous 학기, before the start, or for a
 	assert.equal(sameSpanBefore(previous, '2026-13-01', '2026-11-03'), null);
 	assert.equal(sameSpanBefore(previous, '2026-9-1', '2026-11-03'), null);
 	assert.equal(sameSpanBefore({ start: '2026-03-01', end: '' }, '2026-09-01', '2026-11-03'), null);
+});
+
+const RUNNING = { start: '2026-09-01', end: '2027-02-28' };
+
+test('padRunning fills a running 학기 from its first week to this week with 0', () => {
+	const week = {
+		filters: { ...RUNNING, bucket: 'week' },
+		labels: ['2026-09-14', '2026-09-21'],
+		values: [3, 4],
+		items: []
+	};
+	const padded = padRunning(week, '2026-10-01');
+	assert.deepEqual(padded.labels, [
+		'2026-08-31',
+		'2026-09-07',
+		'2026-09-14',
+		'2026-09-21',
+		'2026-09-28'
+	]);
+	assert.deepEqual(padded.values, [0, 0, 3, 4, 0]);
+	assert.equal(padded.filters, week.filters);
+	assert.equal(padded.items, week.items);
+	assert.deepEqual(week.labels, ['2026-09-14', '2026-09-21']);
+});
+
+test('padRunning adds the months before the first play and up to this month', () => {
+	const month = {
+		filters: { ...RUNNING, bucket: 'month' },
+		labels: ['2026-10', '2026-11'],
+		values: [4, 1]
+	};
+	const padded = padRunning(month, '2026-12-11');
+	assert.deepEqual(padded.labels, ['2026-09', '2026-10', '2026-11', '2026-12']);
+	assert.deepEqual(padded.values, [0, 4, 1, 0]);
+});
+
+test('padRunning steps 학기 buckets across the year', () => {
+	const semester = {
+		filters: { start: '2025-03-01', end: '2026-12-11', bucket: 'semester' },
+		labels: ['2025-1', '2025-2'],
+		values: [5, 6]
+	};
+	const padded = padRunning(semester, '2026-12-11');
+	assert.deepEqual(padded.labels, ['2025-1', '2025-2', '2026-1', '2026-2']);
+	assert.deepEqual(padded.values, [5, 6, 0, 0]);
+	assert.deepEqual(
+		padRunning({ ...semester, labels: ['2025-2'], values: [6] }, '2026-12-11').labels,
+		['2025-1', '2025-2', '2026-1', '2026-2']
+	);
+});
+
+test('padRunning with no start (전체 기간) only fills up to this week', () => {
+	const all = { filters: { bucket: 'week' }, labels: ['2026-11-16', '2026-11-23'], values: [2, 0] };
+	assert.deepEqual(padRunning(all, '2026-12-11').labels, [
+		'2026-11-16',
+		'2026-11-23',
+		'2026-11-30',
+		'2026-12-07'
+	]);
+	const semesters = { filters: { bucket: 'semester' }, labels: ['2025-2'], values: [9] };
+	assert.deepEqual(padRunning(semesters, '2026-12-11').labels, ['2025-2', '2026-1', '2026-2']);
+});
+
+test('padRunning returns the same answer when there is nothing to fill', () => {
+	const month = {
+		filters: { ...RUNNING, bucket: 'month' },
+		labels: ['2026-10', '2026-11'],
+		values: [4, 1]
+	};
+	// 지난 학기(오늘 전에 끝났다).
+	const past = { ...month, filters: { start: '2026-03-01', end: '2026-08-31', bucket: 'month' } };
+	assert.equal(padRunning(past, '2026-12-11'), past);
+	// 아직 오지 않은 기간.
+	assert.equal(padRunning(month, '2026-08-20'), month);
+	// 오늘이 없다.
+	assert.equal(padRunning(month), month);
+	assert.equal(padRunning(month, '2026-13-01'), month);
+	// 빈 응답.
+	const empty = { ...month, labels: [], values: [] };
+	assert.equal(padRunning(empty, '2026-12-11'), empty);
+	// 모르는 bucket, 읽을 수 없는 라벨, 라벨과 값의 수가 다르다.
+	const year = { ...month, filters: { ...RUNNING, bucket: 'year' } };
+	assert.equal(padRunning(year, '2026-12-11'), year);
+	const broken = { ...month, labels: ['2026-10', '2026-13'] };
+	assert.equal(padRunning(broken, '2026-12-11'), broken);
+	const short = { ...month, values: [4] };
+	assert.equal(padRunning(short, '2026-12-11'), short);
+	// 이미 첫 버킷부터 이번 달까지 다 있다.
+	const full = {
+		...month,
+		labels: ['2026-09', '2026-10', '2026-11', '2026-12'],
+		values: [1, 4, 1, 2]
+	};
+	assert.equal(padRunning(full, '2026-12-11'), full);
+});
+
+test('padRunning ignores a malformed start and gives up on a huge fill', () => {
+	const week = { filters: { start: 'x', bucket: 'week' }, labels: ['2026-12-07'], values: [1] };
+	assert.equal(padRunning(week, '2026-12-11'), week);
+	const old = {
+		filters: { start: '2020-01-01', bucket: 'week' },
+		labels: ['2026-12-07'],
+		values: [1]
+	};
+	assert.equal(padRunning(old, '2026-12-11'), old);
+	const late = { filters: { bucket: 'week' }, labels: ['2020-01-06'], values: [1] };
+	assert.equal(padRunning(late, '2026-12-11'), late);
+});
+
+test('timelineView marks the appended bucket as running and keeps the cut first week', () => {
+	const week = { filters: { ...RUNNING, bucket: 'week' }, labels: ['2026-11-23'], values: [7] };
+	const today = '2026-12-11';
+	assert.deepEqual(
+		timelineView(padRunning(week, today), today).labels.at(0),
+		'2026-08-31 (9/1부터)'
+	);
+	assert.deepEqual(timelineView(padRunning(week, today), today).labels.slice(-3), [
+		'2026-11-23',
+		'2026-11-30',
+		'2026-12-07 (진행 중)'
+	]);
+	const month = {
+		filters: { ...RUNNING, bucket: 'month' },
+		labels: ['2026-10', '2026-11'],
+		values: [4, 1]
+	};
+	assert.deepEqual(timelineView(padRunning(month, today), today).labels, [
+		'2026-09',
+		'2026-10',
+		'2026-11',
+		'2026-12 (진행 중)'
+	]);
 });

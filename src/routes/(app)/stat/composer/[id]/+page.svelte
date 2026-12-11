@@ -33,7 +33,8 @@
 		semesterOf,
 		semesterBefore,
 		timelineBucketName,
-		timelineView
+		timelineView,
+		padRunning
 	} from '$lib/statBucket.js';
 	import {
 		previousSemester,
@@ -1095,9 +1096,12 @@
 	// 제목과 표의 머리글은 응답이 적용한 bucket 을 따른다(늦은 응답이 다른 이름으로 보이지 않게).
 	$: shownBucket = timeline?.filters?.bucket ?? timelineBucket;
 	$: timelineTitle = `${timelineBucketName(shownBucket)} 선곡`;
-	$: timelineData = timeline && timelineView(timeline, current.end);
+	// 진행 중인 기간이면 첫 달(주·학기)부터 오늘이 든 달까지, 빈 달은 0 으로 잇는다(statBucket.js).
+	// 막대·표·CSV·링크가 모두 이 답을 읽는다.
+	$: shownTimeline = timeline && padRunning(timeline, current.end);
+	$: timelineData = shownTimeline && timelineView(shownTimeline, current.end);
 	// 선곡이 없어 빠진 달·학기 수(bucketGaps.js), 원래 라벨로 센다.
-	$: timelineGapNote = timeline && gapNote(shownBucket, timeline.labels);
+	$: timelineGapNote = shownTimeline && gapNote(shownBucket, shownTimeline.labels);
 	$: timelineOpt =
 		timelineData && countBarOption(timelineData, timelineTitle, subtitleFor(timeline));
 	$: soloistOpt =
@@ -1300,7 +1304,7 @@
 	$: conductorLinks = composerRankLinks(composerId, 'conductors', conductors, filter);
 	$: orchestraLinks = composerRankLinks(composerId, 'orchestras', orchestras, filter);
 	// 학기·달마다 그 학기·달에 이 작곡가의 곡을 튼 선곡 기록으로 간다(기간 밖의 날짜는 뺀다).
-	$: semesterLinks = composerSemesterLinks(composerId, timeline, semesters, filter);
+	$: semesterLinks = composerSemesterLinks(composerId, shownTimeline, semesters, filter);
 	// 막대의 dataIndex 는 뒤집힌 순서다(horizontalBarOption). 학기별·월별 선곡은 뒤집지 않는다.
 	// 독주자·지휘자·오케스트라 차트는 응답의 앞 LIMITS 개만 그리므로, 그만큼의 링크를 넘긴다.
 	function openBar(links, e, reversed = true) {
