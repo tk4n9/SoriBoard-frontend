@@ -195,7 +195,8 @@
 	// 그 기간은 보기의 기간 자리에 둔다: 그 기간의 보기와 같은 주소라 기억한 응답(answers)을 함께 쓴다.
 	// 신청곡 필터(requested)는 지기 뒤에 늘 붙인다(클럽 몫·견습·지기의 전체 기간·앞 학기 요청도 그것만 센다).
 	// extra 의 requested 가 ''면 그 키를 빼고 묻는다(신청곡 포함의 수): '신청곡 포함해 보기'가 열 보기의 요약과
-	// 같은 주소라 기억한 응답을 함께 쓴다. 요일(weekday)도 신청곡 뒤에 늘 붙인다.
+	// 같은 주소라 기억한 응답을 함께 쓴다. 요일(weekday)도 신청곡 뒤에 늘 붙인다. extra 의 weekday 가 ''면 그 키를
+	// 빼고 묻는다(모든 요일의 수): '모든 요일에서 보기'가 열 보기의 요약과 같은 주소다.
 	const PERIOD_KEYS = ['start', 'end', 'semester_id'];
 	const getJson = async (endpoint, id, extra = {}, withMember = true, signal) => {
 		const own = PERIOD_KEYS.filter((key) => key in extra);
@@ -210,6 +211,7 @@
 			...extra
 		});
 		if (extra.requested === '') params.delete('requested');
+		if (extra.weekday === '') params.delete('weekday');
 		return cachedJson(`/api/stats/${endpoint}?${params}`, endpoint, signal);
 	};
 	// 선곡 카드의 bucket: 여러 학기면 학기별, 한 학기면 월별. loadCards 가 정하고 '다시 시도'도 그대로 쓴다.
@@ -306,6 +308,19 @@
 						!composerIsWholeRecord({ period, start: customStart, end: customEnd, userId, weekday })
 					)
 						loadRequestedWide(id, gen);
+					// 요일을 빼면 전체 기록이면(전체 기간·전체 지기·신청곡 포함) 그 수는 wholeSummary 다.
+					if (
+						weekday &&
+						!upcomingNow() &&
+						!composerIsWholeRecord({
+							period,
+							start: customStart,
+							end: customEnd,
+							userId,
+							requested
+						})
+					)
+						loadWeekdayWide(id, gen);
 				}
 			})
 			.catch((e) => {
@@ -460,6 +475,20 @@
 				console.error('작곡가 통계 로딩 실패 (같은 기간·지기의 신청곡 포함 요약)', e);
 		}
 	}
+	// 요일 하나로 이 기간에 이 작곡가를 튼 적이 없으면(아직 시작하지 않은 학기가 아닐 때) 같은 기간·지기·견습 포함·
+	// 신청곡 필터로 요일 없이 한 번 더 센다: '모든 요일에서 보기'가 열 수다. 빈 보기의 말에 '· 모든 요일 12곡'을 달고,
+	// 0 이면 그 단추를 두지 않는다(composerEmptyText). 그 보기의 요약과 같은 주소라(getJson) 단추를 누르면 기억한
+	// 응답을 쓴다. 요일을 빼면 전체 기록이면 묻지 않는다(wholeSummary). 카드가 아니다: 실패하면 수만 없다.
+	let weekdayWideSummary = null;
+	async function loadWeekdayWide(id, gen) {
+		try {
+			const result = await getJson('summary', id, { weekday: '' }, true, cardAbort.signal);
+			if (gen === cardGeneration) weekdayWideSummary = result;
+		} catch (e) {
+			if (gen === cardGeneration)
+				console.error('작곡가 통계 로딩 실패 (같은 기간·지기·신청곡 필터의 모든 요일 요약)', e);
+		}
+	}
 	// 지난 학기에 이 작곡가의 선곡이 없으면(previousEmpty) 바로 위 줄이 이미 말하므로 '(지난 학기에는 틀지 않음)'을
 	// 붙이지 않는다.
 	$: rankNote = composerRankNote(
@@ -493,6 +522,7 @@
 		menteeSummary = null;
 		memberWholeSummary = null;
 		requestedWideSummary = null;
+		weekdayWideSummary = null;
 		timelineBucket = nextTimelineBucket();
 		loading = Object.fromEntries(CARD_KEYS.map((key) => [key, Boolean(id)]));
 		loadPreviousSummary();
@@ -608,6 +638,12 @@
 	function widenRequested(e) {
 		if (document.activeElement === e.currentTarget) heading?.focus();
 		requested = '';
+		applyMember();
+	}
+	// 빈 보기에서 요일 필터만 푼다. 요일 select 로 모든 요일을 고른 것과 같다(단추가 사라지므로 포커스는 h1 으로).
+	function widenWeekday(e) {
+		if (document.activeElement === e.currentTarget) heading?.focus();
+		weekday = '';
 		applyMember();
 	}
 	// 고른 지기가 견습으로만 이 작곡가를 튼 빈 보기에서 견습 포함을 켠다. 지기 옆 '견습 포함'을 누른 것과 같다
@@ -1383,6 +1419,8 @@
 	// 쓴다. 그 수를 불러오는 동안이나 실패하면 수 없이 단추만 보인다. 요일을 골랐을 때도 같다(같은 요일로 센 수).
 	// 신청곡 필터가 있으면 '신청곡 포함해 보기'가 열 수(전체 기간·전체 지기면 전체 기록 wholeSummary, 아니면 같은
 	// 기간·지기·견습의 requestedWideSummary)를 첫 말 바로 뒤에 넣고, 0 이면 그 단추를 두지 않는다.
+	// 요일을 골랐으면 '모든 요일에서 보기'가 열 수(요일을 빼면 전체 기록이면 wholeSummary, 아니면 같은 기간·지기·
+	// 견습·신청곡 필터의 weekdayWideSummary)를 그보다도 먼저 넣고, 0 이면 그 단추를 두지 않는다.
 	$: emptyState = composerEmptyText(
 		{
 			period,
@@ -1399,7 +1437,10 @@
 		userId || requested || weekday ? memberWholeSummary?.total_plays : wholeSummary?.total_plays,
 		composerIsWholeRecord({ period, start: customStart, end: customEnd, userId, weekday })
 			? wholeSummary?.total_plays
-			: requestedWideSummary?.total_plays
+			: requestedWideSummary?.total_plays,
+		composerIsWholeRecord({ period, start: customStart, end: customEnd, userId, requested })
+			? wholeSummary?.total_plays
+			: weekdayWideSummary?.total_plays
 	);
 	// 화면 낭독기에 알릴 로드 상태(통계와 같다): 작곡가 정보나 카드를 불러오는 동안과 작곡가를 찾을 수 없을 때는
 	// 비우고, 다 끝나면 실패한 카드의 이름(페이지 순서)이나 다 불러왔음을, 선곡이 없는 기간이면 그 말을 한다.
@@ -1881,6 +1922,11 @@
 		{#if summary && summary.total_plays === 0}
 			<div class="empty-hint">
 				{emptyState.text}
+				{#if emptyState.widenWeekday}
+					<button class="tool-btn" on:click={widenWeekday} title="요일 필터만 풀어 다시 보기"
+						>모든 요일에서 보기</button
+					>
+				{/if}
 				{#if emptyState.widenRequested}
 					<button class="tool-btn" on:click={widenRequested} title="신청곡 필터만 풀어 다시 보기"
 						>신청곡 포함해 보기</button

@@ -2038,17 +2038,20 @@ test('a 요일 is not the whole record, so the 전체 기록 line shows', () => 
 });
 
 test('composerEmptyText: a 요일 is named before what was not played, without 아직', () => {
+	// #409: with a 요일 the result also says whether to offer 모든 요일에서 보기 (count unknown here: shown).
 	assert.deepEqual(composerEmptyText({ period: 'all', weekday: '5' }, null), {
 		text: '토요일에 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
 		widenMentees: false,
-		widenPeriod: false
+		widenPeriod: false,
+		widenWeekday: true
 	});
 	assert.deepEqual(composerEmptyText({ period: '12', weekday: '6' }, null, undefined, 4), {
 		text: '이 기간에는 일요일에 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 4곡',
 		widenMember: false,
 		widenMentees: false,
-		widenPeriod: true
+		widenPeriod: true,
+		widenWeekday: true
 	});
 	assert.equal(
 		composerEmptyText({ period: '12', weekday: '6' }, null, undefined, 0).text,
@@ -2073,5 +2076,125 @@ test('composerEmptyText: a 요일 is named before what was not played, without �
 	assert.equal(
 		composerEmptyText({ period: 'all' }, null).text,
 		'아직 이 작곡가의 곡을 튼 적이 없습니다.'
+	);
+});
+
+// #409: '모든 요일에서 보기' and what 모든 요일 holds on the empty view under a 요일.
+test('composerEmptyText: under a 요일 it says what 모든 요일 holds and offers its button (#409)', () => {
+	assert.deepEqual(
+		composerEmptyText({ period: 'all', weekday: '6' }, null, undefined, undefined, undefined, 12),
+		{
+			text: '일요일에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 요일 12곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: false,
+			widenWeekday: true
+		}
+	);
+	assert.equal(
+		composerEmptyText({ period: 'all', weekday: '0' }, null, null, null, null, 1234).text,
+		'월요일에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 요일 1,234곡'
+	);
+	// 0: no number and no button.
+	assert.deepEqual(composerEmptyText({ period: 'all', weekday: '6' }, null, null, null, null, 0), {
+		text: '일요일에 이 작곡가의 곡을 튼 적이 없습니다.',
+		widenMember: false,
+		widenMentees: false,
+		widenPeriod: false,
+		widenWeekday: false
+	});
+	// Unknown (loading or failed): no number, but the button.
+	for (const unknown of [null, undefined]) {
+		assert.deepEqual(
+			composerEmptyText({ period: 'all', weekday: '6' }, null, null, null, null, unknown),
+			{
+				text: '일요일에 이 작곡가의 곡을 튼 적이 없습니다.',
+				widenMember: false,
+				widenMentees: false,
+				widenPeriod: false,
+				widenWeekday: true
+			}
+		);
+	}
+});
+
+test('composerEmptyText: the 모든 요일 count comes first, before 신청곡 포함, 견습, 전체 기간 and 클럽 (#409)', () => {
+	assert.deepEqual(
+		composerEmptyText({ period: '4', weekday: '5', requested: 'true' }, null, null, 7, 5, 12),
+		{
+			text: '이 기간에는 토요일에 이 작곡가의 신청곡을 튼 적이 없습니다 · 모든 요일 12곡 · 신청곡 포함 5곡 · 전체 기간 7곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenRequested: true,
+			widenWeekday: true
+		}
+	);
+	assert.deepEqual(
+		composerEmptyText({ period: '4', userId: '7', weekday: '6' }, 52, 3, 20, null, 9),
+		{
+			text: '이 기간에는 이 지기가 일요일에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 요일 9곡 · 견습으로 3곡 · 전체 기간 20곡 · 클럽 전체 52곡',
+			widenMember: true,
+			widenMentees: true,
+			widenPeriod: true,
+			widenWeekday: true
+		}
+	);
+	// The 모든 요일 count at 0 drops only its own part and button.
+	assert.deepEqual(
+		composerEmptyText({ period: '4', userId: '7', weekday: '6' }, 52, 3, 20, null, 0),
+		{
+			text: '이 기간에는 이 지기가 일요일에 이 작곡가의 곡을 튼 적이 없습니다 · 견습으로 3곡 · 전체 기간 20곡 · 클럽 전체 52곡',
+			widenMember: true,
+			widenMentees: true,
+			widenPeriod: true,
+			widenWeekday: false
+		}
+	);
+});
+
+test('composerEmptyText: a 학기 not yet begun or no 요일 ignores the 모든 요일 count (#409)', () => {
+	assert.deepEqual(
+		composerEmptyText({ period: '5', weekday: '6', upcoming: true }, null, null, null, null, 12),
+		{
+			text: '아직 시작하지 않은 학기입니다.',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenWeekday: false
+		}
+	);
+	assert.deepEqual(
+		composerEmptyText(
+			{ period: '5', weekday: '6', requested: 'true', upcoming: true },
+			null,
+			null,
+			8,
+			4,
+			12
+		),
+		{
+			text: '아직 시작하지 않은 학기입니다 · 전체 기간 8곡',
+			widenMember: false,
+			widenMentees: false,
+			widenPeriod: true,
+			widenRequested: false,
+			widenWeekday: false
+		}
+	);
+	// No 요일 (or a stray value): exactly today's result, with no widenWeekday key.
+	for (const weekday of ['', '9', undefined]) {
+		assert.deepEqual(
+			composerEmptyText({ period: 'all', weekday }, null, null, null, null, 12),
+			composerEmptyText({ period: 'all' }, null)
+		);
+		assert.deepEqual(
+			composerEmptyText({ period: '4', userId: '7', weekday, requested: 'true' }, 52, 3, 20, 5, 12),
+			composerEmptyText({ period: '4', userId: '7', requested: 'true' }, 52, 3, 20, 5)
+		);
+	}
+	assert.equal(
+		'widenWeekday' in composerEmptyText({ period: '4', userId: '7' }, 52, 3, 20, null, 12),
+		false
 	);
 });

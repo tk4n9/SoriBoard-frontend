@@ -180,15 +180,20 @@ const isRequestedFilter = (requested) => requested === 'true' || requested === '
 // 학기면 그 수를 쓰지 않고 단추도 보이지 않는다. 견습·전체 기간·클럽의 수는 페이지가 같은 신청곡 필터로 센 것이다.
 // 신청곡 포함('')이면 위의 말 그대로이고 widenRequested 가 없다(requestedWideCount 도 쓰지 않는다).
 // 요일 하나(weekday '0'–'6')로 좁혔으면 '곡' 앞에 그 요일을 넣는다('이 기간에는 토요일에 이 작곡가의 곡을 튼 적이
-// 없습니다'). 신청곡 필터처럼 '아직'이라 하지 않는다. 넓히는 단추는 따로 없다(요일 select 가 바로 옆에 있다).
-// 견습·전체 기간·클럽·신청곡 포함의 수도 페이지가 같은 요일로 센 것이다.
+// 없습니다'). 신청곡 필터처럼 '아직'이라 하지 않는다. 견습·전체 기간·클럽·신청곡 포함의 수도 페이지가 같은 요일로
+// 센 것이다. 그리고 '모든 요일에서 보기'(widenWeekday)를 다른 단추보다 먼저 보인다(요일 select 로 모든 요일을 고른 것과
+// 같다). 그 단추가 열 수(weekdayWideCount: 같은 기간·지기·견습 포함·신청곡 필터로 요일 없이)를 알면 '· 모든 요일 12곡'을
+// 첫 말 바로 뒤, 신청곡 포함 수 앞에 넣고(말의 차례 '토요일에 … 신청곡을'과 같다), 0 이면 단추를 보이지 않는다.
+// 수를 모르면(불러오는 중·실패) 수 없이 단추만 보인다. 아직 시작하지 않은 학기면 그 수를 쓰지 않고 단추도 보이지
+// 않는다. 요일을 고르지 않았으면 위의 말 그대로이고 widenWeekday 가 없다(weekdayWideCount 도 쓰지 않는다).
 /**
  * @param {{ period: string, start?: string, end?: string, userId?: number | string | null, includeMentees?: boolean, upcoming?: boolean, requested?: string, weekday?: string }} filter
  * @param {number | null | undefined} clubCount 같은 기간(지기·견습 없이) 클럽이 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 기간 같은 지기가 견습 포함으로 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [wholeCount] 같은 지기·견습 포함으로 기간 없이 이 작곡가를 튼 선곡 수
  * @param {number | null | undefined} [requestedWideCount] 같은 기간·지기·견습 포함으로 신청곡 필터 없이 튼 선곡 수
- * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenPeriod: boolean, widenRequested?: boolean }}
+ * @param {number | null | undefined} [weekdayWideCount] 같은 기간·지기·견습 포함·신청곡 필터로 요일 없이 튼 선곡 수
+ * @returns {{ text: string, widenMember: boolean, widenMentees: boolean, widenPeriod: boolean, widenRequested?: boolean, widenWeekday?: boolean }}
  */
 export function composerEmptyText(
 	{
@@ -204,12 +209,14 @@ export function composerEmptyText(
 	clubCount,
 	menteeCount,
 	wholeCount,
-	requestedWideCount
+	requestedWideCount,
+	weekdayWideCount
 ) {
 	const wholePeriod = period === ALL || (period === CUSTOM && !start && !end);
 	const widenPeriod = !wholePeriod && wholeCount !== 0;
 	const showsWhole = widenPeriod && typeof wholeCount === 'number';
 	const narrowed = isRequestedFilter(requested);
+	const hasDay = !!readWeekday(weekday);
 	if (upcoming && !wholePeriod)
 		return {
 			text: showsWhole
@@ -218,7 +225,8 @@ export function composerEmptyText(
 			widenMember: false,
 			widenMentees: false,
 			widenPeriod,
-			...(narrowed ? { widenRequested: false } : {})
+			...(narrowed ? { widenRequested: false } : {}),
+			...(hasDay ? { widenWeekday: false } : {})
 		};
 	const never = period === ALL || (!wholePeriod && !userId && wholeCount === 0);
 	const widenMentees =
@@ -227,6 +235,8 @@ export function composerEmptyText(
 	const showsClub = widenMember && typeof clubCount === 'number';
 	const widenRequested = narrowed && requestedWideCount !== 0;
 	const showsRequested = widenRequested && typeof requestedWideCount === 'number';
+	const widenWeekday = hasDay && weekdayWideCount !== 0;
+	const showsWeekday = widenWeekday && typeof weekdayWideCount === 'number';
 	const day = weekdayText(weekday);
 	const lead = !never ? '이 기간에는 ' : narrowed || day ? '' : '아직 ';
 	const what =
@@ -237,17 +247,19 @@ export function composerEmptyText(
 				: '이 작곡가의 곡을';
 	const text =
 		`${lead}${userId ? '이 지기가 ' : ''}${day ? `${day}에 ` : ''}${what} 튼 적이 없습니다` +
+		(showsWeekday ? ` · 모든 요일 ${weekdayWideCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsRequested ? ` · 신청곡 포함 ${requestedWideCount.toLocaleString('ko-KR')}곡` : '') +
 		(widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsWhole ? ` · 전체 기간 ${wholeCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsClub ? ` · 클럽 전체 ${clubCount.toLocaleString('ko-KR')}곡` : '') +
-		(showsRequested || showsWhole || showsClub ? '' : '.');
+		(showsWeekday || showsRequested || showsWhole || showsClub ? '' : '.');
 	return {
 		text,
 		widenMember,
 		widenMentees,
 		widenPeriod,
-		...(narrowed ? { widenRequested } : {})
+		...(narrowed ? { widenRequested } : {}),
+		...(hasDay ? { widenWeekday } : {})
 	};
 }
 
