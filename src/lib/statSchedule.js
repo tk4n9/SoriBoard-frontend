@@ -1,0 +1,93 @@
+// 통계의 요일별·타임별 선곡(stats/weekdays/, stats/slots/). 백엔드는 선곡이 있는 요일·타임만 준다:
+// 빈 요일·타임이 차트에서 사라져 틈이 가려지지 않도록 0 으로 채운다.
+// 응답: { filters, total_plays, labels, values, items: [{ id, name, count, sessions }] }.
+// count 는 선곡 수, sessions 는 그 선곡이 든 타임의 수(서로 다른 날짜·타임)다.
+import { formatCount, formatShare, sharePercents, SHARE_PRECISION } from './statTable.js';
+
+// 요일의 id 는 0 = 월 … 6 = 일(백엔드, TimetableUnit.day 와 같다).
+const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
+// 하루의 타임 번호로 믿을 만한 가장 큰 수. 그보다 크거나 정수가 아닌 id 는 채우지 않는다(받은 그대로).
+const MAX_SLOT = 24;
+
+const AXES = {
+	// 월–금은 늘 보이고, 토·일은 그날(토는 일요일까지) 선곡이 있을 때만 보인다.
+	weekday: { min: 0, max: 6, first: 0, shown: 5, name: (id) => WEEKDAYS[id] },
+	// 1타임부터 선곡이 있는 가장 늦은 타임까지.
+	slot: { min: 1, max: MAX_SLOT, first: 1, shown: 0, name: (id) => `${id}타임` }
+};
+
+/**
+ * 응답 → 빈 칸을 0 으로 채운 labels·values 와 나란한 sessions(타임 수). 다른 키(filters, total_plays,
+ * items)는 그대로 두므로 subtitleFor 등이 stats/eras 처럼 읽는다. null·undefined 는 그대로 돌려준다.
+ * @template {{ labels?: string[], values?: number[], items?: { id: number, name: string, count: number, sessions: number }[] } | null | undefined} T
+ * @param {T} answer
+ * @param {'weekday' | 'slot'} axis
+ */
+export function scheduleView(answer, axis) {
+	if (!answer) return answer;
+	const items = answer.items ?? [];
+	const spec = AXES[axis];
+	const valid = items.every(
+		(item) => Number.isInteger(item.id) && item.id >= spec.min && item.id <= spec.max
+	);
+	if (!valid) {
+		// 알 수 없는 id: 채우지 않고 받은 그대로 그린다.
+		return {
+			...answer,
+			labels: answer.labels ?? items.map((item) => item.name),
+			values: answer.values ?? items.map((item) => item.count),
+			sessions: items.map((item) => item.sessions)
+		};
+	}
+	if (!items.length) return { ...answer, labels: [], values: [], sessions: [] };
+	const byId = new Map(items.map((item) => [item.id, item]));
+	const last = Math.max(spec.first + spec.shown - 1, ...items.map((item) => item.id));
+	/** @type {string[]} */
+	const labels = [];
+	/** @type {number[]} */
+	const values = [];
+	/** @type {number[]} */
+	const sessions = [];
+	for (let id = spec.first; id <= last; id++) {
+		const item = byId.get(id);
+		labels.push(item?.name ?? spec.name(id));
+		values.push(item?.count ?? 0);
+		sessions.push(item?.sessions ?? 0);
+	}
+	return { ...answer, labels, values, sessions };
+}
+
+// 타임당 곡: 그 요일·타임에 든 타임 하나에 몇 곡을 틀었는지(소수 한 자리). 타임이 없으면 '—'.
+/**
+ * @param {number} count
+ * @param {number | undefined} sessions
+ */
+const perSession = (count, sessions) => (sessions > 0 ? (count / sessions).toFixed(1) : '—');
+
+/**
+ * 표로 보기·CSV: 요일(타임) · 횟수 · 비율 · 타임 수 · 타임당 곡. 행은 요일·타임 순이다.
+ * 비율은 shareTable 처럼 최대 잔여 방식(소수 한 자리, 합계 100%).
+ * @param {{ labels: string[], values: number[], sessions?: number[] }} view
+ * @param {string} nameHeader
+ * @returns {import('./statTable.js').Table}
+ */
+export function scheduleTable({ labels, values, sessions = [] }, nameHeader) {
+	const shares = sharePercents(values, SHARE_PRECISION);
+	return {
+		columns: [
+			{ name: nameHeader },
+			{ name: '횟수', numeric: true },
+			{ name: '비율', numeric: true },
+			{ name: '타임 수', numeric: true },
+			{ name: '타임당 곡', numeric: true }
+		],
+		rowHeader: 0,
+		rows: labels.map((label, i) => [
+			label,
+			formatCount(values[i]),
+			formatShare(shares[i]),
+			formatCount(sessions[i]),
+			perSession(values[i], sessions[i])
+		])
+	};
+}

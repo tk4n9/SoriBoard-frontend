@@ -37,6 +37,7 @@
 		REQUESTED_LABEL
 	} from '$lib/statQuery.js';
 	import { createLatestRequests } from '$lib/latestRequest.js';
+	import { scheduleView, scheduleTable } from '$lib/statSchedule.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import {
 		requestGroups,
@@ -329,6 +330,9 @@
 		timeline: (signal) => getJson('timeline', { bucket: timelineBucket }, true, signal),
 		diversity: (signal) => getJson('diversity', { bucket: diversityBucket }, true, signal),
 		works: (signal) => getJson('works', { limit: WORKS_LIMIT }, true, signal),
+		// 요일별·타임별 선곡: 선곡이 있는 요일·타임만 온다(빈 칸은 statSchedule.js 가 0 으로 채운다).
+		weekdays: (signal) => getJson('weekdays', {}, true, signal),
+		slots: (signal) => getJson('slots', {}, true, signal),
 		// 개인 범위만: 지기를 뺀 같은 기간 클럽 전체의 작곡가 모두(limit=all). 취향 카드가 지기의 작곡가(위
 		// composers)와 견준다: 상위 100에서 자르면 클럽이 드물게 튼 작곡가(지기의 취향)를 견주지 못한다.
 		clubComposers: (signal) =>
@@ -1447,6 +1451,8 @@
 					['composers', '취향']
 				]
 			: []),
+		['weekdays', '요일별 선곡'],
+		['slots', '타임별 선곡'],
 		['diversityTiles', '선곡 다양성'],
 		['diversity', '선곡 다양성'],
 		['firstComposers', '처음 튼 작곡가'],
@@ -1520,6 +1526,18 @@
 	$: genreTable =
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
+	// 요일별·타임별 선곡: 빈 요일·타임은 0 막대(statSchedule.js). 선곡 기록에는 요일·타임 필터가 없으므로
+	// 막대를 눌러도 열리는 것이 없다(화살표 커서). 표는 요일·타임 순이고 타임 수·타임당 곡을 더한다.
+	$: weekdayView = scheduleView(data.weekdays, 'weekday');
+	$: slotView = scheduleView(data.slots, 'slot');
+	$: weekdayOpt =
+		weekdayView &&
+		countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView), { clickable: false });
+	$: slotOpt =
+		slotView &&
+		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { clickable: false });
+	$: weekdayTable = weekdayView && scheduleTable(weekdayView, '요일');
+	$: slotTable = slotView && scheduleTable(slotView, '타임');
 	// 많이 튼 표도 같다: 순위·이름·횟수(앞 학기가 있으면 지난 학기 열까지). 앞 학기의 목록은 모두 받으므로
 	// limit 은 Infinity: 목록에 없는 행은 '100위 밖'이 아니라 '없음'이다.
 	// 작곡가·곡·독주자·지휘자·오케스트라는 처음 튼 목록이 오면 이 기간에 처음 튼 행을 '첫 선곡'으로 적는다
@@ -2590,6 +2608,44 @@
 					추이 차트의 날짜를 누르면 그 선곡 기록을 엽니다.
 				</p>
 			{/if}
+
+			<!-- 요일·타임별 선곡: 어느 요일, 몇 번째 타임에 트는지(stats/weekdays·slots). 타임은 번호이지 시각이
+			     아니다(학기마다 시작 시각이 다를 수 있다) -->
+			<div class="section-head">
+				<h2>요일·타임별 선곡</h2>
+			</div>
+			<div class="chart-grid">
+				<ChartCard
+					showTable={allTables !== toggledCards.includes('weekdays')}
+					on:tabletoggle={(e) => toggleCard('weekdays', e.detail)}
+					bind:tableSort={tableSorts.weekdays}
+					title="요일별 선곡"
+					headingLevel={3}
+					option={weekdayOpt}
+					data={weekdayView}
+					loading={loading.weekdays}
+					error={errors.weekdays}
+					retry={() => retry('weekdays')}
+					{fileTag}
+					table={weekdayTable}
+					csv={weekdayTable && tableCsv(weekdayTable)}
+				/>
+				<ChartCard
+					showTable={allTables !== toggledCards.includes('slots')}
+					on:tabletoggle={(e) => toggleCard('slots', e.detail)}
+					bind:tableSort={tableSorts.slots}
+					title="타임별 선곡"
+					headingLevel={3}
+					option={slotOpt}
+					data={slotView}
+					loading={loading.slots}
+					error={errors.slots}
+					retry={() => retry('slots')}
+					{fileTag}
+					table={slotTable}
+					csv={slotTable && tableCsv(slotTable)}
+				/>
+			</div>
 
 			<!-- 다양성 섹션 -->
 			<div class="section-head">
