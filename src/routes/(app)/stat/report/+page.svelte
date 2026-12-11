@@ -546,9 +546,12 @@
 		const gen = ++generation;
 		abort.abort();
 		abort = new AbortController();
+		// 요일 하나를 골랐으면(?weekday=) 요일별 선곡은 표 없이 한 줄(weekdayOnlyCard)이라 stats/weekdays 를 이 학기도
+		// 지난 학기도 묻지 않는다: 카드는 불러오는 중·오류·다시 시도 없이 처음부터 그 줄이다(부제는 요약으로 쓴다).
+		const keys = CARD_KEYS.filter((key) => !(weekday && key === 'weekdays'));
 		data = {};
 		errors = {};
-		loading = Object.fromEntries(CARD_KEYS.map((key) => [key, true]));
+		loading = Object.fromEntries(CARD_KEYS.map((key) => [key, keys.includes(key)]));
 		clubSummary = null;
 		previousClubSummary = null;
 		clubFailed = false;
@@ -566,12 +569,12 @@
 		// 아직 시작하지 않은 학기면 요약만 먼저 묻는다: 선곡이 0 이면(빈 결산은 요약만 읽는다) 다른 카드는 묻지
 		// 않고, 선곡이 있거나 요약이 실패하면 그때 지금처럼 부른다. 그동안 카드는 불러오는 중이다.
 		if (semesterUpcoming(semester, today)) {
-			const rest = CARD_KEYS.filter((key) => key !== 'summary');
+			const rest = keys.filter((key) => key !== 'summary');
 			loadCard('summary', gen, (answer) => {
 				if (answer?.current?.total_plays === 0) for (const key of rest) loading[key] = false;
 				else for (const key of rest) loadCard(key, gen);
 			});
-		} else for (const key of CARD_KEYS) loadCard(key, gen);
+		} else for (const key of keys) loadCard(key, gen);
 		if (previous) loadFirstPerformers(gen);
 		if (scope === 'individual') {
 			// 시작 전인 학기의 빈 말은 클럽 수를 쓰지 않으므로 묻지 않는다(지난 학기와 같은 시험).
@@ -1219,9 +1222,10 @@
 	const eraOnlyCard = (card, name) =>
 		name ? { ...card, table: null, note: '', empty: eraOnlyText(name) } : card;
 	// 요일 하나를 골랐으면(?weekday=) 요일별 선곡도 그 요일 100%뿐이라 표 대신 그 까닭을 보인다(통계와 같은 말).
-	// 타임별 선곡은 그대로 그 요일의 선곡을 타임별로 보인다.
-	const weekdayOnlyCard = (card, name) =>
-		name ? { ...card, table: null, note: '', empty: weekdayOnlyText(name) } : card;
+	// 타임별 선곡은 그대로 그 요일의 선곡을 타임별로 보인다. 그때 stats/weekdays 는 묻지 않으므로(loadAll) 부제는
+	// 요약의 짝으로 쓴다(subtitle): 요약도 그 요일로 거르므로(cachedJson) '총 N곡'은 stats/weekdays 의 합과 같다.
+	const weekdayOnlyCard = (card, name, subtitle) =>
+		name ? { ...card, table: null, note: '', empty: weekdayOnlyText(name), subtitle } : card;
 	// 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 부제에 '지난 학기 총 0곡'을 쓰지 않는다.
 	$: mixCards = [
 		withEraLinks(
@@ -1283,7 +1287,11 @@
 		card.key === 'eras'
 			? eraOnlyCard(card, eraName)
 			: card.key === 'weekdays'
-				? weekdayOnlyCard(card, weekdayName)
+				? weekdayOnlyCard(
+						card,
+						weekdayName,
+						mixSubtitle(data.summary, label, previousLabel, previousEmpty)
+					)
 				: card
 	);
 
