@@ -12,7 +12,13 @@
 	import { downloadName, memberFileText } from '$lib/statFileName.js';
 	import { pageTitle, periodTitle } from '$lib/statTitle.js';
 	import { semesterRangeOf, semesterOf, semesterIdOf } from '$lib/statBucket.js';
-	import { slotHours, slotTipName, slotChoices, spanSlotHours } from '$lib/slotHours.js';
+	import {
+		slotHours,
+		slotTipName,
+		slotChoices,
+		spanSlotHours,
+		spanSlotCount
+	} from '$lib/slotHours.js';
 	import { ongoingText, upcomingText, reportHref } from '$lib/semesterReport.js';
 	import {
 		REQUESTED_LABEL,
@@ -770,28 +776,32 @@
 	$: semesterRange = semesterRangeOf(period, semesters);
 	$: ongoing = ongoingText(semesterRange, current.end);
 	$: upcoming = upcomingText(semesterRange, current.end);
-	// 타임 select 의 타임들: 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 그 학기의 타임 수까지, 아니면 학기들
-	// 가운데 가장 큰 타임 수까지(통계와 같은 slotChoices). 그보다 큰 고른 타임(?slot=9)도 둔다. 한 학기면 각 타임에
+	// 타임 select 의 타임들: 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 그 학기의 타임 수까지, 아니면 기간에
+	// 걸친, 시작한 학기들 가운데 가장 큰 타임 수까지(통계와 같은 slotChoices·spanSlotCount; 겹치는 학기가 없으면 학기
+	// 목록의 가장 큰 수). 그보다 큰 고른 타임(?slot=9)도 둔다. 한 학기면 각 타임에
 	// 그 학기의 시각을 붙인다('3타임 · 13:40~15:35', 통계의 타임별 선곡 툴팁과 같다). 전체 기간·직접 지정·목록에 없는
 	// 이번 학기는 그 기간에 걸친 학기들의 시각이 모두 같을 때만 붙인다(spanSlotHours, 통계와 같다). 그 밖에는
 	// '3타임'. 탭 제목·CSV 이름은 '3타임' 그대로.
 	$: slotSemesterId =
 		period === CURRENT ? semesterIdOf(semesterOf(current.start), semesters) : period;
 	$: slotSemester = semesters.find((s) => String(s.id) === slotSemesterId);
-	$: spanHours =
+	// 한 학기가 아닌 기간의 범위: 시각(spanSlotHours)과 타임 수(spanSlotCount)가 같은 학기들을 본다.
+	$: spanRange =
 		!slotSemester && [ALL, CUSTOM, CURRENT].includes(period)
-			? spanSlotHours(
-					semesters,
-					period === CUSTOM
-						? { start: customStart, end: customEnd }
-						: period === ALL
-							? { start: '', end: '' }
-							: current,
-					current.end
-				)
+			? period === CUSTOM
+				? { start: customStart, end: customEnd }
+				: period === ALL
+					? { start: '', end: '' }
+					: current
 			: null;
+	$: spanHours = spanRange ? spanSlotHours(semesters, spanRange, current.end) : null;
 	$: slotHourList = slotHours(slotSemester) ?? spanHours?.hours ?? null;
-	$: slotOptions = slotChoices(semesters, slotSemester, slot);
+	$: slotOptions = slotChoices(
+		semesters,
+		slotSemester,
+		slot,
+		spanRange ? spanSlotCount(semesters, spanRange, current.end) : 0
+	);
 	$: statLink = statHref({
 		period,
 		start: customStart,

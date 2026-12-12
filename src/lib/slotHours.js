@@ -197,17 +197,21 @@ export function previousSlotsNote(table, previousSemester, previousLabel) {
 /**
  * 통계의 타임 select 가 '모든 타임' 뒤에 보일 타임 번호들('1' … 'N'). 기간이 한 학기(semester, 목록에 있는 그
  * 학기)면 N 은 그 학기의 하루 타임 수(total_time)이고, 아니면(전체 기간, 직접 지정, 목록에 없는 학기, 그 학기의
- * 타임 수가 틀렸을 때) 목록의 학기들 가운데 가장 큰 타임 수다. 1 ~ 24 의 정수가 아닌 타임 수는 세지 않는다.
+ * 타임 수가 틀렸을 때) 기간에 걸친, 시작한 학기들 가운데 가장 큰 타임 수(spanCount, spanSlotCount)다: 아직
+ * 시작하지 않은 학기의 5·6타임은 보이지 않는다. spanCount 가 0 이면(겹치는 학기가 없다) 목록의 학기들 가운데 가장
+ * 큰 타임 수다. 1 ~ 24 의 정수가 아닌 타임 수는 세지 않는다.
  * 고른 타임(slot, '' 이면 모든 타임)이 N 보다 크면 끝에 붙인다: ?slot=9 링크가 빈 select 를 보이지 않는다.
  * 학기 목록이 아직 없거나(빈 목록) 셀 타임 수가 없으면 고른 타임만, 그것도 없으면 [].
  * @param {Array<{ total_time?: unknown }> | null | undefined} semesters
  * @param {{ total_time?: unknown } | null | undefined} semester
  * @param {string} slot
+ * @param {number} [spanCount] spanSlotCount 의 값. 0 이면 쓰지 않는다
  * @returns {string[]}
  */
-export function slotChoices(semesters, semester, slot) {
+export function slotChoices(semesters, semester, slot, spanCount = 0) {
 	const n =
 		slotCount(semester?.total_time) ||
+		slotCount(spanCount) ||
 		Math.max(0, ...(semesters ?? []).map((s) => slotCount(s?.total_time)));
 	const choices = Array.from({ length: n }, (_, i) => String(i + 1));
 	if (slot && !choices.includes(slot)) choices.push(slot);
@@ -218,6 +222,48 @@ export function slotChoices(semesters, semester, slot) {
 export const SLOT_HOURS_DIFFER = '타임 시각은 학기마다 다릅니다 · 한 학기를 고르면 시각을 적습니다';
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 한 학기가 아닌 기간에 걸친 학기들(spanSlotHours, spanSlotCount 가 보는 학기): 날짜(bucketRange 의 학기 버킷)가
+ * 기간과 겹치고 이미 시작한(시작일이 오늘보다 뒤가 아닌) 학기. 기간의 끝은 오늘을 넘지 않는다. 기간·오늘이
+ * YYYY-MM-DD 가 아니면 []. 연도·학기를 읽을 수 없는 학기는 날짜를 몰라 넣지 않는다.
+ * @template {{ year?: unknown, semester_num?: unknown }} T
+ * @param {Array<T> | null | undefined} semesters
+ * @param {{ start?: string, end?: string }} range
+ * @param {string} today
+ * @returns {T[]}
+ */
+function spanSemesters(semesters, range, today) {
+	const start = range?.start ?? '';
+	const asked = range?.end || today;
+	if (!ISO_DATE.test(today) || (start && !ISO_DATE.test(start)) || !ISO_DATE.test(asked)) {
+		return [];
+	}
+	const end = asked < today ? asked : today;
+	return (semesters ?? []).filter((semester) => {
+		const dates = semester && bucketRange('semester', `${semester.year}-${semester.semester_num}`);
+		if (!dates || dates.start > today) return false;
+		return !(dates.start > end || (start && dates.end < start));
+	});
+}
+
+/**
+ * 한 학기가 아닌 기간(전체 기간, 직접 지정, 목록에 없는 이번 학기)의 타임 수: spanSlotHours 와 같은 학기들(기간과
+ * 겹치고 이미 시작한 학기) 가운데 가장 큰 하루 타임 수(total_time, 1 ~ 24 의 정수). 타임 select 가 이 수까지
+ * 보인다(slotChoices): 아직 시작하지 않은 6타임 학기의 5·6타임은 보이지 않는다. 시각을 읽을 수 없는 학기도
+ * total_time 이 맞으면 센다. 셀 학기가 없거나 기간·오늘이 YYYY-MM-DD 가 아니면 0(slotChoices 가 목록의 가장 큰
+ * 타임 수를 쓴다).
+ * @param {Array<{ year?: unknown, semester_num?: unknown, total_time?: unknown }> | null | undefined} semesters
+ * @param {{ start?: string, end?: string }} range YYYY-MM-DD. 시작이 비면 첫 학기부터, 끝이 비면 오늘까지
+ * @param {string} today YYYY-MM-DD
+ * @returns {number}
+ */
+export function spanSlotCount(semesters, range, today) {
+	return Math.max(
+		0,
+		...spanSemesters(semesters, range, today).map((semester) => slotCount(semester?.total_time))
+	);
+}
 
 /**
  * 한 학기가 아닌 기간(전체 기간, 직접 지정, 목록에 없는 이번 학기)의 타임 시각. 학기 목록에서 날짜(bucketRange 의
@@ -234,18 +280,9 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
  */
 export function spanSlotHours(semesters, range, today) {
 	const none = { hours: null, differ: false };
-	const start = range?.start ?? '';
-	const asked = range?.end || today;
-	if (!ISO_DATE.test(today) || (start && !ISO_DATE.test(start)) || !ISO_DATE.test(asked)) {
-		return none;
-	}
-	const end = asked < today ? asked : today;
 	/** @type {string[][]} */
 	const lists = [];
-	for (const semester of semesters ?? []) {
-		const dates = semester && bucketRange('semester', `${semester.year}-${semester.semester_num}`);
-		if (!dates || dates.start > today) continue;
-		if (dates.start > end || (start && dates.end < start)) continue;
+	for (const semester of spanSemesters(semesters, range, today)) {
 		const hours = slotHours(semester);
 		if (!hours) return none;
 		lists.push(hours);

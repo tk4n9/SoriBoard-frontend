@@ -50,6 +50,7 @@
 		slotChoices,
 		withoutPreviousSlots,
 		spanSlotHours,
+		spanSlotCount,
 		SLOT_HOURS_DIFFER
 	} from '$lib/slotHours.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
@@ -1664,20 +1665,26 @@
 	// 시각을 읽을 수 없는 학기는 그대로다.
 	$: slotSemesterId = period === CURRENT ? semesterIdOf(semesterOf(startDate), semesters) : period;
 	$: slotSemester = semesters.find((s) => String(s.id) === slotSemesterId);
-	// 타임 select 의 타임들: 한 학기면 그 학기의 타임 수까지, 아니면 학기들 가운데 가장 많은 타임 수까지(slotHours.js).
-	$: slotOptions = slotChoices(semesters, slotSemester, slot);
-	$: spanHours =
+	// 한 학기가 아닌 기간의 범위: 타임 시각(spanSlotHours)과 타임 select 의 타임 수(spanSlotCount)가 같은 학기들을 본다.
+	$: spanRange =
 		!slotSemester && [ALL, CUSTOM, CURRENT].includes(period)
-			? spanSlotHours(
-					semesters,
-					period === CUSTOM
-						? { start: customStart, end: customEnd }
-						: period === ALL
-							? { start: '', end: '' }
-							: { start: startDate, end: endDate },
-					endDate
-				)
-			: { hours: null, differ: false };
+			? period === CUSTOM
+				? { start: customStart, end: customEnd }
+				: period === ALL
+					? { start: '', end: '' }
+					: { start: startDate, end: endDate }
+			: null;
+	// 타임 select 의 타임들: 한 학기면 그 학기의 타임 수까지, 아니면 기간에 걸친, 시작한 학기들 가운데 가장 많은 타임
+	// 수까지(spanSlotCount; 아직 시작하지 않은 학기의 5·6타임은 없다. 겹치는 학기가 없으면 학기 목록의 가장 많은 수).
+	$: slotOptions = slotChoices(
+		semesters,
+		slotSemester,
+		slot,
+		spanRange ? spanSlotCount(semesters, spanRange, endDate) : 0
+	);
+	$: spanHours = spanRange
+		? spanSlotHours(semesters, spanRange, endDate)
+		: { hours: null, differ: false };
 	$: slotHourList = slotHours(slotSemester) ?? spanHours.hours;
 	$: slotView = withSlotHours(scheduleView(data.slots, 'slot'), slotHourList);
 	$: weekdayOpt =

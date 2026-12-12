@@ -9,6 +9,7 @@ import {
 	withoutPreviousSlots,
 	previousSlotsNote,
 	spanSlotHours,
+	spanSlotCount,
 	SLOT_HOURS_DIFFER
 } from '../../src/lib/slotHours.js';
 import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
@@ -610,4 +611,75 @@ test('SLOT_HOURS_DIFFER: 카드 아래의 말', () => {
 		SLOT_HOURS_DIFFER,
 		'타임 시각은 학기마다 다릅니다 · 한 학기를 고르면 시각을 적습니다'
 	);
+});
+
+// spanSlotCount: spanSlotHours 와 같은 학기들(기간과 겹치고 시작한 학기)의 가장 큰 타임 수. 오늘은 2026-12-12.
+const ALL_TIME = { start: '', end: '' };
+const UPCOMING_SIX = term(5, 2027, 1, { total_time: 6 });
+
+test('spanSlotCount: 아직 시작하지 않은 6타임 학기는 세지 않아 전체 기간은 4', () => {
+	assert.equal(spanSlotCount([...PAST, UPCOMING_SIX], ALL_TIME, TODAY), 4);
+	// 2027-1 이 시작한 뒤에는 센다
+	assert.equal(spanSlotCount([...PAST, UPCOMING_SIX], ALL_TIME, '2027-03-02'), 6);
+});
+
+test('spanSlotCount: 5타임 학기가 하나 있으면 5', () => {
+	const list = [term(1, 2025, 1), term(2, 2025, 2, { total_time: 5 }), term(3, 2026, 1)];
+	assert.equal(spanSlotCount(list, ALL_TIME, TODAY), 5);
+	// 그 학기와 겹치지 않는 직접 지정은 그 학기를 보지 않는다
+	assert.equal(spanSlotCount(list, { start: '2026-03-01', end: '2026-06-30' }, TODAY), 4);
+});
+
+test('spanSlotCount: 한 학기 안의 직접 지정은 그 학기의 타임 수', () => {
+	const list = [term(1, 2025, 1), term(2, 2025, 2), term(3, 2026, 1, { total_time: 3 })];
+	assert.equal(spanSlotCount(list, { start: '2026-04-01', end: '2026-05-31' }, TODAY), 3);
+});
+
+test('spanSlotCount: 시작 전 학기만, 빈 목록, 날짜가 YYYY-MM-DD 가 아니면 0', () => {
+	const list = [...PAST, UPCOMING_SIX];
+	assert.equal(spanSlotCount(list, { start: '2027-03-01', end: '2027-05-31' }, TODAY), 0);
+	assert.equal(spanSlotCount([UPCOMING_SIX], ALL_TIME, TODAY), 0);
+	assert.equal(spanSlotCount([], ALL_TIME, TODAY), 0);
+	assert.equal(spanSlotCount(null, ALL_TIME, TODAY), 0);
+	assert.equal(spanSlotCount(undefined, ALL_TIME, TODAY), 0);
+	assert.equal(spanSlotCount(list, { start: '2026-3-1', end: '' }, TODAY), 0);
+	assert.equal(spanSlotCount(list, { start: '', end: 'soon' }, TODAY), 0);
+	assert.equal(spanSlotCount(list, ALL_TIME, ''), 0);
+	// 타임 수를 읽을 수 없는 학기뿐이면 0
+	assert.equal(spanSlotCount([term(1, 2025, 1, { total_time: 'x' })], ALL_TIME, TODAY), 0);
+});
+
+test('spanSlotCount: 시각을 읽을 수 없는 학기도 total_time 이 맞으면 센다', () => {
+	const list = [term(1, 2025, 1), term(2, 2025, 2, { end_time: '09:00:00', total_time: 5 })];
+	assert.deepEqual(spanSlotHours(list, ALL_TIME, TODAY), NONE);
+	assert.equal(spanSlotCount(list, ALL_TIME, TODAY), 5);
+});
+
+test('slotChoices: 한 학기가 아니면 spanCount 까지', () => {
+	const list = [...PAST, UPCOMING_SIX];
+	assert.deepEqual(slotChoices(list, undefined, '', 4), ['1', '2', '3', '4']);
+	// 그보다 큰 고른 타임은 끝에
+	assert.deepEqual(slotChoices(list, undefined, '6', 4), ['1', '2', '3', '4', '6']);
+	assert.deepEqual(slotChoices(list, undefined, '3', 4), ['1', '2', '3', '4']);
+	// 고른 학기가 spanCount 보다 앞선다
+	assert.deepEqual(slotChoices(list, UPCOMING_SIX, '', 4), ['1', '2', '3', '4', '5', '6']);
+	// spanCount 가 0 이면(겹치는 학기가 없다) 오늘처럼 목록의 가장 큰 타임 수
+	assert.deepEqual(slotChoices(list, undefined, '', 0), ['1', '2', '3', '4', '5', '6']);
+	assert.deepEqual(slotChoices(list, undefined, ''), ['1', '2', '3', '4', '5', '6']);
+	// 학기 목록이 아직 없어도 spanCount 는 0 이라 고른 타임만
+	assert.deepEqual(slotChoices([], undefined, '2', 0), ['2']);
+});
+
+test('slotChoices + spanSlotCount: 전체 기간의 select 는 1–4타임, 이름마다 시각', () => {
+	const list = [...PAST, UPCOMING_SIX];
+	const hours = spanSlotHours(list, ALL_TIME, TODAY).hours;
+	const names = slotChoices(list, undefined, '', spanSlotCount(list, ALL_TIME, TODAY)).map((n) =>
+		slotTipName(`${n}타임`, hours)
+	);
+	assert.deepEqual(names, [
+		'1타임 · 09:30~11:25',
+		'2타임 · 11:35~13:30',
+		'3타임 · 13:40~15:35',
+		'4타임 · 15:45~17:40'
+	]);
 });
