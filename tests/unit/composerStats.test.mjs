@@ -1422,7 +1422,7 @@ test('composerEmptyText: 견습으로 튼 곡이 있으면 그 수를 클럽 수
 	});
 });
 
-test('composerEmptyText: 견습 수가 0·모름이거나 견습 포함이 켜져 있으면 오늘의 말', () => {
+test('composerEmptyText: 견습 수가 0·모름이면 오늘의 말, 견습 포함이 켜져 있으면 견습 수 없이 지기·견습으로', () => {
 	const today = {
 		text: `이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 클럽 전체 ${(1268).toLocaleString()}곡`,
 		widenMember: true,
@@ -1431,16 +1431,51 @@ test('composerEmptyText: 견습 수가 0·모름이거나 견습 포함이 켜�
 	};
 	for (const mentee of [0, null, undefined])
 		assert.deepEqual(composerEmptyText({ period: '4', userId: '7' }, 1268, mentee), today);
+	// 견습 포함이면 견습 수와 단추는 없고, 말이 견습으로 든 타임까지 센 것을 말한다(통계와 같다).
 	assert.deepEqual(
 		composerEmptyText({ period: '4', userId: '7', includeMentees: true }, 1268, 100),
-		today
+		{
+			...today,
+			text: `이 기간에는 이 지기가 지기·견습으로 이 작곡가의 곡을 튼 적이 없습니다 · 클럽 전체 ${(1268).toLocaleString()}곡`
+		}
 	);
 	assert.deepEqual(composerEmptyText({ period: 'all', userId: '7', includeMentees: true }, 0, 5), {
-		text: '아직 이 지기가 이 작곡가의 곡을 튼 적이 없습니다.',
+		text: '아직 이 지기가 지기·견습으로 이 작곡가의 곡을 튼 적이 없습니다.',
 		widenMember: false,
 		widenMentees: false,
 		widenPeriod: false
 	});
+});
+
+test('composerEmptyText: 견습 포함이면 지기·견습으로가 이 지기가 바로 뒤, 요일·타임 앞에 온다', () => {
+	const member = { period: '4', userId: '7', weekday: '5', slot: '3' };
+	const counts = [25, 4, 9, undefined, 12, 6];
+	const plain = composerEmptyText(member, ...counts);
+	assert.equal(
+		plain.text,
+		'이 기간에는 이 지기가 토요일 3타임에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 요일 12곡 · 모든 타임 6곡' +
+			' · 견습으로 4곡 · 전체 기간 9곡 · 클럽 전체 25곡'
+	);
+	assert.deepEqual(composerEmptyText({ ...member, includeMentees: true }, ...counts), {
+		...plain,
+		widenMentees: false,
+		text:
+			'이 기간에는 이 지기가 지기·견습으로 토요일 3타임에 이 작곡가의 곡을 튼 적이 없습니다 · 모든 요일 12곡' +
+			' · 모든 타임 6곡 · 전체 기간 9곡 · 클럽 전체 25곡'
+	});
+	// 신청곡만이면 '신청곡을', 전체 기간이면 앞말 없이
+	assert.equal(
+		composerEmptyText(
+			{ period: 'all', userId: '7', includeMentees: true, requested: 'true', slot: '3' },
+			25
+		).text,
+		'이 지기가 지기·견습으로 3타임에 이 작곡가의 신청곡을 튼 적이 없습니다 · 클럽 전체 25곡'
+	);
+	// 전체 지기면 견습 포함이어도 말은 그대로다.
+	assert.equal(
+		composerEmptyText({ period: '4', userId: null, includeMentees: true, weekday: '5' }, null).text,
+		'이 기간에는 토요일에 이 작곡가의 곡을 튼 적이 없습니다.'
+	);
 });
 
 test('composerEmptyText: 전체 지기면 견습 버튼이 없다', () => {
@@ -1492,7 +1527,7 @@ test('composerEmptyText: 개인이면 전체 기간 수를 견습 수 뒤, 클�
 	assert.deepEqual(
 		composerEmptyText({ period: '4', userId: '7', includeMentees: true }, 52, 3, 20),
 		{
-			text: '이 기간에는 이 지기가 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 20곡 · 클럽 전체 52곡',
+			text: '이 기간에는 이 지기가 지기·견습으로 이 작곡가의 곡을 튼 적이 없습니다 · 전체 기간 20곡 · 클럽 전체 52곡',
 			widenMember: true,
 			widenMentees: false,
 			widenPeriod: true

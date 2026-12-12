@@ -174,7 +174,9 @@ const isRequestedFilter = (requested) => requested === 'true' || requested === '
 // 수를 알면 말에 넣고, 모르면(불러오는 중·실패) 수 없이 보인다. 클럽도 0 이면 오늘의 말 그대로이고 보이지 않는다.
 // 견습 포함을 끄고 고른 지기가 같은 기간 견습으로 들어간 타임에서 이 작곡가를 튼 적이 있으면(menteeCount > 0)
 // '· 견습으로 100곡'을 클럽 수 앞에 넣고 '견습 포함해 보기'(widenMentees)를 보인다(학기 결산의 reportEmptyText 와 같다).
-// 그 수를 모르거나 0 이거나 견습 포함이 이미 켜져 있으면 오늘의 말 그대로이고 보이지 않는다.
+// 그 수를 모르거나 0 이거나 견습 포함이 이미 켜져 있으면 그 수를 넣지 않고 보이지 않는다. 견습 포함이 켜져 있으면
+// 말이 견습으로 들어간 타임도 센 것을 말한다(통계와 같다): '이 기간에는 이 지기가 지기·견습으로 토요일 3타임에
+// 이 작곡가의 곡을 튼 적이 없습니다'.
 // 기간이 전체 기간(또는 날짜가 둘 다 빈 직접 지정)이 아니면 '전체 기간에서 보기'(widenPeriod)를 보인다. 그 단추가
 // 열 수(wholeCount: 같은 지기·견습 포함, 기간 없이)를 알면 '· 전체 기간 52곡'을 견습 수 뒤, 클럽 수 앞에 넣는다.
 // 그 수가 0 이면 단추를 보이지 않고, 전체 지기면 '아직 이 작곡가의 곡을 튼 적이 없습니다.'라고 한다(개인은 오늘의 말).
@@ -273,8 +275,9 @@ export function composerEmptyText(
 			: requested === 'false'
 				? '신청곡 말고는 이 작곡가의 곡을'
 				: '이 작곡가의 곡을';
+	const who = userId ? `이 지기가 ${includeMentees ? '지기·견습으로 ' : ''}` : '';
 	const text =
-		`${lead}${userId ? '이 지기가 ' : ''}${when ? `${when}에 ` : ''}${what} 튼 적이 없습니다` +
+		`${lead}${who}${when ? `${when}에 ` : ''}${what} 튼 적이 없습니다` +
 		(showsWeekday ? ` · 모든 요일 ${weekdayWideCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsSlot ? ` · 모든 타임 ${slotWideCount.toLocaleString('ko-KR')}곡` : '') +
 		(showsRequested ? ` · 신청곡 포함 ${requestedWideCount.toLocaleString('ko-KR')}곡` : '') +

@@ -2134,13 +2134,20 @@ test('emptyListText: 신청곡만이면 견습 수도 신청곡의 수다', () =
 	});
 });
 
-test('emptyListText: 견습 수가 0이거나 모르거나 견습 포함이 켜져 있으면 오늘의 말', () => {
+test('emptyListText: 견습 수가 0이거나 모르면 오늘의 말, 견습 포함이 켜져 있으면 견습 수 없이 지기·견습으로', () => {
 	const filter = { period: '4', userId: 4, upcoming: '' };
 	const today = (club) => ({ ...emptyListText(filter, club), widenMentees: false });
 	for (const club of [2887, 0, null, undefined]) {
 		for (const unknown of [0, null, undefined])
 			assert.deepEqual(emptyListText(filter, club, unknown), today(club));
-		assert.deepEqual(emptyListText({ ...filter, includeMentees: true }, club, 591), today(club));
+		// 견습 포함이면 견습 수와 단추는 없고, 지기의 말만 견습으로 든 타임까지 센 것을 말한다.
+		assert.deepEqual(emptyListText({ ...filter, includeMentees: true }, club, 591), {
+			...today(club),
+			text:
+				club === 2887
+					? '이 기간에는 이 지기가 지기·견습으로 튼 선곡이 없습니다 · 클럽 전체 2,887곡'
+					: today(club).text
+		});
 	}
 	assert.deepEqual(emptyListText(filter, 2887, 0), {
 		text: '이 기간에는 이 지기의 선곡이 없습니다 · 클럽 전체 2,887곡',
@@ -3168,11 +3175,11 @@ test('emptyListText: 고른 요일·타임·시대(narrowed)를 지기의 말에
 	const today = emptyListText(view, ...counts);
 	assert.equal(
 		today.text,
-		'이 기간에는 이 지기의 선곡이 없습니다 · 전체 기간 8곡 · 모든 시대 4곡 · 모든 타임 20곡 · 클럽 전체 1곡'
+		'이 기간에는 이 지기가 지기·견습으로 튼 선곡이 없습니다 · 전체 기간 8곡 · 모든 시대 4곡 · 모든 타임 20곡 · 클럽 전체 1곡'
 	);
 	assert.deepEqual(emptyListText({ ...view, narrowed: '2타임 낭만' }, ...counts), {
 		...today,
-		text: '이 기간에는 이 지기의 2타임 낭만 선곡이 없습니다 · 전체 기간 8곡 · 모든 시대 4곡 · 모든 타임 20곡 · 클럽 전체 1곡'
+		text: '이 기간에는 이 지기가 지기·견습으로 튼 2타임 낭만 선곡이 없습니다 · 전체 기간 8곡 · 모든 시대 4곡 · 모든 타임 20곡 · 클럽 전체 1곡'
 	});
 	// 비었으면 오늘의 말과 같다.
 	assert.deepEqual(emptyListText({ ...view, narrowed: '' }, ...counts), today);
@@ -3180,6 +3187,69 @@ test('emptyListText: 고른 요일·타임·시대(narrowed)를 지기의 말에
 	assert.equal(
 		emptyListText({ period: 'all', userId: 1, era: '?', narrowed: '시대 미상' }, 3).text,
 		'이 지기의 시대 미상 선곡이 없습니다 · 클럽 전체 3곡'
+	);
+});
+
+test('emptyListText: 견습 포함이면 지기의 말이 지기·견습으로 튼 선곡이고, 뒤의 수와 단추는 그대로다', () => {
+	const view = { period: '2', userId: 1, upcoming: '', era: '낭만', narrowed: '2타임 낭만' };
+	const counts = [1, 6, 8, 4, undefined, undefined, { label: '타임', count: 20 }];
+	const plain = emptyListText(view, ...counts);
+	assert.equal(
+		plain.text,
+		'이 기간에는 이 지기의 2타임 낭만 선곡이 없습니다 · 견습으로 6곡 · 전체 기간 8곡 · 모든 시대 4곡' +
+			' · 모든 타임 20곡 · 클럽 전체 1곡'
+	);
+	const mentees = { ...view, includeMentees: true };
+	assert.deepEqual(emptyListText(mentees, ...counts), {
+		...plain,
+		widenMentees: false,
+		text:
+			'이 기간에는 이 지기가 지기·견습으로 튼 2타임 낭만 선곡이 없습니다 · 전체 기간 8곡 · 모든 시대 4곡' +
+			' · 모든 타임 20곡 · 클럽 전체 1곡'
+	});
+	// narrowed 가 없으면 '튼 선곡'
+	assert.equal(
+		emptyListText({ ...mentees, narrowed: '' }, 41).text,
+		'이 기간에는 이 지기가 지기·견습으로 튼 선곡이 없습니다 · 클럽 전체 41곡'
+	);
+	// 신청곡만이면 '튼 낭만 신청곡', 음반 번호의 수는 여전히 첫 문장 바로 뒤
+	assert.equal(
+		emptyListText(
+			{ ...mentees, requested: 'true', narrowed: '낭만' },
+			41,
+			null,
+			8,
+			undefined,
+			undefined,
+			{ cd: 'DG-4471', count: 3 }
+		).text,
+		'이 기간에는 이 지기가 지기·견습으로 튼 낭만 신청곡이 없습니다 · 음반 번호 DG-4471 3곡 · 전체 기간 8곡' +
+			' · 클럽 전체 41곡'
+	);
+	// 전체 기간이면 '이 기간에는' 없이
+	assert.deepEqual(emptyListText({ period: 'all', userId: 1, includeMentees: true }, 41), {
+		text: '이 지기가 지기·견습으로 튼 선곡이 없습니다 · 클럽 전체 41곡',
+		widenMember: true,
+		widenRequested: false,
+		widenMentees: false,
+		widenPeriod: false
+	});
+	assert.equal(
+		emptyListText({ period: 'all', userId: 1, includeMentees: false }, 41).text,
+		'이 지기의 선곡이 없습니다 · 클럽 전체 41곡'
+	);
+	// 지기가 없는 말('조건에 맞는')과 시작하지 않은 학기의 말은 그대로다.
+	assert.deepEqual(
+		emptyListText({ ...mentees, userId: null }, ...counts),
+		emptyListText({ ...view, userId: null }, ...counts)
+	);
+	assert.equal(
+		emptyListText({ ...mentees, userId: 1 }, 0).text,
+		'이 기간에는 조건에 맞는 선곡이 없습니다'
+	);
+	assert.equal(
+		emptyListText({ ...mentees, period: '13', upcoming: '시작 전' }, 40, 3, 12).text,
+		'아직 시작하지 않은 학기입니다 · 전체 기간 12곡'
 	);
 });
 

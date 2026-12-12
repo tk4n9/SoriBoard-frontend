@@ -575,6 +575,8 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
 // 고른 요일·타임·시대의 이름(narrowed, 통계처럼 요일·타임·시대 차례로 띄어 쓴 것)을 넘기면 지기의 말에 넣는다:
 // '이 기간에는 이 지기의 2타임 낭만 선곡이 없습니다'. 지기가 없는 말('조건에 맞는')과 시작하지 않은 학기의 말은
 // 그대로다. 비었으면 오늘의 말과 같다.
+// 견습 포함이 켜져 있으면 지기의 말이 견습으로 들어간 타임도 센 것을 말한다(통계의 emptyPeriodText 와 같다):
+// '이 기간에는 이 지기가 지기·견습으로 튼 2타임 낭만 선곡이 없습니다'. 뒤의 수와 단추는 그대로다.
 /**
  * @param {{ period: string, userId: number | string | null, upcoming?: string | boolean,
  *   requested?: string, includeMentees?: boolean, era?: string, narrowed?: string }} filter
@@ -634,7 +636,8 @@ export function emptyListText(
 			? ` · 음반 번호 ${cdSearch.cd} ${cdCount.toLocaleString('ko-KR')}곡`
 			: '';
 	const searchCd = byCd !== '';
-	const mine = `${where}이 지기의 ${narrowed ? `${narrowed} ` : ''}${noun}이 없습니다${byCd}`;
+	const who = includeMentees ? '이 지기가 지기·견습으로 튼 ' : '이 지기의 ';
+	const mine = `${where}${who}${narrowed ? `${narrowed} ` : ''}${noun}이 없습니다${byCd}`;
 	const mentees = widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '';
 	const wider =
 		(widenRequested && typeof requestedWideCount === 'number' && requestedWideCount > 0
