@@ -18,6 +18,7 @@ import {
 	eraOnlyText,
 	weekdayOnlyText,
 	oneGenreText,
+	oneEraText,
 	topOf,
 	rankCapNote,
 	rankCapSubtitle
@@ -353,6 +354,57 @@ test('a period with one 장르 says so instead of a 100% 장르 donut', () => {
 		'이 기간에 튼 160곡이 모두 협주곡입니다'
 	);
 	assert.equal(oneGenreText(one('협주곡', 2), one('교향곡', 3), '이 학기에'), '');
+});
+
+test('a period with one 시대 says so instead of a 100% 시대 donut', () => {
+	const one = (era, count) => ({ total_plays: count, labels: [era], values: [count] });
+	assert.equal(
+		oneEraText({ labels: ['낭만'], values: [160], total_plays: 160 }),
+		'이 기간에 튼 160곡이 모두 낭만입니다'
+	);
+	assert.equal(oneEraText(one('낭만', 1)), '이 기간에 튼 1곡은 낭만입니다');
+	assert.equal(oneEraText(one('바로크', 1234), null), '이 기간에 튼 1,234곡이 모두 바로크입니다');
+	// 모든 선곡이 시대 미상(eraDistribution 의 맨 뒤 '미상')이면 화면의 이름으로 쓴다.
+	assert.equal(oneEraText(one('미상', 12)), '이 기간에 튼 12곡이 모두 시대 미상입니다');
+	// 0곡인 시대는 세지 않는다.
+	assert.equal(
+		oneEraText({ total_plays: 5, labels: ['낭만', '바로크'], values: [5, 0] }),
+		'이 기간에 튼 5곡이 모두 낭만입니다'
+	);
+	// 지난 학기에도 같은 시대뿐이거나, 지난 학기에 선곡이 없다: 견줄 것이 없다.
+	assert.equal(oneEraText(one('낭만', 5), one('낭만', 12)), '이 기간에 튼 5곡이 모두 낭만입니다');
+	assert.equal(
+		oneEraText(one('낭만', 5), { total_plays: 0, labels: [], values: [] }),
+		'이 기간에 튼 5곡이 모두 낭만입니다'
+	);
+	assert.equal(
+		oneEraText(one('낭만', 5), { total_plays: 3, labels: ['낭만', '바로크'], values: [3, 0] }),
+		'이 기간에 튼 5곡이 모두 낭만입니다'
+	);
+	// 학기 결산은 기간을 '이 학기에'라 부른다.
+	assert.equal(
+		oneEraText(one('낭만', 160), null, '이 학기에'),
+		'이 학기에 튼 160곡이 모두 낭만입니다'
+	);
+	assert.equal(oneEraText(one('미상', 1), null, '이 학기에'), '이 학기에 튼 1곡은 시대 미상입니다');
+});
+
+test('the 시대 donut stays when there is more than one 시대 to show', () => {
+	const one = (era, count) => ({ total_plays: count, labels: [era], values: [count] });
+	// 이 기간에 시대가 둘이다(시대 미상도 하나로 센다).
+	assert.equal(oneEraText({ total_plays: 5, labels: ['낭만', '바로크'], values: [3, 2] }), '');
+	assert.equal(oneEraText({ total_plays: 5, labels: ['낭만', '미상'], values: [3, 2] }), '');
+	// 지난 학기에 다른 시대가 있었다: 표로 보기의 변화가 뜻이 있다.
+	assert.equal(
+		oneEraText(one('낭만', 3), { total_plays: 2, labels: ['낭만', '바로크'], values: [1, 1] }),
+		''
+	);
+	assert.equal(oneEraText(one('낭만', 3), one('미상', 2)), '');
+	// 선곡이 없거나, 아직 답이 없다.
+	assert.equal(oneEraText({ total_plays: 0, labels: [], values: [] }), '');
+	assert.equal(oneEraText({ total_plays: 0, labels: ['낭만'], values: [0] }), '');
+	assert.equal(oneEraText(null), '');
+	assert.equal(oneEraText(undefined), '');
 });
 
 test('the 장르 donut stays when there is more than one 장르 to show', () => {

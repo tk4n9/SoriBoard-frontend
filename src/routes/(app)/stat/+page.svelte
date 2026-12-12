@@ -91,6 +91,7 @@
 		unknownEraNote,
 		eraOnlyText,
 		oneGenreText,
+		oneEraText,
 		topOf,
 		rankCapNote,
 		PERFORMER_EMPTY
@@ -1666,6 +1667,14 @@
 		previousAsked === null || previousGenres || previousFailed.includes('diversity')
 			? oneGenreText(genres, previousGenres)
 			: '';
+	// 시대도 그렇다: 시대를 고르지 않았는데(eraOnly 가 아닌데) 이 기간의 선곡이 모두 한 시대이고 지난 학기에 다른 시대도
+	// 없으면 도넛·표·CSV 대신 이 말을 보인다(oneEraText). 시대 미상 경고(eraNote)는 그대로 둔다. 지난 학기의 시대도
+	// 다양성 요청에서 오므로 genreOnly 처럼 그 답이 오거나 실패한 뒤에야 정한다.
+	$: eraOneText =
+		!eraName && (previousAsked === null || previousEras || previousFailed.includes('diversity'))
+			? oneEraText(eras, previousEras)
+			: '';
+	$: eraLine = eraOnly || eraOneText;
 	// 요일별·타임별 선곡: 빈 요일·타임은 0 막대(statSchedule.js). 표는 요일·타임 순이고 타임 수·타임당 곡을 더한다.
 	$: weekdayView = scheduleView(data.weekdays, 'weekday');
 	// 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 타임별 선곡은 그 학기의 마지막 타임까지 그리고, 툴팁과
@@ -2667,21 +2676,21 @@
 					on:tabletoggle={(e) => toggleCard('eras', e.detail)}
 					bind:tableSort={tableSorts.eras}
 					title="시대별 분포"
-					option={eraOnly ? null : eraOpt}
-					data={eraOnly ? null : eras}
-					emptyText={eraOnly}
+					option={eraLine ? null : eraOpt}
+					data={eraLine ? null : eras}
+					emptyText={eraLine}
 					loading={loading.eras}
 					error={errors.eras}
 					retry={() => retry('eras')}
 					{fileTag}
 					note={eraOnly ? '' : eraNote}
 					noteLink={{ href: unknownEraHref, text: '작곡가 정리' }}
-					table={eraOnly ? null : eraTable}
+					table={eraLine ? null : eraTable}
 					links={eraLinks}
 					linkTitle="작곡가 정리에서 이 시대의 작곡가 보기 (모든 기간)"
 					on:itemclick={(e) => openBucket(eraSliceLinks, e)}
 					cellLinks={{ 1: { hrefs: eraRowLinks, title: '이 시대의 선곡 보기' } }}
-					csv={eraTable && tableCsv(eraTable)}
+					csv={eraLine ? null : eraTable && tableCsv(eraTable)}
 					csvHeaders={['시대', '횟수']}
 				/>
 				<ChartCard
@@ -2915,6 +2924,9 @@
 					<div class="kpi-value">
 						{#if eraName}
 							<span title="{eraName}만 보고 있어 시대 다양성을 재지 않습니다">—</span>
+						{:else if eraOneText}
+							<!-- 시대가 하나뿐이면 시대 카드에 표가 없어 열지 않고, 가리키면 카드의 그 말을 보인다 -->
+							<span title={eraOneText}>{pct(eraEvenness)}</span>
 						{:else if eraEvenness != null}
 							<button
 								type="button"

@@ -187,13 +187,44 @@ export const weekdayOnlyText = (weekdayName) =>
  */
 export function oneGenreText(genres, previous, where = '이 기간에') {
 	if (genres?.labels?.length !== 1) return '';
-	const genre = genres.labels[0];
-	if ((previous?.labels ?? []).some((label) => label !== genre)) return '';
-	const count = genres.values?.[0] ?? genres.total_plays;
+	return allOneText(
+		genres.labels[0],
+		genres.values?.[0] ?? genres.total_plays,
+		previous?.labels ?? [],
+		where
+	);
+}
+// 장르·시대 카드가 같이 쓰는 말: 기간의 count 곡이 모두 label 이고 지난 학기(previousLabels)에 다른 것이 없을 때.
+// name 은 화면의 이름(시대 미상은 '시대 미상').
+/**
+ * @param {string} label
+ * @param {number | undefined} count
+ * @param {string[]} previousLabels
+ * @param {string} where
+ * @param {string} [name]
+ */
+function allOneText(label, count, previousLabels, where, name = label) {
+	if (previousLabels.some((other) => other !== label)) return '';
 	if (!(count > 0)) return '';
 	return count === 1
-		? `${where} 튼 1곡은 ${genre}입니다`
-		: `${where} 튼 ${formatCount(count)}곡이 모두 ${genre}입니다`;
+		? `${where} 튼 1곡은 ${name}입니다`
+		: `${where} 튼 ${formatCount(count)}곡이 모두 ${name}입니다`;
+}
+// 시대를 고르지 않았는데(?era= 없음) 기간의 선곡이 모두 한 시대면 시대별 분포도 그 시대 100% 한 조각이라, 통계와
+// 학기 결산의 시대 카드가 이 말을 보인다(oneGenreText 와 같은 말). eras·previous 는 시대 봉투(eraDistribution:
+// 시대 미상은 맨 뒤의 '미상')이고, 0곡인 시대는 세지 않는다. 모든 선곡이 시대 미상이면 '시대 미상'이라 쓴다.
+/**
+ * @param {{ labels: string[], values: number[] } | null | undefined} eras
+ * @param {{ labels: string[], values: number[] } | null | undefined} [previous]
+ * @param {string} [where]
+ */
+export function oneEraText(eras, previous, where = '이 기간에') {
+	const played = (envelope) => (envelope?.labels ?? []).filter((_, i) => envelope.values?.[i] > 0);
+	const labels = played(eras);
+	if (labels.length !== 1) return '';
+	const era = labels[0];
+	const count = eras.values[eras.labels.indexOf(era)];
+	return allOneText(era, count, played(previous), where, era === '미상' ? '시대 미상' : era);
 }
 
 // 시계열(선곡 추이·선곡 수·다양성 추이): 기간과 계열마다 한 칸.

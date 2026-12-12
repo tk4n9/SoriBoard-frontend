@@ -14,6 +14,7 @@
 		eraOnlyText,
 		weekdayOnlyText,
 		oneGenreText,
+		oneEraText,
 		topOf,
 		PERFORMER_EMPTY
 	} from '$lib/statTable.js';
@@ -1272,8 +1273,14 @@
 		return { ...card, table, slotNote: previousSlotsNote(table, before, beforeLabel) };
 	};
 	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 표와 도넛 대신 그 까닭을 보인다(부제는 그대로).
-	const eraOnlyCard = (card, name) =>
-		name ? { ...card, table: null, note: '', empty: eraOnlyText(name) } : card;
+	// 시대를 고르지 않았어도 이 학기의 선곡이 모두 한 시대이고 지난 학기에 다른 시대도 없으면(oneEraText) 장르처럼
+	// 도넛과 표 대신 그 말(text)을 보인다. 시대 미상 경고(card.note)와 그 작곡가 정리 링크는 그대로 둔다.
+	const eraOnlyCard = (card, name, text) =>
+		name
+			? { ...card, table: null, note: '', empty: eraOnlyText(name) }
+			: text
+				? { ...card, table: null, empty: text }
+				: card;
 	// 이 학기의 선곡이 모두 한 장르이고 지난 학기에 다른 장르도 없으면(oneGenreText) 장르별 분포도 그 장르 100%뿐이라
 	// 도넛과 표 대신 그 말을 보인다(부제는 그대로, 통계·작곡가 페이지와 같다). 이 학기와 지난 학기는 함께 오므로
 	// (loadWithPrevious) 말이 보였다가 차트로 바뀌지 않는다.
@@ -1360,7 +1367,7 @@
 		)
 	].map((card) =>
 		card.key === 'eras'
-			? eraOnlyCard(card, eraName)
+			? eraOnlyCard(card, eraName, oneEraText(eras?.current, eras?.previous, '이 학기에'))
 			: card.key === 'genres'
 				? genreOnlyCard(card, oneGenreText(genres?.current, genres?.previous, '이 학기에'))
 				: card.key === 'weekdays'
@@ -2047,6 +2054,14 @@
 							</div>
 						{:else if !card.table}
 							<div class="placeholder empty">{card.empty ?? '데이터가 없습니다'}</div>
+							<!-- 한 시대의 말(oneEraText) 아래에도 시대 미상 경고를 둔다(다른 빈 카드는 note 가 없다) -->
+							{#if card.note}
+								<p class="mix-note">
+									{card.note}<span class="note-link"
+										>&nbsp;· <a href={unknownEraHref}>작곡가 정리</a></span
+									>
+								</p>
+							{/if}
 						{:else}
 							<div class="mix">
 								{#if card.chart}
