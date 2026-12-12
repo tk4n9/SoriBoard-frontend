@@ -3550,6 +3550,10 @@
 		.stat-page :global(.card:has(.table-view)) {
 			break-inside: auto;
 		}
+		/* 섹션 제목은 그 아래 첫 카드와 같은 쪽에(학기 결산의 카드 제목, #328 의 표 제목과 같다) */
+		.section-head {
+			break-after: avoid;
+		}
 		/* 표로 보기는 340px 상자 안에서 스크롤하지 않고 모든 행을 싣는다. 쪽을 넘는 표가 카드 밖으로 넘치지 않도록
 		   카드와 표 상자는 flex 를 풀고, 머리줄은 붙이지 않는다(새 쪽마다 브라우저가 머리줄을 다시 싣는다) */
 		.stat-page :global(.card:has(.table-view)),
