@@ -64,7 +64,8 @@
 		withSlotHours,
 		slotHoursTable,
 		slotChoices,
-		withoutPreviousSlots
+		withoutPreviousSlots,
+		previousSlotsNote
 	} from '$lib/slotHours.js';
 	import { pageTitle } from '$lib/statTitle.js';
 	import { clubShareText, previousShareText } from '$lib/statShare.js';
@@ -1260,11 +1261,15 @@
 			: card;
 	// 타임별 선곡의 표 끝에 시각 열(지난 학기에만 있는, 이 학기의 타임 수를 넘는 타임은 '—'). 다른 열의 자리는
 	// 그대로라 횟수 링크(cellLinks[1])도 그대로다. 시각이 없으면 표도 그대로다. 지난 학기(before)에 없던 타임(그
-	// 학기의 타임 수를 넘는 타임)은 지난 학기·변화 칸이 '—'다(slotHours.js, 통계와 같다).
-	const withSlotHoursTable = (card, hours, before) => ({
-		...card,
-		table: withoutPreviousSlots(slotHoursTable(card.table, card.pair?.current, hours), before)
-	});
+	// 학기의 타임 수를 넘는 타임)은 지난 학기·변화 칸이 '—'다(slotHours.js, 통계와 같다). 인쇄한 결산에는 툴팁이
+	// 없으므로 그 까닭을 표 아래 줄(slotNote)로 적는다. card.note 는 시대 미상의 '작곡가 정리' 링크와 함께 그려져 쓰지 않는다.
+	const withSlotHoursTable = (card, hours, before, beforeLabel) => {
+		const table = withoutPreviousSlots(
+			slotHoursTable(card.table, card.pair?.current, hours),
+			before
+		);
+		return { ...card, table, slotNote: previousSlotsNote(table, before, beforeLabel) };
+	};
 	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 표와 도넛 대신 그 까닭을 보인다(부제는 그대로).
 	const eraOnlyCard = (card, name) =>
 		name ? { ...card, table: null, note: '', empty: eraOnlyText(name) } : card;
@@ -1280,6 +1285,7 @@
 					...card,
 					table: null,
 					note: '',
+					slotNote: '',
 					empty: `${name}만 보고 있습니다 · 비율은 모든 타임에서 보입니다`,
 					subtitle
 				}
@@ -1339,7 +1345,8 @@
 					false
 				),
 				slotHourList,
-				previous
+				previous,
+				previousLabel
 			),
 			historyFilter,
 			'slot',
@@ -2057,6 +2064,9 @@
 										>&nbsp;· <a href={unknownEraHref}>작곡가 정리</a></span
 									>
 								</p>
+							{/if}
+							{#if card.slotNote}
+								<p class="mix-note">{card.slotNote}</p>
 							{/if}
 						{/if}
 					</section>

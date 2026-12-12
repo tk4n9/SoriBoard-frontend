@@ -6,7 +6,8 @@ import {
 	withSlotHours,
 	slotHoursTable,
 	slotChoices,
-	withoutPreviousSlots
+	withoutPreviousSlots,
+	previousSlotsNote
 } from '../../src/lib/slotHours.js';
 import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
 import { sortLabel, firstDirection, sortedOrder } from '../../src/lib/tableSort.js';
@@ -398,4 +399,109 @@ test("withoutPreviousSlots on 학기 결산's mixTable: 5·6타임 get — and 1
 	assert.deepEqual(fixed.rows.slice(0, 4), table.rows.slice(0, 4));
 	assert.deepEqual(fixed.rows[4], ['5타임', '32', '21.3%', '—', '—', SIX[4]]);
 	assert.deepEqual(fixed.rows[5], ['6타임', '19', '12.7%', '—', '—', SIX[5]]);
+});
+
+// #427: 학기 결산의 타임별 선곡 아래에 '—'의 까닭을 적는 줄.
+const reportTable = (before) => {
+	const now = sixNow();
+	return slotHoursTable(mixTable(now, before, '타임'), now, SIX);
+};
+
+test("previousSlotsNote: 4 → 6타임 on 학기 결산's table names 5·6타임 and last 학기's 4타임", () => {
+	const fixed = withoutPreviousSlots(reportTable(fourBefore()), { total_time: 4 });
+	assert.equal(
+		previousSlotsNote(fixed, { total_time: 4 }, '2026-1학기'),
+		'지난 학기(2026-1학기)는 4타임까지라 5·6타임은 견주지 않습니다'
+	);
+	// 학기 목록의 total_time 이 글자로 와도 같다. 이름이 비면 괄호 없이.
+	assert.equal(
+		previousSlotsNote(fixed, { total_time: '4' }, ''),
+		'지난 학기는 4타임까지라 5·6타임은 견주지 않습니다'
+	);
+});
+
+test('previousSlotsNote: one new 타임 says 6타임은, and a 지난 학기 play past its 타임 수 is left out', () => {
+	const five = scheduleView(
+		slots([
+			[1, 10, 8],
+			[2, 10, 8],
+			[3, 10, 8],
+			[4, 10, 8],
+			[5, 10, 8]
+		]),
+		'slot'
+	);
+	const fixed = withoutPreviousSlots(reportTable(five), { total_time: 5 });
+	assert.equal(
+		previousSlotsNote(fixed, { total_time: 5 }, '2026-1학기'),
+		'지난 학기(2026-1학기)는 5타임까지라 6타임은 견주지 않습니다'
+	);
+	// 지난 학기가 4타임이었는데 5타임에 선곡을 남겼으면 5타임은 비율이 그대로라 6타임만 적는다.
+	const past = withoutPreviousSlots(reportTable(five), { total_time: 4 });
+	assert.equal(
+		previousSlotsNote(past, { total_time: 4 }, '2026-1학기'),
+		'지난 학기(2026-1학기)는 4타임까지라 6타임은 견주지 않습니다'
+	);
+});
+
+test('previousSlotsNote: the — rows are read from the table, in 타임 order, joined with ·', () => {
+	const table = {
+		columns: [{ name: '타임' }, { name: '비율' }, { name: '지난 학기' }, { name: '변화' }],
+		rowHeader: 0,
+		rows: [
+			['7타임', '10.0%', '—', '—'],
+			['1타임', '50.0%', '60.0%', '-10.0%p'],
+			['5타임', '30.0%', '—', '—'],
+			['6타임', '10.0%', '5.0%', '+5.0%p']
+		]
+	};
+	assert.equal(
+		previousSlotsNote(table, { total_time: 4 }, '2026-1학기'),
+		'지난 학기(2026-1학기)는 4타임까지라 5·7타임은 견주지 않습니다'
+	);
+});
+
+test('previousSlotsNote: no — rows, or no 지난 학기 column, gives no note', () => {
+	// 지난 학기도 6타임: withoutPreviousSlots 가 표를 그대로 둔다.
+	const same = reportTable(fourBefore());
+	assert.equal(
+		previousSlotsNote(
+			withoutPreviousSlots(same, { total_time: 6 }),
+			{ total_time: 6 },
+			'2026-1학기'
+		),
+		''
+	);
+	// '—'로 바꾸기 전의 표(0.0%)에도 줄은 없다: 줄은 다 만든 표를 따른다.
+	assert.equal(previousSlotsNote(same, { total_time: 4 }, '2026-1학기'), '');
+	// 지난 학기에 선곡이 없으면 지난 학기 칸이 없다.
+	const now = sixNow();
+	const alone = slotHoursTable(mixTable(now, null, '타임'), now, SIX);
+	assert.ok(!alone.columns.some((c) => c.name === '지난 학기'));
+	assert.equal(
+		previousSlotsNote(
+			withoutPreviousSlots(alone, { total_time: 4 }),
+			{ total_time: 4 },
+			'2026-1학기'
+		),
+		''
+	);
+	assert.equal(previousSlotsNote(null, { total_time: 4 }, '2026-1학기'), '');
+	assert.equal(previousSlotsNote(undefined, { total_time: 4 }, '2026-1학기'), '');
+});
+
+test('previousSlotsNote: no 지난 학기, or a 타임 수 that cannot be read, gives no note', () => {
+	const fixed = withoutPreviousSlots(reportTable(fourBefore()), { total_time: 4 });
+	for (const semester of [
+		null,
+		undefined,
+		{},
+		{ total_time: null },
+		{ total_time: 'x' },
+		{ total_time: 0 },
+		{ total_time: 25 },
+		{ total_time: 4.5 }
+	]) {
+		assert.equal(previousSlotsNote(fixed, semester, '2026-1학기'), '', JSON.stringify(semester));
+	}
 });

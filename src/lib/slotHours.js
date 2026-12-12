@@ -165,6 +165,34 @@ export function withoutPreviousSlots(table, previousSemester) {
 }
 
 /**
+ * withoutPreviousSlots 를 거친 타임별 선곡의 표 → 지난 학기 칸이 '—'인 까닭을 적는 줄('지난 학기(2026-1학기)는
+ * 4타임까지라 5·6타임은 견주지 않습니다'). 학기 결산은 인쇄하는 페이지라 툴팁이 없어 '—'가 빠진 수치로 읽히지 않게
+ * 한다. 줄은 다 만든 표에서 읽는다: 이름이 'N타임'이고 N 이 지난 학기의 타임 수보다 크며 지난 학기 칸이 '—'인 행
+ * (withoutPreviousSlots 가 바꾼 행)의 번호를 작은 것부터 '·'로 잇는다. 지난 학기가 타임 수를 넘는 타임에 남긴
+ * 선곡은 그 비율이 그대로라 줄에 들지 않는다. 그런 행이 없거나, 표나 지난 학기 칸이 없거나, 지난 학기가 없거나 그
+ * 타임 수가 1 ~ 24 의 정수가 아니면 ''.
+ * @param {import('./statTable.js').Table | null | undefined} table
+ * @param {{ total_time?: unknown } | null | undefined} previousSemester 지난 학기(학기 목록의 항목)
+ * @param {string} previousLabel 지난 학기의 이름('2026-1학기'), 부제와 같은 것. 비었으면 괄호 없이 '지난 학기는'
+ */
+export function previousSlotsNote(table, previousSemester, previousLabel) {
+	const count = slotCount(previousSemester?.total_time);
+	if (!table || !count) return '';
+	const was = table.columns.findIndex((column) => column.name === '지난 학기');
+	if (was < 0) return '';
+	const numbers = table.rows
+		.map((row) => {
+			const m = SLOT_LABEL.exec(String(row[0]));
+			return m && Number(m[1]) > count && row[was] === '—' ? Number(m[1]) : 0;
+		})
+		.filter((n) => n > 0)
+		.sort((a, b) => a - b);
+	if (!numbers.length) return '';
+	const name = previousLabel ? `지난 학기(${previousLabel})` : '지난 학기';
+	return `${name}는 ${count}타임까지라 ${numbers.join('·')}타임은 견주지 않습니다`;
+}
+
+/**
  * 통계의 타임 select 가 '모든 타임' 뒤에 보일 타임 번호들('1' … 'N'). 기간이 한 학기(semester, 목록에 있는 그
  * 학기)면 N 은 그 학기의 하루 타임 수(total_time)이고, 아니면(전체 기간, 직접 지정, 목록에 없는 학기, 그 학기의
  * 타임 수가 틀렸을 때) 목록의 학기들 가운데 가장 큰 타임 수다. 1 ~ 24 의 정수가 아닌 타임 수는 세지 않는다.
