@@ -339,6 +339,20 @@ test('a period with one 장르 says so instead of a 100% 장르 donut', () => {
 		oneGenreText(one('협주곡', 5), { total_plays: 0, labels: [], values: [] }),
 		'이 기간에 튼 5곡이 모두 협주곡입니다'
 	);
+	// 학기 결산은 기간을 '이 학기에'라 부른다(통계와 작곡가 페이지는 그대로 '이 기간에').
+	assert.equal(
+		oneGenreText(one('협주곡', 200), null, '이 학기에'),
+		'이 학기에 튼 200곡이 모두 협주곡입니다'
+	);
+	assert.equal(
+		oneGenreText(one('협주곡', 1), null, '이 학기에'),
+		'이 학기에 튼 1곡은 협주곡입니다'
+	);
+	assert.equal(
+		oneGenreText(one('협주곡', 160), one('협주곡', 12), undefined),
+		'이 기간에 튼 160곡이 모두 협주곡입니다'
+	);
+	assert.equal(oneGenreText(one('협주곡', 2), one('교향곡', 3), '이 학기에'), '');
 });
 
 test('the 장르 donut stays when there is more than one 장르 to show', () => {

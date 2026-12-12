@@ -90,6 +90,7 @@
 		groupEvenness,
 		unknownEraNote,
 		eraOnlyText,
+		oneGenreText,
 		topOf,
 		rankCapNote,
 		PERFORMER_EMPTY
@@ -1658,6 +1659,13 @@
 	$: genreTable =
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
+	// 이 기간의 선곡이 모두 한 장르이고 지난 학기에 다른 장르도 없으면 100% 한 조각 대신 이 말을 보인다
+	// (oneGenreText, 작곡가 페이지와 같다). 지난 학기의 장르는 다양성 요청(previousRequests.diversity)에서 오므로,
+	// 그 답이 오거나 실패한 뒤에야 정한다: 말이 보였다가 차트로 바뀌지 않게.
+	$: genreOnly =
+		previousAsked === null || previousGenres || previousFailed.includes('diversity')
+			? oneGenreText(genres, previousGenres)
+			: '';
 	// 요일별·타임별 선곡: 빈 요일·타임은 0 막대(statSchedule.js). 표는 요일·타임 순이고 타임 수·타임당 곡을 더한다.
 	$: weekdayView = scheduleView(data.weekdays, 'weekday');
 	// 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 타임별 선곡은 그 학기의 마지막 타임까지 그리고, 툴팁과
@@ -2682,14 +2690,15 @@
 					on:tabletoggle={(e) => toggleCard('genres', e.detail)}
 					bind:tableSort={tableSorts.genres}
 					title="장르별 분포"
-					option={genreOpt}
-					data={genres}
+					option={genreOnly ? null : genreOpt}
+					data={genreOnly ? null : genres}
+					emptyText={genreOnly}
 					loading={loading.genres}
 					error={errors.genres}
 					retry={() => retry('genres')}
 					{fileTag}
-					table={genreTable}
-					csv={genreTable && tableCsv(genreTable)}
+					table={genreOnly ? null : genreTable}
+					csv={genreOnly ? null : genreTable && tableCsv(genreTable)}
 					csvHeaders={['장르', '횟수']}
 				/>
 				<ChartCard
@@ -2929,7 +2938,10 @@
 				</div>
 				<div class="kpi">
 					<div class="kpi-value">
-						{#if genreEvenness != null}
+						<!-- 장르가 하나뿐이면 장르 카드에 표가 없어 열지 않고, 가리키면 카드의 그 말을 보인다 -->
+						{#if genreOnly}
+							<span title={genreOnly}>{pct(genreEvenness)}</span>
+						{:else if genreEvenness != null}
 							<button
 								type="button"
 								class="kpi-link kpi-open"

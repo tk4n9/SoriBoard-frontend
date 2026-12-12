@@ -13,6 +13,7 @@
 		unknownEraNote,
 		eraOnlyText,
 		weekdayOnlyText,
+		oneGenreText,
 		topOf,
 		PERFORMER_EMPTY
 	} from '$lib/statTable.js';
@@ -1273,6 +1274,11 @@
 	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 표와 도넛 대신 그 까닭을 보인다(부제는 그대로).
 	const eraOnlyCard = (card, name) =>
 		name ? { ...card, table: null, note: '', empty: eraOnlyText(name) } : card;
+	// 이 학기의 선곡이 모두 한 장르이고 지난 학기에 다른 장르도 없으면(oneGenreText) 장르별 분포도 그 장르 100%뿐이라
+	// 도넛과 표 대신 그 말을 보인다(부제는 그대로, 통계·작곡가 페이지와 같다). 이 학기와 지난 학기는 함께 오므로
+	// (loadWithPrevious) 말이 보였다가 차트로 바뀌지 않는다.
+	const genreOnlyCard = (card, text) =>
+		text ? { ...card, table: null, note: '', empty: text } : card;
 	// 요일 하나를 골랐으면(?weekday=) 요일별 선곡도 그 요일 100%뿐이라 표 대신 그 까닭을 보인다(통계와 같은 말).
 	// 타임별 선곡은 그대로 그 요일의 선곡을 타임별로 보인다. 그때 stats/weekdays 는 묻지 않으므로(loadAll) 부제는
 	// 요약의 짝으로 쓴다(subtitle): 요약도 그 요일로 거르므로(cachedJson) '총 N곡'은 stats/weekdays 의 합과 같다.
@@ -1355,19 +1361,21 @@
 	].map((card) =>
 		card.key === 'eras'
 			? eraOnlyCard(card, eraName)
-			: card.key === 'weekdays'
-				? weekdayOnlyCard(
-						card,
-						weekdayName,
-						mixSubtitle(data.summary, label, previousLabel, previousEmpty)
-					)
-				: card.key === 'slots'
-					? slotOnlyCard(
+			: card.key === 'genres'
+				? genreOnlyCard(card, oneGenreText(genres?.current, genres?.previous, '이 학기에'))
+				: card.key === 'weekdays'
+					? weekdayOnlyCard(
 							card,
-							slotName,
+							weekdayName,
 							mixSubtitle(data.summary, label, previousLabel, previousEmpty)
 						)
-					: card
+					: card.key === 'slots'
+						? slotOnlyCard(
+								card,
+								slotName,
+								mixSubtitle(data.summary, label, previousLabel, previousEmpty)
+							)
+						: card
 	);
 
 	// 선곡 다양성: 통계의 시대·장르 다양성 칸과 같은 정수 %와 지난 학기와 견준 줄(%p).

@@ -176,22 +176,24 @@ export const eraOnlyText = (eraName) =>
 /** @param {string} weekdayName */
 export const weekdayOnlyText = (weekdayName) =>
 	weekdayName ? `${weekdayName}만 보고 있습니다 · 비율은 모든 요일에서 보입니다` : '';
-// 기간의 선곡이 모두 한 장르면 장르별 분포는 늘 그 장르 100% 한 조각이라, 작곡가 페이지의 장르 카드가 이 말을
-// 보인다. genres 는 stats/genres 의 답(백엔드는 센 장르만 준다), previous 는 지난 학기의 답(없거나 비었으면
-// 견줄 것이 없다). 지난 학기에 다른 장르가 있었으면 표로 보기의 변화가 뜻이 있으므로 ''(차트 그대로)다.
+// 기간의 선곡이 모두 한 장르면 장르별 분포는 늘 그 장르 100% 한 조각이라, 통계·학기 결산·작곡가 페이지의 장르
+// 카드가 이 말을 보인다. genres 는 장르 봉투(stats/genres 나 다양성 응답의 summary.genre, 백엔드는 센 장르만
+// 준다), previous 는 지난 학기의 것(없거나 비었으면 견줄 것이 없다). 지난 학기에 다른 장르가 있었으면 표로 보기의
+// 변화가 뜻이 있으므로 ''(차트 그대로)다. where 는 기간의 이름: 학기 결산은 '이 학기에'.
 /**
  * @param {{ labels: string[], values: number[], total_plays?: number } | null | undefined} genres
  * @param {{ labels: string[] } | null | undefined} [previous]
+ * @param {string} [where]
  */
-export function oneGenreText(genres, previous) {
+export function oneGenreText(genres, previous, where = '이 기간에') {
 	if (genres?.labels?.length !== 1) return '';
 	const genre = genres.labels[0];
 	if ((previous?.labels ?? []).some((label) => label !== genre)) return '';
 	const count = genres.values?.[0] ?? genres.total_plays;
 	if (!(count > 0)) return '';
 	return count === 1
-		? `이 기간에 튼 1곡은 ${genre}입니다`
-		: `이 기간에 튼 ${formatCount(count)}곡이 모두 ${genre}입니다`;
+		? `${where} 튼 1곡은 ${genre}입니다`
+		: `${where} 튼 ${formatCount(count)}곡이 모두 ${genre}입니다`;
 }
 
 // 시계열(선곡 추이·선곡 수·다양성 추이): 기간과 계열마다 한 칸.
