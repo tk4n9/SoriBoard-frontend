@@ -1286,6 +1286,9 @@
 	// (loadWithPrevious) 말이 보였다가 차트로 바뀌지 않는다.
 	const genreOnlyCard = (card, text) =>
 		text ? { ...card, table: null, note: '', empty: text } : card;
+	// 그 말은 카드와 선곡 다양성 칸이 함께 쓴다(칸은 열 것이 없어 글자로 두고, 가리키면 그 말을 보인다).
+	$: eraLine = eraName ? '' : oneEraText(eras?.current, eras?.previous, '이 학기에');
+	$: genreLine = oneGenreText(genres?.current, genres?.previous, '이 학기에');
 	// 요일 하나를 골랐으면(?weekday=) 요일별 선곡도 그 요일 100%뿐이라 표 대신 그 까닭을 보인다(통계와 같은 말).
 	// 타임별 선곡은 그대로 그 요일의 선곡을 타임별로 보인다. 그때 stats/weekdays 는 묻지 않으므로(loadAll) 부제는
 	// 요약의 짝으로 쓴다(subtitle): 요약도 그 요일로 거르므로(cachedJson) '총 N곡'은 stats/weekdays 의 합과 같다.
@@ -1367,9 +1370,9 @@
 		)
 	].map((card) =>
 		card.key === 'eras'
-			? eraOnlyCard(card, eraName, oneEraText(eras?.current, eras?.previous, '이 학기에'))
+			? eraOnlyCard(card, eraName, eraLine)
 			: card.key === 'genres'
-				? genreOnlyCard(card, oneGenreText(genres?.current, genres?.previous, '이 학기에'))
+				? genreOnlyCard(card, genreLine)
 				: card.key === 'weekdays'
 					? weekdayOnlyCard(
 							card,
@@ -1393,17 +1396,20 @@
 		genres: ['장르 다양성', '장르별 분포']
 	};
 	// only: 시대 하나만 보고 있으면 그 이름(시대 다양성은 늘 0%라 재지 않고 '—', 통계와 같다).
-	const diversityTile = (key, now, before, only = '') => ({
+	// line: 카드가 한 시대·한 장르의 말(eraLine·genreLine)만 보이면 그 말. 그때 칸은 열 것이 없어 버튼이 아닌
+	// 글자로 두고(plain), 가리키면 그 말을 보인다(통계와 같다). 숫자와 지난 학기 줄은 그대로다.
+	const diversityTile = (key, now, before, only = '', line = '') => ({
 		key,
 		name: TILE_NAMES[key][0],
 		title: TILE_NAMES[key][1],
 		value: only ? '—' : pct(groupEvenness(now)),
 		change: only ? '' : evennessChangeText(groupEvenness(now), groupEvenness(before)),
-		why: only && `${only}만 보고 있어 ${TILE_NAMES[key][0]}을 재지 않습니다`
+		why: only ? `${only}만 보고 있어 ${TILE_NAMES[key][0]}을 재지 않습니다` : line,
+		plain: !!(only || line)
 	});
 	$: diversityTiles = [
-		diversityTile('eras', diversity?.era, previousDiversity?.era, eraName),
-		diversityTile('genres', diversity?.genre, previousDiversity?.genre)
+		diversityTile('eras', diversity?.era, previousDiversity?.era, eraName, eraLine),
+		diversityTile('genres', diversity?.genre, previousDiversity?.genre, '', genreLine)
 	];
 
 	// 처음 튼 작곡가·곡: 클럽 전체에서 처음 튼 날이 이 학기인 것. 부제는 그 개수와, 지난 학기의
@@ -2116,9 +2122,9 @@
 						<div class="kpi-row diversity-row">
 							{#each diversityTiles as tile}
 								<div class="kpi">
-									<!-- 다양성 % 는 위의 시대별·장르별 분포 카드로 간다('—' 이면 글자 그대로) -->
+									<!-- 다양성 % 는 위의 시대별·장르별 분포 카드로 간다('—' 이거나 카드가 그 말뿐이면 글자 그대로) -->
 									<div class="kpi-value">
-										{#if tile.value !== '—'}
+										{#if tile.value !== '—' && !tile.plain}
 											<button
 												type="button"
 												class="kpi-link kpi-open"
