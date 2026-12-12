@@ -13,6 +13,7 @@
 		rankCapNote,
 		shareTable,
 		topOf,
+		oneGenreText,
 		PERFORMER_EMPTY
 	} from '$lib/statTable.js';
 	import { WORKS_LIMIT, barItemIndex, previousCountLinks } from '$lib/statDrill.js';
@@ -1363,6 +1364,12 @@
 	$: genreTable =
 		genres &&
 		(previousGenres ? mixTable(genres, previousGenres, '장르') : shareTable(genres, '장르'));
+	// 이 기간의 선곡이 모두 한 장르이고 지난 학기에 다른 장르도 없으면 100% 한 조각 대신 이 말을 보인다
+	// (oneGenreText). 지난 학기를 견주면 그 답이 오거나 실패한 뒤에야 정한다: 말이 보였다가 차트로 바뀌지 않게.
+	$: genreOnly =
+		previousAsked === null || previousGenres || previousFailed.includes('genres')
+			? oneGenreText(genres, previousGenres)
+			: '';
 	// 요일별·타임별 선곡(통계와 같다): 빈 요일·타임은 0 막대(statSchedule.js). 표는 요일·타임 순이고 타임 수·
 	// 타임당 곡을 더한다. 학기를 고르면 지난 학기·변화까지(지난 학기에 선곡이 없으면 worksTable 처럼 두지 않는다).
 	// 요일 하나를 골랐으면(?weekday=) 요일별 선곡은 그 요일 100%뿐이라 묻지도 그리지도 않고 이 말을 보인다.
@@ -2374,14 +2381,15 @@
 					on:tabletoggle={(e) => toggleCard('genres', e.detail)}
 					bind:tableSort={tableSorts.genres}
 					title="장르별 분포"
-					option={genreOpt}
-					data={genres}
+					option={genreOnly ? null : genreOpt}
+					data={genreOnly ? null : genres}
+					emptyText={genreOnly}
 					loading={loading.genres}
 					error={errors.genres}
 					retry={() => retry('genres')}
 					{fileTag}
-					table={genreTable}
-					csv={genreTable && tableCsv(genreTable)}
+					table={genreOnly ? null : genreTable}
+					csv={genreOnly ? null : genreTable && tableCsv(genreTable)}
 					csvHeaders={['장르', '횟수']}
 				/>
 				<!-- 요일·타임별 선곡: 이 작곡가를 어느 요일, 몇 번째 타임에 트는지(stats/weekdays·slots, 통계와 같다).

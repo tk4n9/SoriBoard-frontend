@@ -17,6 +17,7 @@ import {
 	unknownEraNote,
 	eraOnlyText,
 	weekdayOnlyText,
+	oneGenreText,
 	topOf,
 	rankCapNote,
 	rankCapSubtitle
@@ -315,4 +316,48 @@ test('under one 요일 the 요일별 선곡 card says why it shows no 비율', (
 	assert.equal(weekdayOnlyText('토요일'), '토요일만 보고 있습니다 · 비율은 모든 요일에서 보입니다');
 	// 모든 요일: 말이 없고 카드는 그대로다.
 	assert.equal(weekdayOnlyText(''), '');
+});
+
+test('a period with one 장르 says so instead of a 100% 장르 donut', () => {
+	const one = (genre, count) => ({ total_plays: count, labels: [genre], values: [count] });
+	// 지난 학기가 없다(전체 기간, 첫 학기).
+	assert.equal(oneGenreText(one('협주곡', 18)), '이 기간에 튼 18곡이 모두 협주곡입니다');
+	assert.equal(oneGenreText(one('협주곡', 1234), null), '이 기간에 튼 1,234곡이 모두 협주곡입니다');
+	assert.equal(oneGenreText(one('기타', 3), undefined), '이 기간에 튼 3곡이 모두 기타입니다');
+	assert.equal(oneGenreText(one('독주곡', 1)), '이 기간에 튼 1곡은 독주곡입니다');
+	// values 가 없으면 total_plays 로 센다.
+	assert.equal(
+		oneGenreText({ total_plays: 7, labels: ['교향곡'] }),
+		'이 기간에 튼 7곡이 모두 교향곡입니다'
+	);
+	// 지난 학기에도 같은 장르뿐이거나, 지난 학기에 선곡이 없다: 견줄 것이 없다.
+	assert.equal(
+		oneGenreText(one('협주곡', 5), one('협주곡', 12)),
+		'이 기간에 튼 5곡이 모두 협주곡입니다'
+	);
+	assert.equal(
+		oneGenreText(one('협주곡', 5), { total_plays: 0, labels: [], values: [] }),
+		'이 기간에 튼 5곡이 모두 협주곡입니다'
+	);
+});
+
+test('the 장르 donut stays when there is more than one 장르 to show', () => {
+	const one = (genre, count) => ({ total_plays: count, labels: [genre], values: [count] });
+	// 지난 학기에 다른 장르가 있었다: 표로 보기의 변화가 뜻이 있다.
+	assert.equal(oneGenreText(one('협주곡', 2), one('교향곡', 3)), '');
+	assert.equal(
+		oneGenreText(one('협주곡', 2), {
+			total_plays: 5,
+			labels: ['교향곡', '협주곡'],
+			values: [3, 2]
+		}),
+		''
+	);
+	// 이 기간에 장르가 둘이다.
+	assert.equal(oneGenreText({ total_plays: 5, labels: ['교향곡', '협주곡'], values: [3, 2] }), '');
+	// 선곡이 없거나, 아직 답이 없다.
+	assert.equal(oneGenreText({ total_plays: 0, labels: [], values: [] }), '');
+	assert.equal(oneGenreText(null), '');
+	assert.equal(oneGenreText(undefined), '');
+	assert.equal(oneGenreText({ total_plays: 0, labels: ['협주곡'], values: [0] }), '');
 });
