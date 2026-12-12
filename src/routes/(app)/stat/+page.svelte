@@ -48,7 +48,9 @@
 		withSlotHours,
 		slotHoursTable,
 		slotChoices,
-		withoutPreviousSlots
+		withoutPreviousSlots,
+		spanSlotHours,
+		SLOT_HOURS_DIFFER
 	} from '$lib/slotHours.js';
 	import { ANSWERS_KEY, createAnswerCache, keptJson } from '$lib/answerCache.js';
 	import {
@@ -1657,12 +1659,26 @@
 	// 요일별·타임별 선곡: 빈 요일·타임은 0 막대(statSchedule.js). 표는 요일·타임 순이고 타임 수·타임당 곡을 더한다.
 	$: weekdayView = scheduleView(data.weekdays, 'weekday');
 	// 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 타임별 선곡은 그 학기의 마지막 타임까지 그리고, 툴팁과
-	// 표의 시각 열이 각 타임의 시각을 적는다(slotHours.js). 그 밖의 기간이나 시각을 읽을 수 없는 학기는 그대로다.
+	// 표의 시각 열이 각 타임의 시각을 적는다(slotHours.js). 전체 기간·직접 지정·목록에 없는 이번 학기는 그 기간에
+	// 걸친 학기들의 시각이 모두 같을 때만 그 시각을 쓰고, 다르면 카드 아래에 그렇다고 적는다(spanSlotHours).
+	// 시각을 읽을 수 없는 학기는 그대로다.
 	$: slotSemesterId = period === CURRENT ? semesterIdOf(semesterOf(startDate), semesters) : period;
 	$: slotSemester = semesters.find((s) => String(s.id) === slotSemesterId);
 	// 타임 select 의 타임들: 한 학기면 그 학기의 타임 수까지, 아니면 학기들 가운데 가장 많은 타임 수까지(slotHours.js).
 	$: slotOptions = slotChoices(semesters, slotSemester, slot);
-	$: slotHourList = slotHours(slotSemester);
+	$: spanHours =
+		!slotSemester && [ALL, CUSTOM, CURRENT].includes(period)
+			? spanSlotHours(
+					semesters,
+					period === CUSTOM
+						? { start: customStart, end: customEnd }
+						: period === ALL
+							? { start: '', end: '' }
+							: { start: startDate, end: endDate },
+					endDate
+				)
+			: { hours: null, differ: false };
+	$: slotHourList = slotHours(slotSemester) ?? spanHours.hours;
 	$: slotView = withSlotHours(scheduleView(data.slots, 'slot'), slotHourList);
 	$: weekdayOpt =
 		weekdayView && countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView));
@@ -2851,6 +2867,7 @@
 					on:itemclick={(e) => openBucket(slotLinks, e)}
 					cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
 					csv={slotOnly ? null : slotTable && tableCsv(slotTable)}
+					note={spanHours.differ && !slotOnly && slotView?.labels?.length ? SLOT_HOURS_DIFFER : ''}
 				/>
 			</div>
 

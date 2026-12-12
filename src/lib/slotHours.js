@@ -1,11 +1,13 @@
 // 통계의 타임별 선곡을 한 학기로 볼 때 각 타임의 시각('3타임 · 13:40~15:35'). 타임은 번호이고 학기마다 시작·끝
-// 시각, 하루 타임 수(total_time), 쉬는 시간(rest_time, 분)이 다르다(백엔드 Semester). 시각은 학기 설정 페이지
+// 시각, 하루 타임 수(total_time), 쉬는 시간(rest_time, 분)이 다르다(백엔드 Semester). 전체 기간·직접 지정처럼 여러
+// 학기에 걸친 기간은 그 학기들의 시각이 모두 같을 때만 그 시각을 쓴다(spanSlotHours). 시각은 학기 설정 페이지
 // (timetable.svelte 의 calculateTime)와 똑같이 센다: 타임 길이 = (끝 − 시작 − 쉬는 시간 × (n − 1)) / n 분,
 // i번째 타임은 시작 + (i − 1) × (길이 + 쉬는 시간)에 시작해 길이만큼 뒤에 끝난다. 둘 다 밀리초로 반올림한 뒤
 // 초를 버리고 HH:MM 으로 적는다. Date·시간대를 쓰지 않는 셈이라 어느 시간대에서도 같다.
 // 시각은 학기의 지금 설정이다: 끝난 학기의 시각을 나중에 고쳤으면 새 시각이 보인다(학기 설정 페이지와 같다).
 
 import { formatShare } from './statTable.js';
+import { bucketRange } from './statBucket.js';
 
 // 하루의 타임 번호로 믿을 만한 가장 큰 수(statSchedule.js 의 MAX_SLOT 과 같다). 그보다 많으면 시각을 쓰지 않는다.
 const MAX_SLOT = 24;
@@ -210,4 +212,48 @@ export function slotChoices(semesters, semester, slot) {
 	const choices = Array.from({ length: n }, (_, i) => String(i + 1));
 	if (slot && !choices.includes(slot)) choices.push(slot);
 	return choices;
+}
+
+// 기간에 걸친 학기들의 시각이 서로 달라 타임별 선곡이 시각을 적지 않을 때 카드 아래에 보이는 말(통계, 작곡가 페이지).
+export const SLOT_HOURS_DIFFER = '타임 시각은 학기마다 다릅니다 · 한 학기를 고르면 시각을 적습니다';
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * 한 학기가 아닌 기간(전체 기간, 직접 지정, 목록에 없는 이번 학기)의 타임 시각. 학기 목록에서 날짜(bucketRange 의
+ * 학기 버킷, 백엔드와 같은 규칙)가 기간과 겹치는 학기들을 본다. 기간의 끝은 오늘을 넘지 않고, 아직 시작하지 않은
+ * 학기(시작일이 오늘보다 뒤)는 세지 않는다. 그 학기들의 시각(slotHours)이 모두 같으면(타임 수도 같다) 그 시각을
+ * 한 학기처럼 쓰고(hours), 다르면 hours 는 null 이고 differ 가 true 다(카드가 SLOT_HOURS_DIFFER 를 보인다).
+ * 겹치는 학기가 없거나, 목록이 없거나, 겹치는 학기 하나라도 시각을 읽을 수 없거나, 기간·오늘이 YYYY-MM-DD 가
+ * 아니면 { hours: null, differ: false }(오늘의 '3타임' 그대로, 말 없음). 연도·학기를 읽을 수 없는 학기는 날짜를
+ * 몰라 세지 않는다. 시각은 각 학기의 지금 설정이다(slotHours 와 같다).
+ * @param {Array<{ year?: unknown, semester_num?: unknown, start_time?: unknown, end_time?: unknown, total_time?: unknown, rest_time?: unknown }> | null | undefined} semesters
+ * @param {{ start?: string, end?: string }} range YYYY-MM-DD. 시작이 비면 첫 학기부터, 끝이 비면 오늘까지
+ * @param {string} today YYYY-MM-DD
+ * @returns {{ hours: string[] | null, differ: boolean }}
+ */
+export function spanSlotHours(semesters, range, today) {
+	const none = { hours: null, differ: false };
+	const start = range?.start ?? '';
+	const asked = range?.end || today;
+	if (!ISO_DATE.test(today) || (start && !ISO_DATE.test(start)) || !ISO_DATE.test(asked)) {
+		return none;
+	}
+	const end = asked < today ? asked : today;
+	/** @type {string[][]} */
+	const lists = [];
+	for (const semester of semesters ?? []) {
+		const dates = semester && bucketRange('semester', `${semester.year}-${semester.semester_num}`);
+		if (!dates || dates.start > today) continue;
+		if (dates.start > end || (start && dates.end < start)) continue;
+		const hours = slotHours(semester);
+		if (!hours) return none;
+		lists.push(hours);
+	}
+	if (!lists.length) return none;
+	const [first] = lists;
+	const same = lists.every(
+		(hours) => hours.length === first.length && hours.every((when, i) => when === first[i])
+	);
+	return same ? { hours: first, differ: false } : { hours: null, differ: true };
 }

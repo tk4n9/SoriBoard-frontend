@@ -62,7 +62,9 @@
 		withSlotHours,
 		slotHoursTable,
 		slotChoices,
-		withoutPreviousSlots
+		withoutPreviousSlots,
+		spanSlotHours,
+		SLOT_HOURS_DIFFER
 	} from '$lib/slotHours.js';
 	import {
 		DEFAULT_KIND,
@@ -1370,11 +1372,24 @@
 	$: slotOnly = slotName ? `${slotName}만 보고 있습니다 · 비율은 모든 타임에서 보입니다` : '';
 	$: weekdayView = scheduleView(weekdays, 'weekday');
 	// 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 타임별 선곡은 그 학기의 마지막 타임까지 그리고, 툴팁과
-	// 표의 시각 열이 각 타임의 시각을 적는다(slotHours.js, 통계와 같다). 전체 기간·직접 지정은 그대로다.
+	// 표의 시각 열이 각 타임의 시각을 적는다(slotHours.js, 통계와 같다). 전체 기간·직접 지정·목록에 없는 이번 학기는
+	// 그 기간에 걸친 학기들의 시각이 모두 같을 때만 그 시각을 쓰고, 다르면 카드 아래에 그렇다고 적는다(spanSlotHours).
 	$: slotSemesterId =
 		period === CURRENT ? semesterIdOf(semesterOf(current.start), semesters) : period;
 	$: slotSemester = semesters.find((s) => String(s.id) === slotSemesterId);
-	$: slotHourList = slotHours(slotSemester);
+	$: spanHours =
+		!slotSemester && [ALL, CUSTOM, CURRENT].includes(period)
+			? spanSlotHours(
+					semesters,
+					period === CUSTOM
+						? { start: customStart, end: customEnd }
+						: period === ALL
+							? { start: '', end: '' }
+							: current,
+					current.end
+				)
+			: { hours: null, differ: false };
+	$: slotHourList = slotHours(slotSemester) ?? spanHours.hours;
 	// 타임 select 의 타임들: 한 학기면 그 학기의 타임 수까지, 아니면 학기 목록의 가장 많은 타임 수까지(통계와 같은
 	// slotChoices). 그보다 큰 고른 타임(?slot=9)도 둔다.
 	$: slotOptions = slotChoices(semesters, slotSemester, slot);
@@ -2398,6 +2413,9 @@
 						on:itemclick={(e) => openBar(slotLinks, e, false)}
 						cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
 						csv={slotOnly ? null : slotTable && tableCsv(slotTable)}
+						note={spanHours.differ && !slotOnly && slotView?.labels?.length
+							? SLOT_HOURS_DIFFER
+							: ''}
 					/>
 				</div>
 				<!-- 처음 튼 곡: 클럽 전체에서 처음 튼 날이 이 기간에 드는 이 작곡가의 곡(stats/firsts, 통계와 같다).

@@ -7,7 +7,9 @@ import {
 	slotHoursTable,
 	slotChoices,
 	withoutPreviousSlots,
-	previousSlotsNote
+	previousSlotsNote,
+	spanSlotHours,
+	SLOT_HOURS_DIFFER
 } from '../../src/lib/slotHours.js';
 import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
 import { sortLabel, firstDirection, sortedOrder } from '../../src/lib/tableSort.js';
@@ -504,4 +506,108 @@ test('previousSlotsNote: no 지난 학기, or a 타임 수 that cannot be read, 
 	]) {
 		assert.equal(previousSlotsNote(fixed, semester, '2026-1학기'), '', JSON.stringify(semester));
 	}
+});
+
+// spanSlotHours: 학기 목록의 항목(연도·학기·시각). 오늘은 2026-12-12.
+const TODAY = '2026-12-12';
+const term = (id, year, num, extra = {}) => ({
+	id,
+	year,
+	semester_num: num,
+	...DEFAULTS,
+	...extra
+});
+const PAST = [term(1, 2025, 1), term(2, 2025, 2), term(3, 2026, 1)];
+const NONE = { hours: null, differ: false };
+const TEN = slotHours({ ...DEFAULTS, start_time: '10:00:00' });
+
+test('spanSlotHours: 전체 기간의 학기들이 모두 기본 시각이면 그 시각', () => {
+	assert.deepEqual(spanSlotHours(PAST, { start: '', end: '' }, TODAY), {
+		hours: FOUR,
+		differ: false
+	});
+});
+
+test('spanSlotHours: 한 학기의 시작 시각이 다르면 시각 없이 differ', () => {
+	const list = [term(1, 2025, 1), term(2, 2025, 2, { start_time: '10:00:00' }), term(3, 2026, 1)];
+	assert.deepEqual(spanSlotHours(list, { start: '', end: '' }, TODAY), {
+		hours: null,
+		differ: true
+	});
+});
+
+test('spanSlotHours: 타임 수가 다른 학기가 있으면 differ', () => {
+	const list = [term(1, 2025, 1), term(2, 2025, 2, { total_time: 5 }), term(3, 2026, 1)];
+	assert.deepEqual(spanSlotHours(list, { start: '', end: '' }, TODAY), {
+		hours: null,
+		differ: true
+	});
+});
+
+test('spanSlotHours: 한 학기 안의 직접 지정은 그 학기의 시각(겹치지 않는 학기는 보지 않는다)', () => {
+	const list = [term(2, 2025, 2), term(3, 2026, 1, { start_time: '10:00:00' })];
+	assert.deepEqual(spanSlotHours(list, { start: '2026-03-01', end: '2026-04-30' }, TODAY), {
+		hours: TEN,
+		differ: false
+	});
+	assert.notDeepEqual(TEN, FOUR);
+});
+
+test('spanSlotHours: 1~2월은 전해 2학기라 2025-2 와 2026-1 에 걸친 직접 지정은 differ', () => {
+	const list = [term(2, 2025, 2), term(3, 2026, 1, { start_time: '10:00:00' })];
+	assert.deepEqual(spanSlotHours(list, { start: '2026-02-01', end: '2026-03-15' }, TODAY), {
+		hours: null,
+		differ: true
+	});
+	// 1~2월만이면 2025-2 하나
+	assert.deepEqual(spanSlotHours(list, { start: '2026-01-05', end: '2026-02-27' }, TODAY), {
+		hours: FOUR,
+		differ: false
+	});
+});
+
+test('spanSlotHours: 아직 시작하지 않은 학기는 세지 않는다', () => {
+	const list = [
+		...PAST,
+		term(4, 2026, 2),
+		term(5, 2027, 1, { start_time: '10:00:00', end_time: '18:00:00', total_time: 6 })
+	];
+	assert.deepEqual(spanSlotHours(list, { start: '', end: '' }, TODAY), {
+		hours: FOUR,
+		differ: false
+	});
+	// 오늘을 넘는 직접 지정의 끝도 오늘까지다
+	assert.deepEqual(spanSlotHours(list, { start: '2026-10-01', end: '2027-05-31' }, TODAY), {
+		hours: FOUR,
+		differ: false
+	});
+	// 시작 전 학기만 덮는 기간은 겹치는 학기가 없다
+	assert.deepEqual(spanSlotHours(list, { start: '2027-03-01', end: '2027-05-31' }, TODAY), NONE);
+});
+
+test('spanSlotHours: 목록이 없거나, 겹치는 학기가 없거나, 시각을 읽을 수 없는 학기가 있으면 그대로', () => {
+	assert.deepEqual(spanSlotHours([], { start: '', end: '' }, TODAY), NONE);
+	assert.deepEqual(spanSlotHours(null, { start: '', end: '' }, TODAY), NONE);
+	assert.deepEqual(spanSlotHours(undefined, { start: '', end: '' }, TODAY), NONE);
+	assert.deepEqual(spanSlotHours(PAST, { start: '2020-03-01', end: '2020-05-31' }, TODAY), NONE);
+	const broken = [term(1, 2025, 1), term(2, 2025, 2, { end_time: '09:00:00' }), term(3, 2026, 1)];
+	assert.deepEqual(spanSlotHours(broken, { start: '', end: '' }, TODAY), NONE);
+	// 읽을 수 없는 학기가 기간 밖이면 상관없다
+	assert.deepEqual(spanSlotHours(broken, { start: '2026-03-01', end: '' }, TODAY), {
+		hours: FOUR,
+		differ: false
+	});
+});
+
+test('spanSlotHours: 날짜가 YYYY-MM-DD 가 아니면 그대로', () => {
+	assert.deepEqual(spanSlotHours(PAST, { start: '2026-3-1', end: '' }, TODAY), NONE);
+	assert.deepEqual(spanSlotHours(PAST, { start: '', end: 'soon' }, TODAY), NONE);
+	assert.deepEqual(spanSlotHours(PAST, { start: '', end: '' }, ''), NONE);
+});
+
+test('SLOT_HOURS_DIFFER: 카드 아래의 말', () => {
+	assert.equal(
+		SLOT_HOURS_DIFFER,
+		'타임 시각은 학기마다 다릅니다 · 한 학기를 고르면 시각을 적습니다'
+	);
 });
