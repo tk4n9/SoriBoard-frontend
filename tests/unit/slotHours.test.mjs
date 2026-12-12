@@ -9,7 +9,7 @@ import {
 	withoutPreviousSlots
 } from '../../src/lib/slotHours.js';
 import { scheduleView, scheduleTable } from '../../src/lib/statSchedule.js';
-import { sortLabel } from '../../src/lib/tableSort.js';
+import { sortLabel, firstDirection, sortedOrder } from '../../src/lib/tableSort.js';
 import { mixTable } from '../../src/lib/semesterReport.js';
 
 // 백엔드 Semester 의 기본값(09:30–17:40, 4타임, 쉬는 시간 10분)
@@ -134,7 +134,7 @@ test('no hours, no plays or unknown labels: the view comes back as it was', () =
 	assert.equal(withSlotHours(gap, FOUR), gap);
 });
 
-test('표로 보기: 시각 is the last ordered column, and the other columns keep their place', () => {
+test('표로 보기: 시각 is the last ordered, numeric column, and the other columns keep their place', () => {
 	const view = withSlotHours(scheduleView(slots([[2, 4, 2]]), 'slot'), FOUR);
 	const plain = scheduleTable(view, '타임');
 	const table = slotHoursTable(plain, view, FOUR);
@@ -142,7 +142,7 @@ test('표로 보기: 시각 is the last ordered column, and the other columns ke
 		table.columns.map((c) => c.name),
 		['타임', '횟수', '비율', '타임 수', '타임당 곡', '시각']
 	);
-	assert.deepEqual(table.columns.at(-1), { name: '시각', ordered: true });
+	assert.deepEqual(table.columns.at(-1), { name: '시각', numeric: true, ordered: true });
 	assert.deepEqual(table.rows[1], ['2타임', '4', '100.0%', '2', '2.0', '11:35~13:30']);
 	assert.deepEqual(
 		table.rows.map((row) => row.slice(0, -1)),
@@ -150,6 +150,21 @@ test('표로 보기: 시각 is the last ordered column, and the other columns ke
 	);
 	assert.equal(sortLabel(table, 5, 'ascending'), '시각 순');
 	assert.equal(sortLabel(table, 5, 'descending'), '시각 역순');
+	assert.equal(firstDirection(table, 5), 'ascending');
+});
+
+test('표로 보기: the numeric 시각 column still sorts in 타임 order, not by its text', () => {
+	const view = withSlotHours(scheduleView(slots([[2, 4, 2]]), 'slot'), FOUR);
+	const table = slotHoursTable(scheduleTable(view, '타임'), view, FOUR);
+	const rows = table.rows.map((row) => row[0]);
+	assert.deepEqual(
+		sortedOrder(table, 5, 'ascending').map((r) => rows[r]),
+		['1타임', '2타임', '3타임', '4타임']
+	);
+	assert.deepEqual(
+		sortedOrder(table, 5, 'descending').map((r) => rows[r]),
+		['4타임', '3타임', '2타임', '1타임']
+	);
 });
 
 test('rows in another order still get their own hours', () => {

@@ -112,7 +112,8 @@ export function withSlotHours(view, hours) {
 /**
  * 타임별 선곡의 표(scheduleTable) → 맨 뒤에 시각 열('13:40~15:35', 타임 수를 넘는 타임은 '—')을 더한 표.
  * 다른 열의 자리는 그대로다. 행은 이름(첫 열)으로 맞추므로 지난 학기와 합친 표(지난 학기에만 있는 타임)도 맞다.
- * ordered: 머리줄로 정렬하면 타임 순과 그 역순이다('시각 순'). 시각이 없거나(null) withSlotHours 가 보기를
+ * ordered: 머리줄로 정렬하면 타임 순과 그 역순이다('시각 순'). numeric: 날짜 열처럼 내용만큼의 폭에 오른쪽 맞춤이라
+ * 학기 결산에서 남는 폭이 타임 열로 간다(수치 칸들이 요일별 선곡처럼 오른쪽에 붙는다). 시각이 없거나(null) withSlotHours 가 보기를
  * 그대로 두었으면(tipNames 가 없다) 표도 그대로다.
  * @param {import('./statTable.js').Table | null | undefined} table
  * @param {{ tipNames?: string[] } | null | undefined} view withSlotHours 의 보기
@@ -122,7 +123,7 @@ export function slotHoursTable(table, view, hours) {
 	if (!table || !hours || !view?.tipNames) return table;
 	return {
 		...table,
-		columns: [...table.columns, { name: '시각', ordered: true }],
+		columns: [...table.columns, { name: '시각', numeric: true, ordered: true }],
 		rows: table.rows.map((row) => [...row, hoursOf(row[0], hours)])
 	};
 }
