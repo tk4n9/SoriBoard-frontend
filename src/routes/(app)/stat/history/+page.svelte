@@ -10,7 +10,7 @@
 	import { downloadCsvTable } from '$lib/csvTable.js';
 	import { todayStamp } from '$lib/csv.js';
 	import { downloadName, memberFileText } from '$lib/statFileName.js';
-	import { pageTitle, periodTitle } from '$lib/statTitle.js';
+	import { pageTitle, periodTitle, printViewText } from '$lib/statTitle.js';
 	import { semesterRangeOf, semesterOf, semesterIdOf } from '$lib/statBucket.js';
 	import {
 		slotHours,
@@ -894,6 +894,21 @@
 		periodTitle({ period, start: customStart, end: customEnd }, semesters),
 		'선곡 기록'
 	);
+	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기, 시대·신청곡·요일·타임(시각까지), 순서. 통계의 printView 와
+	// 같은 차례다. 화면에서는 툴바의 고르기가 말한다. 지기를 고르지 않았으면 지기는 넣지 않는다(탭 제목과 같다).
+	// '2026-1학기 · 가상일+견습 · 낭만 · 2타임 · 11:35~13:30 · 오래된 순'
+	$: printView = pageTitle(
+		printViewText(
+			{ period, start: customStart, end: customEnd },
+			semesters,
+			memberFileText({ userId, name: userName, includeMentees })
+		),
+		eraText(era),
+		REQUESTED_LABEL[requested] ?? '',
+		weekdayText(weekday),
+		slotTipName(slotText(slot), slotHourList),
+		order === ORDER_OLDEST ? '오래된 순' : ''
+	);
 </script>
 
 <svelte:head>
@@ -907,6 +922,7 @@
 			<span class="period">{periodText}</span>
 			{#if ongoing}<span class="period">{ongoing}</span>{/if}
 			{#if upcoming}<span class="period">{upcoming}</span>{/if}
+			{#if printView}<span class="period print-only">{printView}</span>{/if}
 			<a class="stat-link" href={statLink}>통계</a>
 			<a class="stat-link" href="/stat/composers">작곡가 정리</a>
 			<a class="stat-link" href={reportLink}>학기 결산</a>
@@ -917,7 +933,7 @@
 		</div>
 	</header>
 
-	<div class="toolbar">
+	<div class="toolbar" class:chipless={!targets.length && !cd}>
 		<form class="search" role="search" on:submit|preventDefault={onSearch}>
 			<input
 				type="search"
@@ -1236,6 +1252,11 @@
 		display: none;
 		margin: -4px 0 8px;
 	}
+	/* 인쇄한 머리말의 보기(아래 @media print). 긴 이름은 낱말 사이에서만 줄을 바꾼다(통계와 같다) */
+	.print-only {
+		display: none;
+		word-break: keep-all;
+	}
 	.stat-link,
 	.variants-note a {
 		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);
@@ -1406,7 +1427,18 @@
 			display: block !important;
 		}
 		/* 검색어는 개수 줄에 남는다. 버튼은 모두 뺀다: .toolbar 의 것(해제, 기간·지기 고르기 안의 적용·다시 시도,
-		   나중에 툴바에 더할 버튼도)까지 */
+		   나중에 툴바에 더할 버튼도)까지. 고르기(기간·직접 지정의 날짜, 지기·견습 포함, 신청곡, 시대, 요일, 타임,
+		   순서)도 뺀다: 머리말의 printView 가 글로 말한다(통계와 같다). 필터 칩(작곡가·음반)은 남고, 칩이 없으면
+		   빈 툴바는 자리를 차지하지 않는다 */
+		.print-only {
+			display: inline !important;
+		}
+		.toolbar select,
+		.toolbar :global(.period-select),
+		.toolbar :global(.member-select),
+		.toolbar.chipless {
+			display: none !important;
+		}
 		.search,
 		.stat-link,
 		.export,
