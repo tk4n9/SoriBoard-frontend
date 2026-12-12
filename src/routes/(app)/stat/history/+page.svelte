@@ -857,9 +857,18 @@
 	// 검색어를 음반 번호로 읽은 선곡이 있으면 그 수와 '음반 번호로 찾기'를 맨 앞에 둔다.
 	// clubCount·menteeCount·wholeCount·eraWideCount·requestedWideCount·cdSearchCount·scheduleWideCount 는 보이는
 	// 목록의 것이라 늦게 와도 그 목록과 맞는다. 요일도 타임도 없으면 scheduleWide 를 넘기지 않는다(오늘과 같다).
+	// 지기의 말은 고른 요일·타임·시대를 통계의 차례로 이름한다(narrowed): '이 지기의 2타임 낭만 선곡이 없습니다'.
 	$: scheduleLabel = scheduleWideLabel({ weekday, slot });
 	$: emptyList = emptyListText(
-		{ period, userId, upcoming, requested, includeMentees, era },
+		{
+			period,
+			userId,
+			upcoming,
+			requested,
+			includeMentees,
+			era,
+			narrowed: [weekdayText(weekday), slotText(slot), eraText(era)].filter(Boolean).join(' ')
+		},
 		clubCount,
 		menteeCount,
 		wholeCount,

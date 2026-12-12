@@ -572,9 +572,12 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
 // (widenSchedule)도 돌려준다: label 이 있고 시작하지 않은 학기가 아니면 보이고, 그 수가 0 이면 감추며, 0 보다 크면
 // '· 모든 요일 12곡'을 모든 시대의 수 뒤, 클럽의 수 앞에 넣는다. 모르면 수 없이 버튼을 보인다. 넘기지 않으면
 // widenSchedule 은 없다.
+// 고른 요일·타임·시대의 이름(narrowed, 통계처럼 요일·타임·시대 차례로 띄어 쓴 것)을 넘기면 지기의 말에 넣는다:
+// '이 기간에는 이 지기의 2타임 낭만 선곡이 없습니다'. 지기가 없는 말('조건에 맞는')과 시작하지 않은 학기의 말은
+// 그대로다. 비었으면 오늘의 말과 같다.
 /**
  * @param {{ period: string, userId: number | string | null, upcoming?: string | boolean,
- *   requested?: string, includeMentees?: boolean, era?: string }} filter
+ *   requested?: string, includeMentees?: boolean, era?: string, narrowed?: string }} filter
  * @param {number | null | undefined} clubCount 같은 조건(지기·견습 없이)의 클럽 선곡 수
  * @param {number | null | undefined} [menteeCount] 같은 조건에서 이 지기의 견습 포함 선곡 수
  * @param {number | null | undefined} [wholeCount] 같은 조건에서 기간만 전체 기간으로 바꾼 선곡 수
@@ -586,7 +589,7 @@ export function partialPrintText(loaded, count, showAllLimit = SHOW_ALL_LIMIT) {
  *   widenPeriod: boolean, widenEra?: boolean, searchCd?: boolean, widenSchedule?: boolean }}
  */
 export function emptyListText(
-	{ period, userId, upcoming, requested = '', includeMentees = false, era },
+	{ period, userId, upcoming, requested = '', includeMentees = false, era, narrowed = '' },
 	clubCount,
 	menteeCount,
 	wholeCount,
@@ -631,7 +634,7 @@ export function emptyListText(
 			? ` · 음반 번호 ${cdSearch.cd} ${cdCount.toLocaleString('ko-KR')}곡`
 			: '';
 	const searchCd = byCd !== '';
-	const mine = `${where}이 지기의 ${noun}이 없습니다${byCd}`;
+	const mine = `${where}이 지기의 ${narrowed ? `${narrowed} ` : ''}${noun}이 없습니다${byCd}`;
 	const mentees = widenMentees ? ` · 견습으로 ${menteeCount.toLocaleString('ko-KR')}곡` : '';
 	const wider =
 		(widenRequested && typeof requestedWideCount === 'number' && requestedWideCount > 0

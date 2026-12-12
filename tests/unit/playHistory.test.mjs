@@ -3161,3 +3161,67 @@ test('emptyListText: 시작하지 않은 학기는 모든 요일의 수를 쓰�
 		true
 	);
 });
+
+test('emptyListText: 고른 요일·타임·시대(narrowed)를 지기의 말에 넣고, 버튼은 그대로다', () => {
+	const view = { period: '2', userId: 1, upcoming: '', includeMentees: true, era: '낭만' };
+	const counts = [1, null, 8, 4, undefined, undefined, { label: '타임', count: 20 }];
+	const today = emptyListText(view, ...counts);
+	assert.equal(
+		today.text,
+		'이 기간에는 이 지기의 선곡이 없습니다 · 전체 기간 8곡 · 모든 시대 4곡 · 모든 타임 20곡 · 클럽 전체 1곡'
+	);
+	assert.deepEqual(emptyListText({ ...view, narrowed: '2타임 낭만' }, ...counts), {
+		...today,
+		text: '이 기간에는 이 지기의 2타임 낭만 선곡이 없습니다 · 전체 기간 8곡 · 모든 시대 4곡 · 모든 타임 20곡 · 클럽 전체 1곡'
+	});
+	// 비었으면 오늘의 말과 같다.
+	assert.deepEqual(emptyListText({ ...view, narrowed: '' }, ...counts), today);
+	// 시대 미상도 eraText 의 이름 그대로
+	assert.equal(
+		emptyListText({ period: 'all', userId: 1, era: '?', narrowed: '시대 미상' }, 3).text,
+		'이 지기의 시대 미상 선곡이 없습니다 · 클럽 전체 3곡'
+	);
+});
+
+test('emptyListText: 신청곡만이면 narrowed 뒤에 신청곡, 음반 번호의 수는 여전히 첫 문장 바로 뒤', () => {
+	const view = { period: '4', userId: 4, upcoming: '', requested: 'true', era: '바로크' };
+	const found = { cd: 'DG-4471', count: 3 };
+	const narrowed = { ...view, narrowed: '토요일 바로크' };
+	assert.equal(
+		emptyListText(narrowed, 40, 2, 12, 9, 5, found, { label: '요일', count: 7 }).text,
+		'이 기간에는 이 지기의 토요일 바로크 신청곡이 없습니다 · 음반 번호 DG-4471 3곡 · 견습으로 2곡' +
+			' · 전체 기간 12곡 · 신청곡 포함 5곡 · 모든 시대 9곡 · 모든 요일 7곡 · 클럽 전체 40곡'
+	);
+	// 클럽 수를 몰라도 견습이 있으면 지기의 말
+	assert.equal(
+		emptyListText(narrowed, null, 2).text,
+		'이 기간에는 이 지기의 토요일 바로크 신청곡이 없습니다 · 견습으로 2곡'
+	);
+});
+
+test('emptyListText: narrowed 는 지기가 없는 말과 시작하지 않은 학기의 말을 바꾸지 않는다', () => {
+	const noUser = { period: '2', userId: null, upcoming: '', era: '중세' };
+	const counts = [null, null, null, 5, undefined, undefined, { label: '타임', count: 0 }];
+	assert.deepEqual(
+		emptyListText({ ...noUser, narrowed: '2타임 중세' }, ...counts),
+		emptyListText(noUser, ...counts)
+	);
+	assert.equal(
+		emptyListText({ ...noUser, narrowed: '2타임 중세' }, ...counts).text,
+		'이 기간에는 조건에 맞는 선곡이 없습니다 · 모든 시대 5곡'
+	);
+	// 지기를 골랐어도 클럽도 0이면 '조건에 맞는'
+	assert.equal(
+		emptyListText({ ...noUser, userId: 1, narrowed: '2타임 중세' }, 0).text,
+		'이 기간에는 조건에 맞는 선곡이 없습니다'
+	);
+	const upcoming = { period: '13', userId: 4, upcoming: '시작 전 · 2027-03-01부터', era: '낭만' };
+	assert.deepEqual(
+		emptyListText({ ...upcoming, narrowed: '월요일 3타임 낭만' }, 40, 3, 12),
+		emptyListText(upcoming, 40, 3, 12)
+	);
+	assert.equal(
+		emptyListText({ ...upcoming, narrowed: '월요일 3타임 낭만' }, 40, 3, 12).text,
+		'아직 시작하지 않은 학기입니다 · 전체 기간 12곡'
+	);
+});
