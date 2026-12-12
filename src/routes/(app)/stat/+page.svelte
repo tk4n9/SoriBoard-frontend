@@ -1476,6 +1476,7 @@
 		slotName
 	);
 	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체면 '전체'), 시대. 화면에서는 기간·지기·시대 고르기가 말한다.
+	// 타임은 학기 결산의 머리말처럼 그 시각까지('3타임 · 13:40~15:35'); 시각을 모르면(학기마다 다르다) '3타임'.
 	$: printView = pageTitle(
 		printViewText(
 			{ period, start: customStart, end: customEnd },
@@ -1485,7 +1486,7 @@
 		eraName,
 		requestedName,
 		weekdayName,
-		slotName
+		slotTipName(slotName, slotHourList)
 	);
 	$: subtitleFor = (envelope) =>
 		envelope ? `${viewLabel} · 총 ${envelope.total_plays.toLocaleString('ko-KR')}곡` : '';

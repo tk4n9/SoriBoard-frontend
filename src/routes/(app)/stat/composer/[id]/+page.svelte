@@ -1263,12 +1263,13 @@
 					'작곡가'
 				);
 	// 종이에만: 머리말의 날짜 뒤에 학기 이름과 지기(전체 지기면 빼고, 차트 부제와 같다).
-	// 화면에서는 기간·지기 고르기가 말한다.
+	// 화면에서는 기간·지기 고르기가 말한다. 타임은 학기 결산의 머리말처럼 그 시각까지('3타임 · 13:40~15:35');
+	// 시각을 모르면(학기마다 다르다) '3타임'.
 	$: printView = pageTitle(
 		printViewText(filter, semesters, memberText),
 		requestedName,
 		weekdayName,
-		slotName
+		slotTipName(slotName, slotHourList)
 	);
 	// 머리말의 '바로크 · 1685년생': 시대는 그 시대의 작곡가 정리로 가는 링크(ERAS 밖이면 글자)
 	$: facts = composerFactsParts(composer);
