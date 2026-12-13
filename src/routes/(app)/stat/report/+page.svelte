@@ -15,6 +15,7 @@
 		weekdayOnlyText,
 		oneGenreText,
 		oneEraText,
+		oneKnownEraText,
 		topOf,
 		PERFORMER_EMPTY
 	} from '$lib/statTable.js';
@@ -1290,6 +1291,9 @@
 		text ? { ...card, table: null, note: '', empty: text } : card;
 	// 그 말은 카드와 선곡 다양성 칸이 함께 쓴다(칸은 열 것이 없어 글자로 두고, 가리키면 그 말을 보인다).
 	$: eraLine = eraName ? '' : oneEraText(eras?.current, eras?.previous, '이 학기에');
+	// 시대를 아는 선곡이 모두 한 시대이고 시대 미상도 있으면 시대 다양성은 늘 0%다(미상을 빼고 잰다). 카드는 그 시대와
+	// 미상 두 조각이라 칸은 버튼 그대로 두고, 가리키면 그 까닭을 말한다(통계의 시대 다양성 칸과 같다, 이 학기만 본다).
+	$: eraKnown = eraName ? '' : oneKnownEraText(eras?.current);
 	$: genreLine = oneGenreText(genres?.current, genres?.previous, '이 학기에');
 	// 요일 하나를 골랐으면(?weekday=) 요일별 선곡도 그 요일 100%뿐이라 표 대신 그 까닭을 보인다(통계와 같은 말).
 	// 타임별 선곡은 그대로 그 요일의 선곡을 타임별로 보인다. 그때 stats/weekdays 는 묻지 않으므로(loadAll) 부제는
@@ -1400,17 +1404,18 @@
 	// only: 시대 하나만 보고 있으면 그 이름(시대 다양성은 늘 0%라 재지 않고 '—', 통계와 같다).
 	// line: 카드가 한 시대·한 장르의 말(eraLine·genreLine)만 보이면 그 말. 그때 칸은 열 것이 없어 버튼이 아닌
 	// 글자로 두고(plain), 가리키면 그 말을 보인다(통계와 같다). 숫자와 지난 학기 줄은 그대로다.
-	const diversityTile = (key, now, before, only = '', line = '') => ({
+	// reason: 버튼인 칸이 0% 인 까닭(eraKnown). 버튼의 title·aria-label(open)이 '… 보기' 앞에 그 말을 붙인다.
+	const diversityTile = (key, now, before, only = '', line = '', reason = '') => ({
 		key,
 		name: TILE_NAMES[key][0],
-		title: TILE_NAMES[key][1],
+		open: `${reason ? `${reason}입니다 · ` : ''}${TILE_NAMES[key][1]} 보기`,
 		value: only ? '—' : pct(groupEvenness(now)),
 		change: only ? '' : evennessChangeText(groupEvenness(now), groupEvenness(before)),
 		why: only ? `${only}만 보고 있어 ${TILE_NAMES[key][0]}을 재지 않습니다` : line,
 		plain: !!(only || line)
 	});
 	$: diversityTiles = [
-		diversityTile('eras', diversity?.era, previousDiversity?.era, eraName, eraLine),
+		diversityTile('eras', diversity?.era, previousDiversity?.era, eraName, eraLine, eraKnown),
 		diversityTile('genres', diversity?.genre, previousDiversity?.genre, '', genreLine)
 	];
 
@@ -2131,9 +2136,8 @@
 												type="button"
 												class="kpi-link kpi-open"
 												on:click={() => openCard(tile.key)}
-												title="{tile.title} 보기"
-												aria-label="{tile.name} {tile.value} — {tile.title} 보기"
-												>{tile.value}</button
+												title={tile.open}
+												aria-label="{tile.name} {tile.value} — {tile.open}">{tile.value}</button
 											>
 										{:else if tile.why}
 											<span title={tile.why}>{tile.value}</span>
