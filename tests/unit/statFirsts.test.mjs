@@ -4,6 +4,7 @@ import {
 	hasPeriodStart,
 	firstsSubtitle,
 	firstsEmptyText,
+	firstsNoneText,
 	byCount,
 	firstDayHref,
 	workDateLinks
@@ -110,6 +111,63 @@ test('an empty list says there is none in this period, with the previous 학기 
 		firstsEmptyText('처음 튼 작곡가', '명', items(1234)),
 		'처음 튼 작곡가 — 이 기간에는 없습니다 · 지난 학기 1,234명'
 	);
+});
+
+test('a section with nothing new says so once, with every previous 학기 count, 0 included', () => {
+	const items = (n) => ({ items: Array.from({ length: n }, (_, i) => ({ id: i })) });
+	assert.equal(
+		firstsNoneText('작곡가도 곡도', [
+			{ label: '작곡가', unit: '명', previous: items(3) },
+			{ label: '곡', unit: '곡', previous: items(3) }
+		]),
+		'이 기간에는 처음 튼 작곡가도 곡도 없습니다 · 지난 학기 작곡가 3명, 곡 3곡'
+	);
+	assert.equal(
+		firstsNoneText('연주자·지휘자·오케스트라가', [
+			{ label: '연주자', unit: '명', previous: items(2) },
+			{ label: '지휘자', unit: '명', previous: items(0) },
+			{ label: '오케스트라', unit: '곳', previous: items(1) }
+		]),
+		'이 기간에는 처음 튼 연주자·지휘자·오케스트라가 없습니다 · 지난 학기 연주자 2명, 지휘자 0명, 오케스트라 1곳'
+	);
+	assert.equal(
+		firstsNoneText('작곡가도 곡도', [
+			{ label: '작곡가', unit: '명', previous: items(1234) },
+			{ label: '곡', unit: '곡', previous: items(0) }
+		]),
+		'이 기간에는 처음 튼 작곡가도 곡도 없습니다 · 지난 학기 작곡가 1,234명, 곡 0곡'
+	);
+});
+
+test('a section with nothing new leaves the previous 학기 out while any previous answer is missing', () => {
+	const items = (n) => ({ items: Array.from({ length: n }, (_, i) => ({ id: i })) });
+	const performers = (a, b, c) => [
+		{ label: '연주자', unit: '명', previous: a },
+		{ label: '지휘자', unit: '명', previous: b },
+		{ label: '오케스트라', unit: '곳', previous: c }
+	];
+	const bare = '이 기간에는 처음 튼 연주자·지휘자·오케스트라가 없습니다';
+	assert.equal(
+		firstsNoneText('연주자·지휘자·오케스트라가', performers(null, items(1), items(2))),
+		bare
+	);
+	assert.equal(
+		firstsNoneText('연주자·지휘자·오케스트라가', performers(items(1), null, items(2))),
+		bare
+	);
+	assert.equal(
+		firstsNoneText('연주자·지휘자·오케스트라가', performers(items(1), items(2), undefined)),
+		bare
+	);
+	assert.equal(firstsNoneText('연주자·지휘자·오케스트라가', performers(null, null, null)), bare);
+	assert.equal(
+		firstsNoneText('작곡가도 곡도', [
+			{ label: '작곡가', unit: '명' },
+			{ label: '곡', unit: '곡' }
+		]),
+		'이 기간에는 처음 튼 작곡가도 곡도 없습니다'
+	);
+	assert.equal(firstsNoneText('작곡가도 곡도', []), '이 기간에는 처음 튼 작곡가도 곡도 없습니다');
 });
 
 test('많이 튼 순 puts the most-played first and keeps the received order for equal counts', () => {

@@ -48,6 +48,24 @@ export function firstsEmptyText(title, unit, previous = null) {
 	return `${title} — 이 기간에는 없습니다${before}`;
 }
 
+// 한 섹션의 카드가 모두 불러왔는데 모두 비었을 때 카드 대신 섹션 제목 아래 한 줄:
+// '이 기간에는 처음 튼 작곡가도 곡도 없습니다 · 지난 학기 작곡가 3명, 곡 3곡'. 지난 학기 부분은 카드마다의
+// firstsEmptyText 와 같은 앞 학기 목록(previous)으로 쓰고(0 도 쓴다), 하나라도 없거나 아직 없거나 실패했으면
+// 통째로 붙이지 않는다. names: '작곡가도 곡도' | '연주자·지휘자·오케스트라가'.
+/**
+ * @param {string} names
+ * @param {{ label: string, unit: string, previous?: { items: unknown[] } | null }[]} parts
+ */
+export function firstsNoneText(names, parts) {
+	const text = `이 기간에는 처음 튼 ${names} 없습니다`;
+	if (!parts.length || parts.some((part) => !part.previous)) return text;
+	const counts = parts.map(
+		({ label, unit, previous }) =>
+			`${label} ${(previous?.items.length ?? 0).toLocaleString('ko-KR')}${unit}`
+	);
+	return `${text} · 지난 학기 ${counts.join(', ')}`;
+}
+
 // 카드의 '많이 튼 순': 같은 목록을 횟수가 많은 것부터. 횟수가 같으면 받은 순서(처음 튼 날, 이름 순)를
 // 지킨다(정렬은 안정적이다). 받은 목록은 바꾸지 않는다. 표와 이름의 링크는 모두 items 에서 만든다.
 /**
