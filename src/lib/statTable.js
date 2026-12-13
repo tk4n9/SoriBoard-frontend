@@ -206,10 +206,16 @@ export function oneGenreText(genres, previous, where = '이 기간에') {
 function allOneText(label, count, previousLabels, where, name = label) {
 	if (previousLabels.some((other) => other !== label)) return '';
 	if (!(count > 0)) return '';
-	return count === 1
-		? `${where} 튼 1곡은 ${name}입니다`
-		: `${where} 튼 ${formatCount(count)}곡이 모두 ${name}입니다`;
+	return `${allOneStem(count, name, `${where} 튼`)}입니다`;
 }
+// allOneText 의 앞부분('이 기간에 튼 31곡이 모두 협주곡', '… 튼 1곡은 협주곡'). 다양성 추이의 말(diversityTrendPlan)도 쓴다.
+/**
+ * @param {number} count
+ * @param {string} name
+ * @param {string} lead
+ */
+const allOneStem = (count, name, lead) =>
+	count === 1 ? `${lead} 1곡은 ${name}` : `${lead} ${formatCount(count)}곡이 모두 ${name}`;
 // 시대를 고르지 않았는데(?era= 없음) 기간의 선곡이 모두 한 시대면 시대별 분포도 그 시대 100% 한 조각이라, 통계와
 // 학기 결산의 시대 카드가 이 말을 보인다(oneGenreText 와 같은 말). eras·previous 는 시대 봉투(eraDistribution:
 // 시대 미상은 맨 뒤의 '미상')이고, 0곡인 시대는 세지 않는다. 모든 선곡이 시대 미상이면 '시대 미상'이라 쓴다.
@@ -225,6 +231,67 @@ export function oneEraText(eras, previous, where = '이 기간에') {
 	const era = labels[0];
 	const count = eras.values[eras.labels.indexOf(era)];
 	return allOneText(era, count, played(previous), where, era === '미상' ? '시대 미상' : era);
+}
+
+// 통계의 다양성 추이: 기간의 선곡이 모두 한 장르면 장르 다양성은 어느 주·월이든 0%(백엔드의 고른정도는 한 갈래뿐이면
+// 0)라 0% 축에 깔린 선만 남는다. 그 계열은 차트·표로 보기·CSV 에서 빼고 카드 아래에 까닭(note)을 적는다. 시대를
+// 고르지 않았는데(eraName 이 '') 모두 한 시대(또는 모두 시대 미상: 시대 다양성은 미상을 빼고 재므로 역시 0%)여도
+// 그렇다(oneEraText 와 같은 조건, 지난 학기는 보지 않는다: 이 차트에는 지난 학기와 견주는 것이 없다). 시대 하나를
+// 고르면(eraName) 시대 계열은 원래 없다(#374). 남는 계열이 없으면 차트 대신 이 말(empty)을 보인다. eras·genres 가
+// 아직 없으면(불러오는 중) 두 계열을 모두 둔다. era·genre 는 그 계열을 그릴지다.
+/**
+ * @param {{ eraName?: string, eras?: { labels: string[], values: number[] } | null,
+ *   genres?: { labels: string[], values: number[], total_plays?: number } | null }} view
+ * @returns {{ era: boolean, genre: boolean, note: string, empty: string }}
+ */
+export function diversityTrendPlan({ eraName = '', eras, genres } = {}) {
+	if (!genres || (!eraName && !eras)) return { era: !eraName, genre: true, note: '', empty: '' };
+	const genreCount = genres.values?.[0] ?? genres.total_plays;
+	const oneGenre = genres.labels?.length === 1 && genreCount > 0 ? genres.labels[0] : '';
+	const eraLabels = (eras?.labels ?? []).filter((_, i) => eras.values?.[i] > 0);
+	const oneEra =
+		!eraName && eraLabels.length === 1
+			? eraLabels[0] === '미상'
+				? '시대 미상'
+				: eraLabels[0]
+			: '';
+	const eraCount = oneEra ? eras.values[eras.labels.indexOf(eraLabels[0])] : 0;
+	const era = !eraName && !oneEra;
+	const genre = !oneGenre;
+	const flat = '다양성 추이는 늘 0%입니다';
+	if (oneGenre && eraName)
+		return {
+			era,
+			genre,
+			note: '',
+			empty: `${allOneStem(genreCount, oneGenre, `${eraName}만 보고 있고 그`)}${ira(oneGenre)} ${flat}`
+		};
+	if (oneGenre && oneEra)
+		return {
+			era,
+			genre,
+			note: '',
+			empty: `${allOneStem(genreCount, `${oneEra} ${oneGenre}`, '이 기간에 튼')}${ira(oneGenre)} ${flat}`
+		};
+	const [name, count, line] = oneGenre
+		? [oneGenre, genreCount, '장르']
+		: oneEra
+			? [oneEra, eraCount, '시대']
+			: [];
+	return {
+		era,
+		genre,
+		note: name
+			? `${allOneStem(count, name, '이 기간에 튼')}${ira(name)} ${line} 다양성(늘 0%)은 긋지 않습니다`
+			: '',
+		empty: ''
+	};
+}
+// '협주곡이라', '바로크라': 받침이 있으면 '이라', 없으면 '라'(한글이 아니면 '이라').
+/** @param {string} word */
+function ira(word) {
+	const code = word.charCodeAt(word.length - 1) - 0xac00;
+	return code >= 0 && code < 11172 && code % 28 === 0 ? '라' : '이라';
 }
 
 // 시계열(선곡 추이·선곡 수·다양성 추이): 기간과 계열마다 한 칸.

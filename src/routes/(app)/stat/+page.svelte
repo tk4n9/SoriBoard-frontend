@@ -92,6 +92,7 @@
 		eraOnlyText,
 		oneGenreText,
 		oneEraText,
+		diversityTrendPlan,
 		topOf,
 		rankCapNote,
 		PERFORMER_EMPTY
@@ -1880,40 +1881,53 @@
 	// 선곡 수와 다양성 추이는 같은 답이라 빠진 주·월도 같다: 두 카드에 같은 줄을 붙인다.
 	$: diversityGapNote =
 		diversity && gapNote(diversity.filters?.bucket ?? diversityBucket, diversity.timeline.labels);
+	// 그릴 계열: 시대 하나만 보면 시대 계열이 없고(#374), 기간의 선곡이 모두 한 장르(시대)면 늘 0%인 그 계열도
+	// 빼고 카드 아래에 까닭을 적는다. 남는 계열이 없으면 차트 대신 말만(diversityTrendPlan). 시대·장르는 다양성
+	// 응답에서 오므로(pickCard) 차트와 같이 정해진다.
+	$: diversityPlan = diversityTrendPlan({ eraName, eras, genres });
+	$: diversitySeries = diversity
+		? [
+				...(diversityPlan.era
+					? [{ name: '시대 다양성', values: diversity.timeline.era_evenness, slot: 0 }]
+					: []),
+				// 시대 계열이 없으면 장르가 첫 계열이 되지만, 모양은 늘 장르의 것(점선)으로.
+				...(diversityPlan.genre
+					? [{ name: '장르 다양성', values: diversity.timeline.genre_evenness, slot: 1 }]
+					: [])
+			]
+		: [];
 	// 부제는 다른 차트처럼 보기(기간 · 지기)를 먼저 말한다. 척도의 긴 풀이는 카드 위의 kpi-note 가 보인다.
 	// 척도는 둘째 줄에: 한 줄이면 1024px 의 두 칸 차트에서 긴 보기(직접 지정 · 견습 · 시대 · 신청곡)가 양 끝이 잘린다.
 	$: diversityOpt =
 		diversity &&
+		diversitySeries.length > 0 &&
 		diversityLineOption(
 			diversityLabels,
-			[
-				...(eraName
-					? []
-					: [{ name: '시대 다양성', values: diversity.timeline.era_evenness, slot: 0 }]),
-				// 시대 하나만 보면 장르가 첫 계열이 되지만, 모양은 늘 장르의 것(점선)으로.
-				{ name: '장르 다양성', values: diversity.timeline.genre_evenness, slot: 1 }
-			],
+			diversitySeries,
 			`${bucketLabel} 다양성 추이`,
 			`${viewLabel}\n0%=편중 · 100%=고름`,
 			{ tipNames: diversityTipNames }
 		);
-	// 다양성 추이: 차트의 data(PNG·CSV 저장의 빈 데이터 판단용). 시대 하나만 보면 시대 계열이 없으니 장르로.
-	$: diversityCsvData = diversity && {
-		labels: diversityLabels,
-		values: eraName ? diversity.timeline.genre_evenness : diversity.timeline.era_evenness
-	};
-	// 표로 보기: 다양성 추이는 두 계열을 모두 싣는다(시대 하나만 보면 장르만; 그 밖의 시계열 카드는 data 로 만든다).
+	// 다양성 추이: 차트의 data(PNG·CSV 저장의 빈 데이터 판단용)는 첫 계열의 것, 남는 계열이 없으면 null.
+	$: diversityCsvData = diversity &&
+		diversitySeries.length > 0 && {
+			labels: diversityLabels,
+			values: diversitySeries[0].values
+		};
+	// 표로 보기: 다양성 추이는 그리는 계열을 모두 싣는다(그 밖의 시계열 카드는 data 로 만든다).
 	// CSV 는 이 표를 화면 그대로(41%) 저장한다.
 	$: diversityTable =
 		diversity &&
-		seriesTable(diversityTipNames ?? diversityLabels, '기간', [
-			...(eraName
-				? []
-				: [
-						{ name: '시대 다양성', values: diversity.timeline.era_evenness, format: formatEvenness }
-					]),
-			{ name: '장르 다양성', values: diversity.timeline.genre_evenness, format: formatEvenness }
-		]);
+		diversitySeries.length > 0 &&
+		seriesTable(
+			diversityTipNames ?? diversityLabels,
+			'기간',
+			diversitySeries.map(({ name, values }) => ({ name, values, format: formatEvenness }))
+		);
+	// 카드 아래 줄: 빠진 주·월(diversityGapNote)에 이어 늘 0%라 뺀 계열의 까닭. 차트가 없으면 빠진 주·월도 말하지 않는다.
+	$: diversityNote = diversityPlan.empty
+		? ''
+		: [diversityGapNote, diversityPlan.note].filter(Boolean).join(' · ');
 	$: pct = (v) => (v == null ? '—' : `${Math.round(v * 100)}%`);
 	// 머리말의 '선곡 기록' 링크: 같은 기간과(개인 범위면) 같은 지기, 같은 시대·신청곡·요일·타임의 선곡 목록.
 	// 요일·타임별 막대의 링크(scheduleHistoryLinks)는 그 위에 자기 요일·타임을 쓴다.
@@ -3015,17 +3029,18 @@
 					bind:tableSort={tableSorts.diversity}
 					title={`${bucketLabel} 다양성 추이`}
 					headingLevel={3}
-					note={diversityGapNote}
-					option={diversityOpt}
-					data={diversityCsvData}
-					table={diversityTable}
+					note={diversityNote}
+					option={diversityOpt || null}
+					data={diversityCsvData || null}
+					table={diversityTable || null}
+					emptyText={diversityPlan.empty}
 					loading={loading.diversity}
 					error={errors.diversity}
 					retry={() => retry('diversity')}
 					{fileTag}
 					links={diversityLinks}
 					on:itemclick={(e) => openBucket(diversityLinks, e)}
-					csv={diversityTable && tableCsv(diversityTable)}
+					csv={diversityTable ? tableCsv(diversityTable) : null}
 				/>
 			</div>
 
