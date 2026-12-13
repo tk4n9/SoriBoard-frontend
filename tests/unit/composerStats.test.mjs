@@ -482,6 +482,19 @@ test('composerSemesterLinks opens a 학기 in the 학기 list by semester_id', (
 	assert.deepEqual(read.targets, [{ param: 'composer_id', id: '4' }]);
 });
 
+test('composerSemesterLinks leaves a 0-play month unlinked, as a 0 요일·타임 bar is', () => {
+	const timeline = {
+		filters: { bucket: 'month', start: '2026-09-01', end: '2026-11-30' },
+		labels: ['2026-09', '2026-10', '2026-11'],
+		values: [15, 0, 3]
+	};
+	assert.deepEqual(composerSemesterLinks('2', timeline), [
+		'/stat/history?start=2026-09-01&end=2026-09-30&composer_id=2',
+		null,
+		'/stat/history?start=2026-11-01&end=2026-11-30&composer_id=2'
+	]);
+});
+
 // 요일별·타임별 선곡의 보기(scheduleView 가 0 으로 채운다): 월 6, 토 3 / 1타임 2, 3타임 4.
 const weekdayAnswer = {
 	items: [

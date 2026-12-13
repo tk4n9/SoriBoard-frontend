@@ -1646,6 +1646,54 @@ test('bucketHistoryLinks opens a whole 학기 in the 학기 list by semester_id,
 	);
 });
 
+test('bucketHistoryLinks leaves a 0-play bucket unlinked when the envelope carries values', () => {
+	const filter = {
+		period: 'current',
+		start: '',
+		end: '',
+		q: '',
+		userId: '12',
+		includeMentees: false,
+		requested: ''
+	};
+	const filters = { start: '2026-09-01', end: '2026-12-13', bucket: 'month' };
+	const labels = ['2026-09', '2026-10', '2026-11'];
+	const hrefs = [
+		'/stat/history?start=2026-09-01&end=2026-09-30&user_id=12',
+		'/stat/history?start=2026-10-01&end=2026-10-31&user_id=12',
+		'/stat/history?start=2026-11-01&end=2026-11-30&user_id=12'
+	];
+	// 0곡인 달은 열어 볼 선곡이 없다(시대·요일·타임의 0곡인 행처럼).
+	assert.deepEqual(bucketHistoryLinks(filter, { filters, labels, values: [3, 0, 2] }), [
+		hrefs[0],
+		null,
+		hrefs[2]
+	]);
+	// 진행 중인 달(padRunning 이 덧붙인 0)도 링크가 없고, 선곡이 있으면 오늘까지로 연다.
+	const running = { filters, labels: [...labels, '2026-12'] };
+	assert.deepEqual(bucketHistoryLinks(filter, { ...running, values: [3, 1, 2, 0] }), [
+		...hrefs,
+		null
+	]);
+	assert.equal(
+		bucketHistoryLinks(filter, { ...running, values: [3, 1, 2, 4] })[3],
+		'/stat/history?start=2026-12-01&end=2026-12-13&user_id=12'
+	);
+	// 수가 아니거나 없는 값도 링크가 없다.
+	assert.deepEqual(
+		bucketHistoryLinks(filter, { filters, labels, values: [null, 'x', undefined] }),
+		[null, null, null]
+	);
+	assert.deepEqual(bucketHistoryLinks(filter, { filters, labels, values: [5] }), [
+		hrefs[0],
+		null,
+		null
+	]);
+	// values 가 없으면 수를 보지 않는다(지금과 같다).
+	assert.deepEqual(bucketHistoryLinks(filter, { filters, labels }), hrefs);
+	assert.deepEqual(bucketHistoryLinks(filter, { filters, labels, values: null }), hrefs);
+});
+
 test('jigiEntries gives each 지기 and 견습 with its flag, in jigiNames order', () => {
 	const play = { jigi_names: ['가상일', '가상이'], mentee_names: ['가상사'] };
 	assert.deepEqual(jigiEntries(play), [

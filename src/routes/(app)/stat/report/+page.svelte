@@ -1545,6 +1545,7 @@
 
 	// 월별 선곡: 달마다 선곡 수와 곡 수. 진행 중인 달은 통계의 차트처럼 '(진행 중)' 을 붙이고,
 	// 달 이름은 통계의 월별 막대처럼 그 달의 선곡 기록을 연다(링크는 '(진행 중)' 없는 라벨로 만든다).
+	// 선곡이 없는 달(fillMonths 가 채운 0)은 열어 볼 선곡이 없으므로 링크가 없다.
 	// 부제의 총 선곡은 표와 같은 응답의 것이다(요약 요청이 늦거나 실패해도 행의 합과 맞다).
 	$: monthlyCard = {
 		key: 'monthly',
@@ -1554,7 +1555,8 @@
 			monthly && historyFilter
 				? bucketHistoryLinks(historyFilter, {
 						filters: monthly.filters,
-						labels: monthly.timeline.labels
+						labels: monthly.timeline.labels,
+						values: monthly.timeline.plays
 					})
 				: [],
 		subtitle: total(monthly)

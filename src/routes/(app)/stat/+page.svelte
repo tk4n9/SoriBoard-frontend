@@ -2069,11 +2069,15 @@
 	$: firstConductorDayLinks = firstPerformerDayLinks(firstConductors, 'conductor');
 	$: firstOrchestraDayLinks = firstPerformerDayLinks(firstOrchestras, 'orchestra');
 	const firstDayTitle = '이 날 처음 튼 선곡 보기';
-	// 시계열 카드의 주·월·학기마다: 같은 지기의 그 기간 선곡 기록(표의 기간, 차트의 막대·점).
+	// 시계열 카드의 주·월·학기마다: 같은 지기의 그 기간 선곡 기록(표의 기간, 차트의 막대·점). 0곡이면 링크가 없다.
 	$: timelineLinks = bucketHistoryLinks(historyFilter, shownTimeline, semesters);
 	$: diversityLinks = bucketHistoryLinks(
 		historyFilter,
-		diversity && { filters: diversity.filters, labels: diversity.timeline.labels }
+		diversity && {
+			filters: diversity.filters,
+			labels: diversity.timeline.labels,
+			values: diversity.timeline.plays
+		}
 	);
 	function openBucket(links, e) {
 		const href = links[e.detail.dataIndex];

@@ -254,19 +254,24 @@ export function eraHistoryLinks(filter, eras, labels = eras?.labels ?? []) {
 // 시계열 카드(선곡 추이, 선곡 수, 학기별 선곡)의 버킷마다 → 그 주·월·학기의 선곡 기록. filter 의
 // 지기·id 필터는 그대로 두고, 기간은 버킷의 날짜를 응답이 적용한 기간(filters)으로 줄인 직접 지정이다.
 // 그래서 선곡 기록의 '총 N곡'이 차트의 수와 같다. 라벨을 날짜로 읽을 수 없으면 null.
+// 0곡인 버킷도 null 이다(시대·요일·타임의 0곡인 행처럼 열어 볼 선곡이 없다): envelope 에 values(라벨과
+// 같은 순서의 선곡 수)가 있으면 그 수가 0보다 크지 않은 버킷. values 가 없으면 수를 보지 않는다.
 // 다만 줄지 않은 학기 버킷이 학기 목록(semesters)에 있으면 그 학기(semester_id)로 열어, 선곡 기록의
 // 기간이 '2025-2학기'로 보인다. 백엔드의 학기 범위가 버킷의 날짜와 같으므로 수는 그대로다.
 /**
  * @param {HistoryFilter} filter
  * @param {{ filters?: { bucket?: string, start?: string | null, end?: string | null },
- *   labels: string[] } | null | undefined} envelope 버킷 라벨과 filters(bucket 포함)를 담은 응답
+ *   labels: string[], values?: number[] } | null | undefined} envelope 버킷 라벨, 그 선곡 수(있으면)와
+ *   filters(bucket 포함)를 담은 응답
  * @param {{ id: number, year: number, semester_num: number }[] | null} [semesters] /api/semester
  * @returns {(string | null)[]}
  */
 export function bucketHistoryLinks(filter, envelope, semesters = []) {
 	if (!envelope) return [];
 	const bucket = envelope.filters?.bucket ?? '';
-	return envelope.labels.map((label) => {
+	const values = Array.isArray(envelope.values) ? envelope.values : null;
+	return envelope.labels.map((label, i) => {
+		if (values && !(values[i] > 0)) return null;
 		const full = bucketRange(bucket, label);
 		const range = clipRange(full, envelope.filters);
 		if (!range) return null;
