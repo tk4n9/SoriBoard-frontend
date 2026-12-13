@@ -92,6 +92,7 @@
 		eraOnlyText,
 		oneGenreText,
 		oneEraText,
+		oneKnownEraText,
 		diversityTrendPlan,
 		topOf,
 		rankCapNote,
@@ -1676,6 +1677,10 @@
 			? oneEraText(eras, previousEras)
 			: '';
 	$: eraLine = eraOnly || eraOneText;
+	// 시대를 아는 선곡이 모두 한 시대이고 나머지가 시대 미상이면 시대 카드는 두 조각이지만 시대 다양성은 늘 0%라,
+	// 시대 다양성 칸이 표를 여는 버튼은 그대로 두고 그 까닭을 함께 말한다(oneKnownEraText, 다양성 추이의 말과 같다).
+	$: eraKnownText = eraName ? '' : oneKnownEraText(eras);
+	$: eraTileOpen = `${eraKnownText ? `${eraKnownText}입니다 · ` : ''}시대별 분포 표로 보기`;
 	// 요일별·타임별 선곡: 빈 요일·타임은 0 막대(statSchedule.js). 표는 요일·타임 순이고 타임 수·타임당 곡을 더한다.
 	$: weekdayView = scheduleView(data.weekdays, 'weekday');
 	// 기간이 한 학기(목록에 있는 이번 학기, 고른 학기)면 타임별 선곡은 그 학기의 마지막 타임까지 그리고, 툴팁과
@@ -2946,8 +2951,8 @@
 								type="button"
 								class="kpi-link kpi-open"
 								on:click={() => cards.eras?.openTable()}
-								title="시대별 분포 표로 보기"
-								aria-label="시대 다양성 {pct(eraEvenness)} — 시대별 분포 표로 보기"
+								title={eraTileOpen}
+								aria-label="시대 다양성 {pct(eraEvenness)} — {eraTileOpen}"
 								>{pct(eraEvenness)}</button
 							>
 						{:else}

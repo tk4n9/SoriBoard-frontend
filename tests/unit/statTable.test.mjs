@@ -19,6 +19,7 @@ import {
 	weekdayOnlyText,
 	oneGenreText,
 	oneEraText,
+	oneKnownEraText,
 	diversityTrendPlan,
 	topOf,
 	rankCapNote,
@@ -429,6 +430,22 @@ test('the 장르 donut stays when there is more than one 장르 to show', () => 
 	assert.equal(oneGenreText({ total_plays: 0, labels: ['협주곡'], values: [0] }), '');
 });
 
+test('one known 시대 beside 시대 미상 gives the reason 시대 다양성 is 0%', () => {
+	const env = (labels, values) => ({ labels, values });
+	assert.equal(
+		oneKnownEraText(env(['바로크', '낭만', '미상'], [0, 31, 9])),
+		'시대를 아는 31곡이 모두 낭만'
+	);
+	assert.equal(oneKnownEraText(env(['낭만', '미상'], [1, 4])), '시대를 아는 1곡은 낭만');
+	assert.equal(oneKnownEraText(env(['바로크', '낭만', '미상'], [2, 3, 5])), '');
+	// 모두 시대 미상, 또는 미상이 없으면 oneEraText 의 일이다.
+	assert.equal(oneKnownEraText(env(['낭만', '미상'], [0, 4])), '');
+	assert.equal(oneKnownEraText(env(['낭만', '미상'], [31, 0])), '');
+	assert.equal(oneKnownEraText(env(['낭만'], [31])), '');
+	assert.equal(oneKnownEraText(null), '');
+	assert.equal(oneKnownEraText(undefined), '');
+});
+
 test('the 다양성 추이 leaves out a line that is 0% all along', () => {
 	const env = (labels, values) => ({
 		total_plays: values.reduce((a, b) => a + b, 0),
@@ -467,8 +484,27 @@ test('the 다양성 추이 leaves out a line that is 0% all along', () => {
 		diversityTrendPlan({ eras: env(['낭만', '미상'], [0, 4]), genres }).note,
 		'이 기간에 튼 4곡이 모두 시대 미상이라 시대 다양성(늘 0%)은 긋지 않습니다'
 	);
-	// 한 시대에 시대 미상이 섞이면 시대 카드가 두 조각이라 그대로 둔다.
-	assert.deepEqual(diversityTrendPlan({ eras: env(['낭만', '미상'], [3, 2]), genres }), both);
+	// 시대를 아는 선곡이 모두 한 시대이고 나머지가 시대 미상: 시대 다양성은 미상을 빼고 재므로 역시 늘 0%.
+	assert.deepEqual(diversityTrendPlan({ eras: env(['낭만', '미상'], [3, 2]), genres }), {
+		era: false,
+		genre: true,
+		note: '이 기간에 시대를 아는 3곡이 모두 낭만이라 시대 다양성(늘 0%)은 긋지 않습니다',
+		empty: ''
+	});
+	assert.equal(
+		diversityTrendPlan({ eras: env(['바로크', '낭만', '미상'], [0, 1, 5]), genres }).note,
+		'이 기간에 시대를 아는 1곡은 낭만이라 시대 다양성(늘 0%)은 긋지 않습니다'
+	);
+	// 시대를 아는 선곡이 두 시대면 미상이 있어도 그대로.
+	assert.deepEqual(
+		diversityTrendPlan({ eras: env(['바로크', '낭만', '미상'], [2, 3, 5]), genres }),
+		both
+	);
+	// 시대 하나를 고르면(?era=) 시대 계열은 원래 없고, 말은 그대로.
+	assert.deepEqual(
+		diversityTrendPlan({ eraName: '낭만', eras: env(['낭만', '미상'], [3, 2]), genres }),
+		{ era: false, genre: true, note: '', empty: '' }
+	);
 	// 1곡.
 	assert.equal(
 		diversityTrendPlan({ eras, genres: env(['협주곡'], [1]) }).note,
@@ -492,6 +528,25 @@ test('the 다양성 추이 says it is 0% all along when no line is left', () => 
 	assert.equal(
 		diversityTrendPlan({ eras: one('낭만', 1), genres: one('협주곡', 1) }).empty,
 		'이 기간에 튼 1곡은 낭만 협주곡이라 다양성 추이는 늘 0%입니다'
+	);
+	// 모두 한 장르이고 시대를 아는 선곡이 모두 한 시대(나머지는 시대 미상): 두 수를 다 말한다.
+	const eras = { labels: ['바로크', '낭만', '미상'], values: [0, 31, 9] };
+	assert.deepEqual(diversityTrendPlan({ eras, genres: one('협주곡', 40) }), {
+		era: false,
+		genre: false,
+		note: '',
+		empty:
+			'이 기간에 튼 40곡이 모두 협주곡이고 시대를 아는 31곡이 모두 낭만이라 다양성 추이는 늘 0%입니다'
+	});
+	// 받침이 없는 장르는 '고'.
+	assert.equal(
+		diversityTrendPlan({ eras, genres: one('소나타', 40) }).empty,
+		'이 기간에 튼 40곡이 모두 소나타고 시대를 아는 31곡이 모두 낭만이라 다양성 추이는 늘 0%입니다'
+	);
+	// ?era= 를 고르면 지금처럼 '낭만만 보고 있고 …'.
+	assert.equal(
+		diversityTrendPlan({ eraName: '낭만', eras, genres: one('협주곡', 31) }).empty,
+		'낭만만 보고 있고 그 31곡이 모두 협주곡이라 다양성 추이는 늘 0%입니다'
 	);
 	// 시대 하나를 고르고(?era=) 모두 한 장르.
 	assert.deepEqual(
