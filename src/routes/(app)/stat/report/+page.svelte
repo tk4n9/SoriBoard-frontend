@@ -117,7 +117,8 @@
 		evennessChangeText,
 		eraPair,
 		genrePair,
-		monthlyTable
+		monthlyTable,
+		fillMonths
 	} from '$lib/semesterReport.js';
 	import {
 		catalogEraHref,
@@ -515,8 +516,9 @@
 	// 선곡 다양성의 칸: 이 학기와 지난 학기의 다양성 응답의 summary(통계의 칸과 같은 값).
 	$: diversity = data.diversity?.current?.summary;
 	$: previousDiversity = data.diversity?.previous?.summary;
-	// 월별 선곡: 이 학기의 다양성 응답의 timeline(선곡이 있는 달만).
-	$: monthly = data.diversity?.current;
+	// 월별 선곡: 이 학기의 다양성 응답의 timeline. 선곡이 없는 달은 0 으로 채운다(fillMonths: 첫·마지막 선곡
+	// 사이, 진행 중인 학기는 학기의 첫 달부터 오늘이 든 달까지).
+	$: monthly = fillMonths(data.diversity?.current, today);
 
 	// 다른 학기·범위·지기로 바꾸면 이전 보기의 늦은 응답은 버린다.
 	let generation = 0;
@@ -1550,7 +1552,7 @@
 						labels: monthly.timeline.labels
 					})
 				: [],
-		subtitle: [total(monthly), '선곡이 있는 달만'].filter(Boolean).join(' · ')
+		subtitle: total(monthly)
 	};
 
 	// 'CSV 저장': 카드의 표를 보이는 그대로(횟수만 쉼표 없이) 내려받는다. 파일 이름은 통계처럼
@@ -2153,7 +2155,7 @@
 					{/if}
 				</section>
 
-				<!-- 백엔드는 선곡이 없는 달을 빼고 보낸다: 부제가 그렇다고 알린다 -->
+				<!-- 백엔드는 선곡이 없는 달을 빼고 보낸다: fillMonths 가 그 달을 0 으로 채운다 -->
 				<section class="card wide" tabindex="-1" aria-labelledby="report-monthly">
 					<button
 						class="tool-btn csv-btn"

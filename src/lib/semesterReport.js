@@ -9,7 +9,7 @@ import {
 	competitionRanks,
 	seriesTable
 } from './statTable.js';
-import { periodRangeText, semesterLabel } from './statPeriod.js';
+import { periodRangeText, semesterLabel, isIsoDate } from './statPeriod.js';
 import { bucketRange, timelineView, semesterOf, sameSpanBefore } from './statBucket.js';
 import { eraDistribution, genreDistribution } from './statCards.js';
 
@@ -685,8 +685,8 @@ export function firstsTable(firsts, nameHeader) {
 	};
 }
 
-// 월별 선곡: 다양성 응답(bucket=month)의 timeline 으로 달마다 선곡 수와 곡 수(선곡이 있는 달만,
-// 오래된 달부터). 오늘이 든 달은 통계의 차트처럼 '2026-11 (진행 중)' 이다(timelineView).
+// 월별 선곡: 다양성 응답(bucket=month)의 timeline 으로 달마다 선곡 수와 곡 수(오래된 달부터. 선곡이 없는
+// 달은 fillMonths 가 0 으로 채운다). 오늘이 든 달은 통계의 차트처럼 '2026-11 (진행 중)' 이다(timelineView).
 // 응답이 없거나 선곡이 있는 달이 없으면 null.
 /**
  * @param {{ filters?: { bucket?: string, end?: string | null },
@@ -701,4 +701,72 @@ export function monthlyTable(envelope, today = '') {
 		{ name: '선곡', values: plays },
 		{ name: '곡', values: distinct_works }
 	]);
+}
+
+// fillMonths 가 한 번에 늘어놓는 달의 상한. 학기는 4~6달 남짓이다.
+const FILL_LIMIT = 12;
+
+// 'YYYY-MM' 의 다음 달(12 월 다음은 이듬해 1 월).
+/** @param {string} label */
+function nextMonth(label) {
+	const [year, month] = label.split('-').map(Number);
+	return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`;
+}
+
+// 월별 선곡의 빈 달: 백엔드는 선곡이 있는 달만 보내므로, 첫 선곡과 마지막 선곡 사이의 빈 달을 0 으로 채운다.
+// 진행 중인 학기(filters.end 가 없거나 오늘 이후)는 통계의 선곡 추이(padRunning)처럼 학기의 첫 달(filters.start 가
+// 든 달)부터 오늘이 든 달까지 잇는다. 끝난 학기는 앞뒤에 빈 달을 붙이지 않는다(방학 달이 생기지 않는다).
+// 빈 달의 plays·distinct_works 는 0, timeline 의 다른 배열(era_evenness·genre_evenness 등)은 null 이다.
+// labels 와 그 배열들만 늘고 filters·total_plays·summary 는 그대로다. 응답이 없거나 빈 응답, bucket 이 month 가
+// 아니거나 filters.start 가 날짜가 아니거나, 읽을 수 없는(또는 차례가 어긋난) 라벨, 길이가 다른 배열, FILL_LIMIT
+// 를 넘는 달, 채울 달이 없으면 받은 응답을 그대로 돌려준다.
+/**
+ * @template {{ filters?: { bucket?: string, start?: string | null, end?: string | null },
+ *   timeline: { labels: string[], plays: number[], distinct_works: number[] } } | null | undefined} E
+ * @param {E} envelope stats/diversity 응답
+ * @param {string} [today] YYYY-MM-DD
+ * @returns {E}
+ */
+export function fillMonths(envelope, today = '') {
+	const labels = envelope?.timeline?.labels;
+	const filters = envelope?.filters;
+	if (!envelope || !Array.isArray(labels) || !labels.length) return envelope;
+	if (filters?.bucket !== 'month' || !filters.start || !isIsoDate(filters.start)) return envelope;
+	if (!labels.every((label, i) => bucketRange('month', label) && (!i || labels[i - 1] < label)))
+		return envelope;
+	/** @type {Record<string, unknown>} */
+	const timeline = envelope.timeline;
+	const arrays = Object.keys(timeline).filter(
+		(key) => key !== 'labels' && Array.isArray(timeline[key])
+	);
+	if (arrays.some((key) => /** @type {unknown[]} */ (timeline[key]).length !== labels.length))
+		return envelope;
+	let first = labels[0];
+	let last = /** @type {string} */ (labels.at(-1));
+	const running =
+		isIsoDate(today) && filters.start <= today && (!filters.end || filters.end >= today);
+	if (running) {
+		const startMonth = filters.start.slice(0, 7);
+		const todayMonth = today.slice(0, 7);
+		if (startMonth < first) first = startMonth;
+		if (todayMonth > last) last = todayMonth;
+	}
+	/** @type {string[]} */
+	const months = [];
+	for (let label = first; label <= last; label = nextMonth(label)) {
+		if (months.push(label) > FILL_LIMIT) return envelope;
+	}
+	if (months.length === labels.length) return envelope;
+	const at = new Map(labels.map((label, i) => [label, i]));
+	const filled = Object.fromEntries(
+		arrays.map((key) => {
+			const values = /** @type {unknown[]} */ (timeline[key]);
+			const empty = key === 'plays' || key === 'distinct_works' ? 0 : null;
+			return [key, months.map((label) => (at.has(label) ? values[at.get(label) ?? 0] : empty))];
+		})
+	);
+	return /** @type {E} */ ({
+		...envelope,
+		timeline: { ...timeline, ...filled, labels: months }
+	});
 }

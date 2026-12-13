@@ -34,7 +34,8 @@ import {
 	reportEmptyText,
 	eraPair,
 	genrePair,
-	monthlyTable
+	monthlyTable,
+	fillMonths
 } from '../../src/lib/semesterReport.js';
 import { rankTable } from '../../src/lib/statTable.js';
 import { eraDistribution, genreDistribution } from '../../src/lib/statCards.js';
@@ -1263,6 +1264,151 @@ test('monthlyTable marks the month holding today while the 학기 runs', () => {
 		monthlyTable(monthly('2027-02-28')).rows.map((r) => r[0]),
 		['2026-09', '2026-10', '2026-11']
 	);
+});
+
+// fillMonths: 다양성 응답(bucket=month)에 빠진 달을 채운다. byMonth 는 { 'YYYY-MM': 선곡 수 }.
+const diversityMonths = (start, end, byMonth) => {
+	const labels = Object.keys(byMonth);
+	return {
+		filters: { scope: 'all', semester_id: '3', start, end, bucket: 'month' },
+		total_plays: labels.reduce((sum, label) => sum + byMonth[label], 0),
+		summary: { era: { evenness: 0.5 } },
+		timeline: {
+			bucket: 'month',
+			labels,
+			plays: labels.map((label) => byMonth[label]),
+			distinct_works: labels.map((label) => byMonth[label] - 1),
+			era_evenness: labels.map(() => 0.5),
+			genre_evenness: labels.map(() => 0.25)
+		}
+	};
+};
+
+test('fillMonths fills the months between plays of an ended 학기, with no trailing month', () => {
+	const answer = diversityMonths('2026-09-01', '2026-12-20', { '2026-09': 12, '2026-11': 5 });
+	const before = structuredClone(answer);
+	const filled = fillMonths(answer, '2027-01-10');
+	assert.deepEqual(filled.timeline, {
+		bucket: 'month',
+		labels: ['2026-09', '2026-10', '2026-11'],
+		plays: [12, 0, 5],
+		distinct_works: [11, 0, 4],
+		era_evenness: [0.5, null, 0.5],
+		genre_evenness: [0.25, null, 0.25]
+	});
+	// 총 선곡, filters, summary 는 그대로다. 받은 응답은 바꾸지 않는다.
+	assert.equal(filled.total_plays, 17);
+	assert.equal(filled.filters, answer.filters);
+	assert.equal(filled.summary, answer.summary);
+	assert.deepEqual(answer, before);
+	assert.deepEqual(monthlyTable(filled, '2027-01-10').rows, [
+		['2026-09', '12', '11'],
+		['2026-10', '0', '0'],
+		['2026-11', '5', '4']
+	]);
+	// 끝난 학기는 학기의 첫 달 앞에도 빈 달을 붙이지 않는다.
+	const late = diversityMonths('2026-09-01', '2026-12-20', { '2026-10': 3, '2026-11': 1 });
+	assert.equal(fillMonths(late, '2027-01-10'), late);
+});
+
+test('fillMonths runs a running 학기 from its first month up to the month holding today', () => {
+	const answer = diversityMonths('2026-09-01', '2026-12-20', { '2026-09': 7 });
+	const filled = fillMonths(answer, '2026-11-05');
+	assert.deepEqual(filled.timeline.labels, ['2026-09', '2026-10', '2026-11']);
+	assert.deepEqual(filled.timeline.plays, [7, 0, 0]);
+	assert.deepEqual(filled.timeline.era_evenness, [0.5, null, null]);
+	assert.deepEqual(monthlyTable(filled, '2026-11-05').rows, [
+		['2026-09', '7', '6'],
+		['2026-10', '0', '0'],
+		['2026-11 (진행 중)', '0', '0']
+	]);
+	// 학기의 마지막 날도 진행 중이다. 끝이 없는 응답도 진행 중이다.
+	assert.deepEqual(fillMonths(answer, '2026-12-20').timeline.labels, [
+		'2026-09',
+		'2026-10',
+		'2026-11',
+		'2026-12'
+	]);
+	const open = diversityMonths('2026-09-01', null, { '2026-10': 2 });
+	assert.deepEqual(fillMonths(open, '2026-11-05').timeline.labels, [
+		'2026-09',
+		'2026-10',
+		'2026-11'
+	]);
+	// 학기가 오늘 다음 날 끝나도 오늘 뒤의 달은 붙이지 않는다.
+	const late = diversityMonths('2026-09-01', '2027-02-28', { '2026-09': 1 });
+	assert.deepEqual(fillMonths(late, '2026-10-02').timeline.labels, ['2026-09', '2026-10']);
+});
+
+test('fillMonths starts a running 학기 at the month of its first day: 2026-08 (8/31부터)', () => {
+	const answer = diversityMonths('2026-08-31', '2027-02-28', { '2026-09': 4 });
+	const filled = fillMonths(answer, '2026-09-20');
+	assert.deepEqual(filled.timeline.labels, ['2026-08', '2026-09']);
+	assert.deepEqual(monthlyTable(filled, '2026-09-20').rows, [
+		['2026-08 (8/31부터)', '0', '0'],
+		['2026-09 (진행 중)', '4', '3']
+	]);
+});
+
+test('fillMonths steps across the new year', () => {
+	// 진행 중인 2학기: 2026-11 에만 튼 뒤 2027-01 까지.
+	const running = diversityMonths('2026-09-01', '2027-02-28', { '2026-11': 3 });
+	assert.deepEqual(fillMonths(running, '2027-01-20').timeline.labels, [
+		'2026-09',
+		'2026-10',
+		'2026-11',
+		'2026-12',
+		'2027-01'
+	]);
+	// 끝난 학기의 12 월과 2 월 사이.
+	const ended = diversityMonths('2026-09-01', '2027-02-28', { '2026-12': 2, '2027-02': 1 });
+	const filled = fillMonths(ended, '2027-03-10');
+	assert.deepEqual(filled.timeline.labels, ['2026-12', '2027-01', '2027-02']);
+	assert.deepEqual(filled.timeline.plays, [2, 0, 1]);
+});
+
+test('fillMonths gives back a complete answer as it is', () => {
+	const answer = diversityMonths('2026-09-01', '2026-12-20', {
+		'2026-09': 3,
+		'2026-10': 2,
+		'2026-11': 1,
+		'2026-12': 5
+	});
+	const before = structuredClone(answer);
+	assert.equal(fillMonths(answer, '2027-01-10'), answer);
+	assert.equal(fillMonths(answer, '2026-12-01'), answer);
+	assert.deepEqual(answer, before);
+	// 앞뒤가 이미 있는 진행 중인 학기.
+	const running = diversityMonths('2026-09-01', '2026-12-20', { '2026-09': 1, '2026-10': 1 });
+	assert.equal(fillMonths(running, '2026-10-15'), running);
+});
+
+test('fillMonths leaves answers it cannot read as they are', () => {
+	assert.equal(fillMonths(null, '2026-11-05'), null);
+	assert.equal(fillMonths(undefined, '2026-11-05'), undefined);
+	const empty = diversityMonths('2026-09-01', '2026-12-20', {});
+	assert.equal(fillMonths(empty, '2026-11-05'), empty);
+	const gap = { '2026-09': 1, '2026-11': 1 };
+	const week = diversityMonths('2026-09-01', '2026-12-20', gap);
+	week.filters.bucket = 'week';
+	assert.equal(fillMonths(week, '2026-11-05'), week);
+	const noStart = diversityMonths(null, '2026-12-20', gap);
+	assert.equal(fillMonths(noStart, '2026-11-05'), noStart);
+	const badStart = diversityMonths('2026-13-01', '2026-12-20', gap);
+	assert.equal(fillMonths(badStart, '2026-11-05'), badStart);
+	const badLabel = diversityMonths('2026-09-01', '2026-12-20', { '2026-09': 1, '2026-13': 1 });
+	assert.equal(fillMonths(badLabel, '2027-01-10'), badLabel);
+	const unordered = diversityMonths('2026-09-01', '2026-12-20', { '2026-11': 1, '2026-09': 1 });
+	assert.equal(fillMonths(unordered, '2027-01-10'), unordered);
+	const short = diversityMonths('2026-09-01', '2026-12-20', gap);
+	short.timeline.genre_evenness.pop();
+	assert.equal(fillMonths(short, '2027-01-10'), short);
+	// 20 달에 걸친 응답(상한 12 달).
+	const long = diversityMonths('2025-01-01', '2026-08-31', { '2025-01': 1, '2026-08': 1 });
+	assert.equal(fillMonths(long, '2026-12-01'), long);
+	// 12 달까지는 채운다.
+	const year = diversityMonths('2026-01-01', '2026-12-31', { '2026-01': 1, '2026-12': 1 });
+	assert.equal(fillMonths(year, '2027-01-10').timeline.labels.length, 12);
 });
 
 // 상위 10 의 동점 줄: 백엔드의 순위 응답(values 는 횟수, 내림차순)에서 보인 10 행 뒤의 같은 횟수.
