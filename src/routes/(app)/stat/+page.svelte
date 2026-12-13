@@ -3057,70 +3057,71 @@
 			<div class="section-head">
 				<h2>처음 튼 작곡가·곡</h2>
 			</div>
-			<div class="chart-grid">
-				<!-- 기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 것이 '처음'이므로 묻지 않는다.
-				     지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0명'을 쓰지 않는다 -->
-				<TableCard
-					title="처음 튼 작곡가"
-					headingLevel={3}
-					subtitle={firstsSubtitle(
-						viewLabel,
-						firstComposers,
-						'작곡가',
-						'명',
-						previousEmpty ? null : previousFirstComposers
-					)}
-					table={shownFirstComposers?.items.length
-						? firstsTable(shownFirstComposers, '작곡가')
-						: null}
-					links={firstComposerLinks}
-					cellLinks={{ 1: { hrefs: firstComposerDayLinks, title: firstDayTitle } }}
-					sortLabel="많이 튼 순"
-					bind:sorted={firstsByCount.composers}
-					note={firstComposerSpelling}
-					noteLink={splitLink(firstComposerSpelling, DEFAULT_KIND)}
-					loading={loading.firstComposers}
-					error={errors.firstComposers}
-					retry={() => retry('firstComposers')}
-					{fileTag}
-					emptyText={!firstsAsked
-						? '기간의 시작을 정하면 그 뒤에 처음 튼 작곡가를 봅니다'
-						: firstComposers?.items.length === 0
+			<!-- 기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 것이 '처음'이므로 묻지 않고,
+			     빈 카드 대신 두 섹션 제목 아래에 한 줄씩 말한다(작곡가 페이지의 처음 튼 곡과 같다) -->
+			{#if firstsAsked}
+				<div class="chart-grid">
+					<!-- 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0명'을 쓰지 않는다 -->
+					<TableCard
+						title="처음 튼 작곡가"
+						headingLevel={3}
+						subtitle={firstsSubtitle(
+							viewLabel,
+							firstComposers,
+							'작곡가',
+							'명',
+							previousEmpty ? null : previousFirstComposers
+						)}
+						table={shownFirstComposers?.items.length
+							? firstsTable(shownFirstComposers, '작곡가')
+							: null}
+						links={firstComposerLinks}
+						cellLinks={{ 1: { hrefs: firstComposerDayLinks, title: firstDayTitle } }}
+						sortLabel="많이 튼 순"
+						bind:sorted={firstsByCount.composers}
+						note={firstComposerSpelling}
+						noteLink={splitLink(firstComposerSpelling, DEFAULT_KIND)}
+						loading={loading.firstComposers}
+						error={errors.firstComposers}
+						retry={() => retry('firstComposers')}
+						{fileTag}
+						emptyText={firstComposers?.items.length === 0
 							? firstsEmptyText(
 									'처음 튼 작곡가',
 									'명',
 									previousEmpty ? null : previousFirstComposers
 								)
 							: ''}
-				/>
-				<TableCard
-					title="처음 튼 곡"
-					headingLevel={3}
-					subtitle={firstsSubtitle(
-						viewLabel,
-						firstWorks,
-						'곡',
-						'곡',
-						previousEmpty ? null : previousFirstWorks
-					)}
-					table={shownFirstWorks?.items.length ? firstsTable(shownFirstWorks, '곡') : null}
-					links={firstWorkLinks}
-					cellLinks={{ 1: { hrefs: firstWorkDayLinks, title: firstDayTitle } }}
-					sortLabel="많이 튼 순"
-					bind:sorted={firstsByCount.works}
-					note={firstWorkSpelling}
-					noteLink={splitLink(firstWorkSpelling, 'music')}
-					loading={loading.firstWorks}
-					error={errors.firstWorks}
-					retry={() => retry('firstWorks')}
-					{fileTag}
-					emptyText={!firstsAsked
-						? '기간의 시작을 정하면 그 뒤에 처음 튼 곡을 봅니다'
-						: firstWorks?.items.length === 0
+					/>
+					<TableCard
+						title="처음 튼 곡"
+						headingLevel={3}
+						subtitle={firstsSubtitle(
+							viewLabel,
+							firstWorks,
+							'곡',
+							'곡',
+							previousEmpty ? null : previousFirstWorks
+						)}
+						table={shownFirstWorks?.items.length ? firstsTable(shownFirstWorks, '곡') : null}
+						links={firstWorkLinks}
+						cellLinks={{ 1: { hrefs: firstWorkDayLinks, title: firstDayTitle } }}
+						sortLabel="많이 튼 순"
+						bind:sorted={firstsByCount.works}
+						note={firstWorkSpelling}
+						noteLink={splitLink(firstWorkSpelling, 'music')}
+						loading={loading.firstWorks}
+						error={errors.firstWorks}
+						retry={() => retry('firstWorks')}
+						{fileTag}
+						emptyText={firstWorks?.items.length === 0
 							? firstsEmptyText('처음 튼 곡', '곡', previousEmpty ? null : previousFirstWorks)
 							: ''}
-				/>
-			</div>
+					/>
+				</div>
+			{:else}
+				<p class="kpi-note firsts-note">기간의 시작을 정하면 그 뒤에 처음 튼 작곡가·곡을 봅니다</p>
+			{/if}
 
 			<!-- 처음 튼 연주자·지휘자·오케스트라: 처음 튼 작곡가·곡과 같다(stats/firsts 의 kind=player·conductor·orchestra).
 			     표는 받은 순서(처음 튼 날, 이름 순)로 열리고, '많이 튼 순' 단추 대신 머리글(연주자·처음 튼 날·횟수)로
@@ -3128,97 +3129,99 @@
 			<div class="section-head">
 				<h2>처음 튼 연주자·지휘자·오케스트라</h2>
 			</div>
-			<div class="chart-grid">
-				<TableCard
-					title="처음 튼 연주자"
-					headingLevel={3}
-					subtitle={firstsSubtitle(
-						viewLabel,
-						firstPlayers,
-						'연주자',
-						'명',
-						previousEmpty ? null : previousFirstPlayers
-					)}
-					table={firstPlayers?.items.length ? firstsTable(firstPlayers, '연주자') : null}
-					links={firstPlayerLinks}
-					cellLinks={{ 1: { hrefs: firstPlayerDayLinks, title: firstDayTitle } }}
-					note={firstPlayerSpelling}
-					noteLink={splitLink(firstPlayerSpelling, 'player')}
-					loading={loading.firstPlayers}
-					error={errors.firstPlayers}
-					retry={() => retry('firstPlayers')}
-					{fileTag}
-					sortable
-					bind:tableSort={tableSorts.first_players}
-					emptyText={!firstsAsked
-						? '기간의 시작을 정하면 그 뒤에 처음 튼 연주자를 봅니다'
-						: firstPlayers?.items.length === 0
+			{#if firstsAsked}
+				<div class="chart-grid">
+					<TableCard
+						title="처음 튼 연주자"
+						headingLevel={3}
+						subtitle={firstsSubtitle(
+							viewLabel,
+							firstPlayers,
+							'연주자',
+							'명',
+							previousEmpty ? null : previousFirstPlayers
+						)}
+						table={firstPlayers?.items.length ? firstsTable(firstPlayers, '연주자') : null}
+						links={firstPlayerLinks}
+						cellLinks={{ 1: { hrefs: firstPlayerDayLinks, title: firstDayTitle } }}
+						note={firstPlayerSpelling}
+						noteLink={splitLink(firstPlayerSpelling, 'player')}
+						loading={loading.firstPlayers}
+						error={errors.firstPlayers}
+						retry={() => retry('firstPlayers')}
+						{fileTag}
+						sortable
+						bind:tableSort={tableSorts.first_players}
+						emptyText={firstPlayers?.items.length === 0
 							? firstsEmptyText('처음 튼 연주자', '명', previousEmpty ? null : previousFirstPlayers)
 							: ''}
-				/>
-				<TableCard
-					title="처음 튼 지휘자"
-					headingLevel={3}
-					subtitle={firstsSubtitle(
-						viewLabel,
-						firstConductors,
-						'지휘자',
-						'명',
-						previousEmpty ? null : previousFirstConductors
-					)}
-					table={firstConductors?.items.length ? firstsTable(firstConductors, '지휘자') : null}
-					links={firstConductorLinks}
-					cellLinks={{ 1: { hrefs: firstConductorDayLinks, title: firstDayTitle } }}
-					note={firstConductorSpelling}
-					noteLink={splitLink(firstConductorSpelling, 'conductor')}
-					loading={loading.firstConductors}
-					error={errors.firstConductors}
-					retry={() => retry('firstConductors')}
-					{fileTag}
-					sortable
-					bind:tableSort={tableSorts.first_conductors}
-					emptyText={!firstsAsked
-						? '기간의 시작을 정하면 그 뒤에 처음 튼 지휘자를 봅니다'
-						: firstConductors?.items.length === 0
+					/>
+					<TableCard
+						title="처음 튼 지휘자"
+						headingLevel={3}
+						subtitle={firstsSubtitle(
+							viewLabel,
+							firstConductors,
+							'지휘자',
+							'명',
+							previousEmpty ? null : previousFirstConductors
+						)}
+						table={firstConductors?.items.length ? firstsTable(firstConductors, '지휘자') : null}
+						links={firstConductorLinks}
+						cellLinks={{ 1: { hrefs: firstConductorDayLinks, title: firstDayTitle } }}
+						note={firstConductorSpelling}
+						noteLink={splitLink(firstConductorSpelling, 'conductor')}
+						loading={loading.firstConductors}
+						error={errors.firstConductors}
+						retry={() => retry('firstConductors')}
+						{fileTag}
+						sortable
+						bind:tableSort={tableSorts.first_conductors}
+						emptyText={firstConductors?.items.length === 0
 							? firstsEmptyText(
 									'처음 튼 지휘자',
 									'명',
 									previousEmpty ? null : previousFirstConductors
 								)
 							: ''}
-				/>
-				<TableCard
-					title="처음 튼 오케스트라"
-					headingLevel={3}
-					subtitle={firstsSubtitle(
-						viewLabel,
-						firstOrchestras,
-						'오케스트라',
-						'곳',
-						previousEmpty ? null : previousFirstOrchestras
-					)}
-					table={firstOrchestras?.items.length ? firstsTable(firstOrchestras, '오케스트라') : null}
-					links={firstOrchestraLinks}
-					cellLinks={{ 1: { hrefs: firstOrchestraDayLinks, title: firstDayTitle } }}
-					note={firstOrchestraSpelling}
-					noteLink={splitLink(firstOrchestraSpelling, 'orchestra')}
-					loading={loading.firstOrchestras}
-					error={errors.firstOrchestras}
-					retry={() => retry('firstOrchestras')}
-					{fileTag}
-					sortable
-					bind:tableSort={tableSorts.first_orchestras}
-					emptyText={!firstsAsked
-						? '기간의 시작을 정하면 그 뒤에 처음 튼 오케스트라를 봅니다'
-						: firstOrchestras?.items.length === 0
+					/>
+					<TableCard
+						title="처음 튼 오케스트라"
+						headingLevel={3}
+						subtitle={firstsSubtitle(
+							viewLabel,
+							firstOrchestras,
+							'오케스트라',
+							'곳',
+							previousEmpty ? null : previousFirstOrchestras
+						)}
+						table={firstOrchestras?.items.length
+							? firstsTable(firstOrchestras, '오케스트라')
+							: null}
+						links={firstOrchestraLinks}
+						cellLinks={{ 1: { hrefs: firstOrchestraDayLinks, title: firstDayTitle } }}
+						note={firstOrchestraSpelling}
+						noteLink={splitLink(firstOrchestraSpelling, 'orchestra')}
+						loading={loading.firstOrchestras}
+						error={errors.firstOrchestras}
+						retry={() => retry('firstOrchestras')}
+						{fileTag}
+						sortable
+						bind:tableSort={tableSorts.first_orchestras}
+						emptyText={firstOrchestras?.items.length === 0
 							? firstsEmptyText(
 									'처음 튼 오케스트라',
 									'곳',
 									previousEmpty ? null : previousFirstOrchestras
 								)
 							: ''}
-				/>
-			</div>
+					/>
+				</div>
+			{:else}
+				<p class="kpi-note firsts-note">
+					기간의 시작을 정하면 그 뒤에 처음 튼 연주자·지휘자·오케스트라를 봅니다
+				</p>
+			{/if}
 		{/if}
 	{/if}
 </div>
@@ -3415,6 +3418,10 @@
 	}
 	.kpi-note {
 		color: var(--gray-gray-600, #7c7c7c);
+	}
+	/* 처음 튼 섹션 제목 아래 한 줄: 제목과 카드 사이(12px)만큼 띄운다(KPI 칸 아래 줄의 -8px 대신) */
+	.firsts-note {
+		margin-top: 0;
 	}
 	/* 카드(ChartCard)의 단추와 같은 모양 */
 	.tool-btn {
