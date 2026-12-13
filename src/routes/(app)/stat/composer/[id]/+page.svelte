@@ -2224,6 +2224,7 @@
 					retry={() => retry('timeline')}
 					{fileTag}
 					links={semesterLinks}
+					chartLinks={semesterLinks}
 					on:itemclick={(e) => openBar(semesterLinks, e, false)}
 					csvHeaders={[shownBucket === 'semester' ? '학기' : '월', '횟수']}
 				/>
@@ -2409,6 +2410,7 @@
 						retry={() => retry('weekdays')}
 						{fileTag}
 						table={weekdayOnly ? null : weekdayTable}
+						chartLinks={weekdayLinks}
 						on:itemclick={(e) => openBar(weekdayLinks, e, false)}
 						cellLinks={{ 1: { hrefs: weekdayRowLinks, title: '이 요일의 선곡 보기' } }}
 						csv={weekdayOnly ? null : weekdayTable && tableCsv(weekdayTable)}
@@ -2426,6 +2428,7 @@
 						retry={() => retry('slots')}
 						{fileTag}
 						table={slotOnly ? null : slotTable}
+						chartLinks={slotLinks}
 						on:itemclick={(e) => openBar(slotLinks, e, false)}
 						cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
 						csv={slotOnly ? null : slotTable && tableCsv(slotTable)}

@@ -25,6 +25,7 @@
 	]);
 	import { onMount, onDestroy, createEventDispatcher } from 'svelte';
 	import { axisLabelTipAction } from '$lib/axisLabelTip.js';
+	import { opensNothing } from '$lib/chartCursor.js';
 	import { markBar } from '$lib/chartOptions.js';
 	import { REDUCED_MOTION_QUERY, withMotion } from '$lib/chartMotion.js';
 
@@ -33,6 +34,9 @@
 	export let label = '';
 	// 주면 그 막대(dataIndex)를 화면에서만 칠한다(열린 drill-down 패널의 대상). PNG 는 칠하지 않는다.
 	export let marked = -1;
+	// 주면(dataIndex 순서의 주소, 없는 자리는 null) 여는 것이 없는 점·막대·날짜와 선에는 손가락 대신 화살표를 보인다.
+	/** @type {unknown[] | null} */
+	export let opens = null;
 
 	let el;
 	let chart;
@@ -52,6 +56,13 @@
 		if (option) chart.setOption(withMotion(markBar(option, marked), reduceMotion));
 		// 막대·조각(축 이름은 triggerEvent 일 때)을 누르면 알린다. dataIndex 는 option 의 데이터 순서다.
 		chart.on('click', (params) => dispatch('itemclick', { dataIndex: params.dataIndex }));
+		// 여는 것이 없는 곳(0곡인 주, 점 사이의 선)을 가리키면 화살표로(chartCursor.js). zrender 가 요소의 손가락을
+		// 놓은 뒤에 이 이벤트들을 내므로 덮어쓴다. mousemove 만으로는 점(심볼) 위에 손가락이 남는다.
+		for (const kind of ['mousemove', 'mouseover']) {
+			chart.on(kind, (params) => {
+				if (opensNothing(params, opens)) chart.getZr().setCursorStyle('default');
+			});
+		}
 		// 축 이름·날짜를 가리키면 그 막대·점의 툴팁(잘린 이름의 전체)을 띄우고, 벗어나면 닫는다.
 		for (const kind of ['mouseover', 'mouseout']) {
 			chart.on(kind, (params) => {

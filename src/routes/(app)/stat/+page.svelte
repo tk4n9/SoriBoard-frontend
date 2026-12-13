@@ -2746,6 +2746,7 @@
 					retry={() => retry('timeline')}
 					{fileTag}
 					links={timelineLinks}
+					chartLinks={timelineLinks}
 					on:itemclick={(e) => openBucket(timelineLinks, e)}
 					csvHeaders={['기간', '횟수']}
 				/>
@@ -2895,6 +2896,7 @@
 					retry={() => retry('weekdays')}
 					{fileTag}
 					table={weekdayOnly ? null : weekdayTable}
+					chartLinks={weekdayLinks}
 					on:itemclick={(e) => openBucket(weekdayLinks, e)}
 					cellLinks={{ 1: { hrefs: weekdayRowLinks, title: '이 요일의 선곡 보기' } }}
 					csv={weekdayOnly ? null : weekdayTable && tableCsv(weekdayTable)}
@@ -2913,6 +2915,7 @@
 					retry={() => retry('slots')}
 					{fileTag}
 					table={slotOnly ? null : slotTable}
+					chartLinks={slotLinks}
 					on:itemclick={(e) => openBucket(slotLinks, e)}
 					cellLinks={{ 1: { hrefs: slotRowLinks, title: '이 타임의 선곡 보기' } }}
 					csv={slotOnly ? null : slotTable && tableCsv(slotTable)}
@@ -3029,6 +3032,7 @@
 					retry={() => retry('diversity')}
 					{fileTag}
 					links={diversityLinks}
+					chartLinks={diversityLinks}
 					on:itemclick={(e) => openBucket(diversityLinks, e)}
 					csvHeaders={['기간', '선곡 수']}
 				/>
@@ -3048,6 +3052,7 @@
 					retry={() => retry('diversity')}
 					{fileTag}
 					links={diversityLinks}
+					chartLinks={diversityLinks}
 					on:itemclick={(e) => openBucket(diversityLinks, e)}
 					csv={diversityTable ? tableCsv(diversityTable) : null}
 				/>

@@ -1085,3 +1085,44 @@ test('under one 시대 the lone 장르 series stays dashed where finished and is
 	assert.deepEqual(gap[2].data, [null, 0.6, null, 0.2]);
 	assert.equal(gap[2].connectNulls, true);
 });
+
+// #446: 선과 면도 이벤트를 내어(dataIndex 없음) EChart 의 opens 가 그 위의 손가락 커서를 화살표로 바꾼다.
+test('a 선곡 추이 line without a running bucket sends events from its stroke and area', () => {
+	const option = timelineOption({ labels, values: [3, 0, 4, 1] }, '학기별 선곡 추이', '전체');
+	assert.equal(option.series.length, 1);
+	assert.equal(option.series[0].triggerEvent, true);
+	assert.equal(option.xAxis.triggerEvent, true);
+});
+
+test('a running 선곡 추이 hides its points series’ stroke from the mouse as well as the eye', () => {
+	const [points, filled, dashed] = timelineOption(
+		{ labels: runningWeeks, values: [16, 0, 4] },
+		'주별 선곡 추이',
+		's'
+	).series;
+	assert.equal(points.lineStyle.width, 0);
+	assert.equal(points.lineStyle.opacity, 0);
+	// 보이는 선은 그대로(굵기 2), 눌리지 않는다
+	assert.equal(filled.lineStyle.width, 2);
+	assert.equal(dashed.lineStyle.width, 2);
+	assert.equal(filled.silent, true);
+	assert.equal(dashed.silent, true);
+});
+
+test('every 다양성 추이 line sends events from its stroke, running or not', () => {
+	const finished = diversityLineOption(labels, series, '월별 다양성 추이', 's');
+	assert.equal(finished.series.length, 2);
+	assert.ok(finished.series.every((s) => s.triggerEvent === 'line'));
+	const running = diversityLineOption(
+		runningMonths,
+		[
+			{ name: '시대 다양성', values: [0.8, 0.7, 0.3] },
+			{ name: '장르 다양성', values: [0.5, 0.6, 0.2] }
+		],
+		'월별 다양성 추이',
+		's'
+	);
+	const lines = running.series.filter((s) => !s.silent);
+	assert.equal(lines.length, 2);
+	assert.ok(lines.every((s) => s.triggerEvent === 'line'));
+});

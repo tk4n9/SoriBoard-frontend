@@ -296,7 +296,8 @@ export function timelineOption({ labels, values }, title, subtitle, { tipNames =
 		emphasis: NO_EMPHASIS,
 		...lonePoint(values, 'right', countTip)
 	};
-	let series = [{ ...line, ...area }];
+	// triggerEvent: 점 사이의 선·면도 이벤트를 내어(dataIndex 없음) EChart 의 opens 가 손가락 대신 화살표를 보인다.
+	let series = [{ ...line, ...area, triggerEvent: true }];
 	if (running >= 0) {
 		const points = values.map((v, i) =>
 			i === running ? { value: v, itemStyle: RUNNING_POINT } : v
@@ -313,7 +314,8 @@ export function timelineOption({ labels, values }, title, subtitle, { tipNames =
 				emphasis: NO_EMPHASIS
 			};
 			series = [
-				{ ...line, data: points, lineStyle: { ...lineStyle, opacity: 0 }, z: 3 },
+				// 감춘 선은 굵기도 0: 보이지 않는 선 위에 손가락 커서가 뜨지 않게(가리킬 수 없다).
+				{ ...line, data: points, lineStyle: { ...lineStyle, width: 0, opacity: 0 }, z: 3 },
 				{ ...line, ...area, ...overlay, data: only((i) => i !== running) },
 				{
 					...overlay,
@@ -449,6 +451,7 @@ export function diversityLineOption(labels, series, title, subtitle, { tipNames 
 	const lines = series.map((s, i) => ({
 		name: s.name,
 		type: 'line',
+		triggerEvent: 'line', // 점 사이의 선도 이벤트를 내어 EChart 의 opens 가 화살표를 보인다(timelineOption 처럼)
 		data: s.values,
 		smooth: true,
 		symbol: 'circle',

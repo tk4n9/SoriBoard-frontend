@@ -29,6 +29,8 @@
 	export let fileTag = ''; // 내려받는 파일 이름에서 제목 뒤에 붙는 보기(기간, 지기 등, statFileName.js)
 	/** @type {(() => void) | null} */
 	export let retry = null; // 주면 실패한 카드에 '다시 시도' 단추가 보인다.
+	/** @type {(string | null)[] | null} */
+	export let chartLinks = null; // 주면 차트의 dataIndex 순서로 여는 주소: 없는 점·막대·날짜와 선은 손가락 커서가 없다(EChart 의 opens).
 	export let markedBar = -1; // 주면 차트의 그 막대(dataIndex)를 칠한다(열린 drill-down 패널의 대상, 화면에만).
 	export let markedRow = -1; // 주면 표로 보기의 그 행을 고른 행으로 보인다(DataTable 의 selectedRow).
 	export let headingLevel = 2; // 화면 낭독기만 읽는 카드 제목의 수준(h2, 페이지의 소제목 아래면 3)
@@ -145,6 +147,7 @@
 					{option}
 					marked={markedBar}
 					label={chartLabel(title, subtitleText)}
+					opens={chartLinks}
 					on:itemclick
 				/>
 			</div>
