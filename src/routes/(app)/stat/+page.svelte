@@ -15,6 +15,7 @@
 		countBarOption,
 		diversityLineOption
 	} from '$lib/chartOptions.js';
+	import { chartTheme } from '$lib/themeStore.js';
 	import {
 		readStatQuery,
 		statQueryHref,
@@ -1504,7 +1505,9 @@
 			topOf(composers, LIMITS.composers),
 			'많이 튼 작곡가',
 			subtitleFor(composers),
-			rankNotes(composerTable)?.slice(0, LIMITS.composers)
+			rankNotes(composerTable)?.slice(0, LIMITS.composers),
+			undefined,
+			{ theme: $chartTheme }
 		);
 	$: soloistOpt =
 		soloists &&
@@ -1512,7 +1515,9 @@
 			topOf(soloists, LIMITS.soloists),
 			'많이 튼 독주자',
 			subtitleFor(soloists),
-			rankNotes(soloistTable)?.slice(0, LIMITS.soloists)
+			rankNotes(soloistTable)?.slice(0, LIMITS.soloists),
+			undefined,
+			{ theme: $chartTheme }
 		);
 	$: conductorOpt =
 		conductors &&
@@ -1520,7 +1525,9 @@
 			topOf(conductors, LIMITS.conductors),
 			'많이 튼 지휘자',
 			subtitleFor(conductors),
-			rankNotes(conductorTable)?.slice(0, LIMITS.conductors)
+			rankNotes(conductorTable)?.slice(0, LIMITS.conductors),
+			undefined,
+			{ theme: $chartTheme }
 		);
 	$: orchestraOpt =
 		orchestras &&
@@ -1528,7 +1535,9 @@
 			topOf(orchestras, LIMITS.orchestras),
 			'많이 튼 오케스트라',
 			subtitleFor(orchestras),
-			rankNotes(orchestraTable)?.slice(0, LIMITS.orchestras)
+			rankNotes(orchestraTable)?.slice(0, LIMITS.orchestras),
+			undefined,
+			{ theme: $chartTheme }
 		);
 	// 같은 작곡가의 곡이 같은 이름으로 잘리지 않게 이름 칸을 220px로 넓힌다.
 	$: worksOpt =
@@ -1538,7 +1547,8 @@
 			'많이 튼 곡',
 			subtitleFor(works),
 			rankNotes(worksTable)?.slice(0, LIMITS.works),
-			220
+			220,
+			{ theme: $chartTheme }
 		);
 	// 취향: 지기의 작곡가 가운데 같은 기간 클럽보다 비중이 큰 작곡가와 그 배율(statTaste.js, 개인 범위만).
 	$: taste = composers && data.clubComposers ? tasteComposers(composers, data.clubComposers) : null;
@@ -1557,7 +1567,7 @@
 			tasteBarNotes(taste, tastePrev),
 			undefined,
 			// 막대·툴팁·축도 표처럼 배율로 쓴다(1.7배, 눈금 0.3배).
-			{ format: formatRatio, axisFormat: (v) => `${v}배` }
+			{ format: formatRatio, axisFormat: (v) => `${v}배`, theme: $chartTheme }
 		);
 	// 취향의 막대·행은 그 작곡가의 많이 튼 작곡가 패널을 연다(drill=composers). 열린 패널의 작곡가는 여기에도 표시한다.
 	$: tasteMark = drillMark(drill, 'composers', taste, TASTE_LIMIT);
@@ -1625,7 +1635,10 @@
 		weekTipNames(shownTimeline.filters?.bucket ?? timelineBucket, timelineData.labels);
 	$: timelineOpt =
 		timelineData &&
-		timelineOption(timelineData, timelineTitle, viewLabel, { tipNames: timelineTipNames });
+		timelineOption(timelineData, timelineTitle, viewLabel, {
+			tipNames: timelineTipNames,
+			theme: $chartTheme
+		});
 	// 표로 보기와 CSV 도 툴팁처럼 주의 날짜를 적는다. 차트는 option 으로 그리고, 링크는 답의 라벨로 만든다.
 	$: timelineCardData = timelineTipNames
 		? { ...timelineData, labels: timelineTipNames }
@@ -1634,7 +1647,9 @@
 	$: timelineGapNote =
 		shownTimeline && gapNote(shownTimeline.filters?.bucket ?? timelineBucket, shownTimeline.labels);
 	// 시대의 조각(과 이름표)은 그 시대의 선곡 기록을 열므로 손가락 커서다(장르 도넛은 그대로 화살표).
-	$: eraOpt = eras && eraPieOption(eras, '시대별 분포', subtitleFor(eras), { clickable: true });
+	$: eraOpt =
+		eras &&
+		eraPieOption(eras, '시대별 분포', subtitleFor(eras), { clickable: true, theme: $chartTheme });
 	$: eraNote = unknownEraNote(eras);
 	// 시대 하나를 골랐으면(?era=) 시대별 분포는 그 시대 100%뿐이라 그리지 않고 이 말을 보인다(시대 다양성 칸도 '—').
 	$: eraOnly = eraOnlyText(eraName);
@@ -1645,7 +1660,8 @@
 		: '';
 	// 타임 하나를 골랐으면(?slot=) 타임별 선곡도 그렇다. 요일별 선곡은 그대로 그 타임의 요일들을 센다.
 	$: slotOnly = slotName ? `${slotName}만 보고 있습니다 · 비율은 모든 타임에서 보입니다` : '';
-	$: genreOpt = genres && eraPieOption(genres, '장르별 분포', subtitleFor(genres));
+	$: genreOpt =
+		genres && eraPieOption(genres, '장르별 분포', subtitleFor(genres), { theme: $chartTheme });
 	// 표로 보기와 CSV 저장은 같은 표다(앞 학기가 있으면 지난 학기·변화 열까지, 학기 결산과 같다).
 	$: eraTable =
 		eras && (previousEras ? mixTable(eras, previousEras, '시대') : shareTable(eras, '시대'));
@@ -1714,10 +1730,14 @@
 	$: slotHourList = slotHours(slotSemester) ?? spanHours.hours;
 	$: slotView = withSlotHours(scheduleView(data.slots, 'slot'), slotHourList);
 	$: weekdayOpt =
-		weekdayView && countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView));
+		weekdayView &&
+		countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView), { theme: $chartTheme });
 	$: slotOpt =
 		slotView &&
-		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { tipNames: slotView.tipNames });
+		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), {
+			tipNames: slotView.tipNames,
+			theme: $chartTheme
+		});
 	$: weekdayTable = weekdayView && scheduleTable(weekdayView, '요일', previousWeekdays);
 	// 지난 학기에 없던 타임(지난 학기의 타임 수를 넘는 타임)은 지난 학기·변화 칸이 '—'다(slotHours.js).
 	$: slotTable =
@@ -1882,7 +1902,8 @@
 	$: countOpt =
 		countData &&
 		countBarOption(countData, `${bucketLabel} 선곡 수`, viewLabel, {
-			tipNames: diversityTipNames
+			tipNames: diversityTipNames,
+			theme: $chartTheme
 		});
 	$: countCardData = diversityTipNames ? { ...countData, labels: diversityTipNames } : countData;
 	// 선곡 수와 다양성 추이는 같은 답이라 빠진 주·월도 같다: 두 카드에 같은 줄을 붙인다.
@@ -1913,7 +1934,7 @@
 			diversitySeries,
 			`${bucketLabel} 다양성 추이`,
 			`${viewLabel}\n0%=편중 · 100%=고름`,
-			{ tipNames: diversityTipNames }
+			{ tipNames: diversityTipNames, theme: $chartTheme }
 		);
 	// 다양성 추이: 차트의 data(PNG·CSV 저장의 빈 데이터 판단용)는 첫 계열의 것, 남는 계열이 없으면 null.
 	$: diversityCsvData = diversity &&

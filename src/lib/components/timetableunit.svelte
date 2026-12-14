@@ -3,6 +3,7 @@
 	import { writable } from 'svelte/store';
 	import plusicon from '$lib/images/plus.svg';
 	import minusicon from '$lib/images/minus.svg';
+	import Icon from '$lib/components/Icon.svelte';
 
 	export let id;
 
@@ -169,12 +170,12 @@
 								</select>
 								<!-- Also the first row, in both lists: a 시간표 칸 may have no 지기 or 견습 -->
 								<button class="iconbtn" type="button" on:click={() => removeJigiRow(i)}
-									><img src={minusicon} alt={`지기 ${i + 1} 삭제`} /></button
+									><Icon src={minusicon} alt={`지기 ${i + 1} 삭제`} width="14px" /></button
 								>
 							</div>
 						{/each}
 						<button class="iconbtn" type="button" on:click={addJigiRow}
-							><img src={plusicon} alt="지기 추가" /></button
+							><Icon src={plusicon} alt="지기 추가" width="14px" /></button
 						>
 					</div>
 				{:else}
@@ -204,12 +205,12 @@
 									{/each}
 								</select>
 								<button class="iconbtn" type="button" on:click={() => removeMenteeRow(i)}
-									><img src={minusicon} alt={`견습 ${i + 1} 삭제`} /></button
+									><Icon src={minusicon} alt={`견습 ${i + 1} 삭제`} width="14px" /></button
 								>
 							</div>
 						{/each}
 						<button class="iconbtn" type="button" on:click={addMenteeRow}
-							><img src={plusicon} alt="견습 추가" /></button
+							><Icon src={plusicon} alt="견습 추가" width="14px" /></button
 						>
 					</div>
 				{:else}
@@ -248,14 +249,14 @@
 		justify-content: flex-start;
 	}
 	.iconbtn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		width: 28px;
 		height: 28px;
 		border: none;
 		background: var(--secondary-secondary-50);
+		color: var(--gray-gray-950);
 		cursor: pointer;
-	}
-	.iconbtn img {
-		width: 14px;
-		height: 14px;
 	}
 </style>

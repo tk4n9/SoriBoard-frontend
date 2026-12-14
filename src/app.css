@@ -59,65 +59,10 @@
 }
 
 :root {
-	/* Colors */
+	/* Fixed non-theme colors. All theme palette tokens are defined in src/lib/themes.js
+	   and injected into <head> via src/hooks.server.js so switching themes is single-file. */
 	--black: #000000;
-
-	/* Pantone 2026 · Powdered Pastels (option E). Every color below is an exact published
-	   Pantone swatch; the only exceptions are the #ffffff page (secondary-50) and --white. */
-	/* Role tokens: button fills and their labels are separate so pale swatches carry dark labels. */
 	--white: #ffffff; /* TV display text only (tv.svelte), not a theme color */
-	--action-bg: #dbd2db; /* Orchid Tint 13-3802 TCX */
-	--action-fg: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--action-hover-bg: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--action-hover-fg: #f0eee9; /* Cloud Dancer 11-4201 TCX */
-	--danger-bg: #ecd8dc; /* Raindrops on Roses 11-1400 TCX */
-	--danger-fg: #9f2436; /* Scarlet Smile 19-1558 TCX */
-	--rest-bg: #d3e4f1; /* Ice Melt 13-4306 TCX */
-	--rest-fg: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--insta-bg: #f6ebc8; /* Lemon Icing 11-0515 TCX */
-	--insta-fg: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--neutral-bg: #d5d5d8; /* Nimbus Cloud 13-4108 TCX */
-	--neutral-fg: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--tool-bg: #cad3c1; /* Almost Aqua 13-6006 TCX — play-card ▲/▼/수정/판서 buttons (Stretch Limo glyphs) */
-	--control-border: #656667; /* Micron 20-0007 TPM */
-	--checked-bg: #656667; /* Micron 20-0007 TPM */
-	--button-shadow: #656667; /* Micron 20-0007 TPM — solid button shadow, zero blur */
-	--primary-primary-50: #f0eee9; /* Cloud Dancer 11-4201 TCX */
-	--primary-primary-100: #f0eee9; /* Cloud Dancer 11-4201 TCX */
-	--primary-primary-200: #f6ebc8; /* Lemon Icing 11-0515 TCX */
-	--primary-primary-300: #f0eee9; /* Cloud Dancer 11-4201 TCX */
-	--primary-primary-400: #d5d5d8; /* Nimbus Cloud 13-4108 TCX */
-	--primary-primary-500: #d5d5d8; /* Nimbus Cloud 13-4108 TCX */
-	--primary-primary-600: #dbd2db; /* Orchid Tint 13-3802 TCX */
-	--primary-primary-700: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--primary-primary-800: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--primary-primary-900: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--primary-primary-950: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--secondary-secondary-50: #ffffff; /* white page (user choice, not a Pantone color) */
-	--secondary-secondary-100: #f0eee9; /* Cloud Dancer 11-4201 TCX */
-	--secondary-secondary-200: #d3e4f1; /* Ice Melt 13-4306 TCX */
-	--secondary-secondary-300: #d3e4f1; /* Ice Melt 13-4306 TCX */
-	--secondary-secondary-400: #d3e4f1; /* Ice Melt 13-4306 TCX */
-	--secondary-secondary-500: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--secondary-secondary-600: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--secondary-secondary-700: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--secondary-secondary-800: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--secondary-secondary-900: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--secondary-secondary-950: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--gray-gray-50: #f0eee9; /* Cloud Dancer 11-4201 TCX */
-	--gray-gray-100: #d5d5d8; /* Nimbus Cloud 13-4108 TCX */
-	--gray-gray-200: #d5d5d8; /* Nimbus Cloud 13-4108 TCX */
-	--gray-gray-300: #d5d5d8; /* Nimbus Cloud 13-4108 TCX */
-	--gray-gray-400: #d5d5d8; /* Nimbus Cloud 13-4108 TCX */
-	--gray-gray-500: #656667; /* Micron 20-0007 TPM */
-	--gray-gray-600: #656667; /* Micron 20-0007 TPM */
-	--gray-gray-700: #656667; /* Micron 20-0007 TPM */
-	--gray-gray-800: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--gray-gray-900: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--gray-gray-950: #2b2c30; /* Stretch Limo 19-4005 TCX */
-	--red-red-500: #f0d8cc; /* Peach Dust 12-1107 TCX */
-	--red-red-700: #9f2436; /* Scarlet Smile 19-1558 TCX */
-	--blue-blue-600: #d3e4f1; /* Ice Melt 13-4306 TCX */
 
 	/* Fonts */
 	--medium-font-family: 'Noto Sans KR', sans-serif;

@@ -146,6 +146,7 @@
 	}
 	.mentee input[type='checkbox'] {
 		appearance: none;
+		position: relative;
 		width: 16px;
 		height: 16px;
 		margin: 0;
@@ -155,8 +156,24 @@
 		cursor: pointer;
 	}
 	.mentee input[type='checkbox']:checked {
-		/* same Cloud Dancer tick on Micron as the app's other checkboxes */
-		background: var(--checked-bg) url('../../images/check.svg') center / 14px no-repeat;
+		/* theme-tinted tick on --checked-bg, matching the app's other checkboxes */
+		background: var(--checked-bg);
+	}
+	.mentee input[type='checkbox']:checked::after {
+		content: '';
+		position: absolute;
+		inset: 0;
+		background-color: var(--checked-fg, var(--primary-primary-100));
+		-webkit-mask: url('../../images/check.svg') center / 14px no-repeat;
+		mask: url('../../images/check.svg') center / 14px no-repeat;
+		print-color-adjust: exact;
+		-webkit-print-color-adjust: exact;
+	}
+	@media (forced-colors: active) {
+		.mentee input[type='checkbox']:checked::after {
+			forced-color-adjust: none;
+			background-color: HighlightText;
+		}
 	}
 	.mentee {
 		font-family: var(--small-medium-font-family, 'Noto Sans KR', sans-serif);

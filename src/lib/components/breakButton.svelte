@@ -1,5 +1,6 @@
 <script>
 	import sleeplogo from '$lib/images/sleep.svg';
+	import Icon from '$lib/components/Icon.svelte';
 	import { tvSender } from '$lib/tvSocket';
 	import { onMount } from 'svelte';
 	export let time;
@@ -61,7 +62,7 @@
 {#if time!=5}
 <div class="set">
 	<button class="sleep button" on:click={showDisplay}>
-		<img src={sleeplogo} alt="" />
+		<Icon src={sleeplogo} width="25px" height="24px" />
 		기기 휴식
 	</button>
 	<input
@@ -75,7 +76,7 @@
 {:else}
 <div class="set">
 	<button class="sleep button" on:click={quit}>
-		<img src={sleeplogo} alt="" />
+		<Icon src={sleeplogo} width="25px" height="24px" />
 		운영 종료
 	</button>
 	<input

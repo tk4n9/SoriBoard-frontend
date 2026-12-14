@@ -3,6 +3,7 @@
 	import timetableIcon from '$lib/images/timetable.svg';
 	import statIcon from '$lib/images/stat.svg';
 	import settingIcon from '$lib/images/setting.svg';
+	import Icon from '$lib/components/Icon.svelte';
 
 	function navigate(url) {
 		window.location.href = url;
@@ -13,10 +14,10 @@
 	<div class="spacer-top"></div>
 	<div class="main-buttons">
 		<button class="button" on:click={() => navigate('/')}>
-			<img src={homeIcon} alt="홈" class="icon" />
+			<Icon src={homeIcon} alt="홈" width="34px" />
 		</button>
 		<button class="button" on:click={() => navigate('/time_manage')}>
-			<img src={timetableIcon} alt="타임 관리" class="icon" />
+			<Icon src={timetableIcon} alt="타임 관리" width="34px" />
 		</button>
 		<!--
         <button class="button" on:click={() => navigate('/time_manage/1')}>
@@ -24,13 +25,13 @@
         </button>
     -->
 		<button class="button" on:click={() => navigate('/stat')}>
-			<img src={statIcon} alt="통계" class="icon" />
+			<Icon src={statIcon} alt="통계" width="34px" />
 		</button>
 	</div>
 	<div class="spacer-bottom"></div>
 	<div class="divider"></div>
 	<button class="button" on:click={() => navigate('/setting')}>
-		<img src={settingIcon} alt="설정" class="icon" />
+		<Icon src={settingIcon} alt="설정" width="34px" />
 	</button>
 </div>
 
@@ -87,14 +88,10 @@
 		overflow: visible;
 		filter: drop-shadow(4px 4px 0 var(--button-shadow));
 		background: var(--action-bg);
+		color: var(--action-fg);
 		border-radius: 3px;
 		cursor: pointer;
 		border: none;
-	}
-	.icon {
-		width: 34px;
-		height: 34px;
-		background-size: cover;
 	}
 	.divider {
 		background: var(--gray-gray-300, #d4d4d4);

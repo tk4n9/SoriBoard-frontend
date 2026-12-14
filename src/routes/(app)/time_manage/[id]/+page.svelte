@@ -13,6 +13,7 @@
 	import plusicon from '$lib/images/plus.svg';
 	import minusicon from '$lib/images/minus.svg';
 	import checkicon from '$lib/images/check.svg';
+	import Icon from '$lib/components/Icon.svelte';
 	import Tv from '$lib/components/tv.svelte';
 	import { closeOnKey } from '$lib/closeKey.js';
 	import { dialogFocus } from '$lib/dialogFocus.js';
@@ -691,7 +692,7 @@
 		</div>
 		<div class="buttons">
 			<button class="insta button" on:click={toggle}>
-				<img src={instalogo} alt="insta" />
+				<Icon src={instalogo} alt="insta" width="25px" height="24px" />
 				업로드
 			</button>
 			{#if time}
@@ -735,7 +736,7 @@
 							class:checked={is_requested}
 						>
 							{#if is_requested}
-								<img src={checkicon} alt="check" class="check" />
+								<Icon src={checkicon} alt="check" width="22px" />
 							{/if}
 						</button>
 					</div>
@@ -755,13 +756,13 @@
 						></Input>
 						{#if i > 0}
 							<button type="button" class="minus" on:click={() => deletePlayer(i)}>
-								<img src={minusicon} alt={`연주자 ${i + 1} 삭제`} />
+								<Icon src={minusicon} alt={`연주자 ${i + 1} 삭제`} width="32px" />
 							</button>
 						{/if}
 					</div>
 				{/each}
 				<button type="button" class="plus" on:click={addPlayer}>
-					<img src={plusicon} alt="연주자 추가" />
+					<Icon src={plusicon} alt="연주자 추가" width="32px" />
 				</button>
 				<input
 					id="submit1"
@@ -939,13 +940,13 @@
 								</select>
 								{#if i > 0}
 									<button type="button" class="minus" on:click={() => removeMentoRow(i)}>
-										<img src={minusicon} alt={`지기 ${i + 1} 삭제`} />
+										<Icon src={minusicon} alt={`지기 ${i + 1} 삭제`} width="32px" />
 									</button>
 								{/if}
 							</div>
 						{/each}
 						<button type="button" class="plus" on:click={addMentoRow}>
-							<img src={plusicon} alt="지기 추가" />
+							<Icon src={plusicon} alt="지기 추가" width="32px" />
 						</button>
 					</div>
 					<label
@@ -972,12 +973,12 @@
 								</select>
 								<!-- Also the first row: a 타임 may have no 견습 -->
 								<button type="button" class="minus" on:click={() => removeMenteeRow(i)}>
-									<img src={minusicon} alt={`견습 ${i + 1} 삭제`} />
+									<Icon src={minusicon} alt={`견습 ${i + 1} 삭제`} width="32px" />
 								</button>
 							</div>
 						{/each}
 						<button type="button" class="plus" on:click={addMenteeRow}>
-							<img src={plusicon} alt="견습 추가" />
+							<Icon src={plusicon} alt="견습 추가" width="32px" />
 						</button>
 					</div>
 					<label
@@ -1075,6 +1076,9 @@
 		position: relative;
 	}
 	.checkbox {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		padding: 0;
 		width: 24px;
 		height: 24px;
@@ -1085,6 +1089,7 @@
 	}
 	.checked {
 		background-color: var(--checked-bg);
+		color: var(--checked-fg, var(--primary-primary-100));
 	}
 	.delete {
 		text-align: center;
@@ -1109,10 +1114,6 @@
 		border: none;
 		background: var(--danger-bg);
 		margin-left: 10px;
-	}
-	.check {
-		width: 22px;
-		height: 22px;
 	}
 	.manage-screen {
 		width: 100%;
@@ -1279,6 +1280,10 @@
 		gap: 3px;
 	}
 	.plus {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
 		width: 32px;
 		height: 32px;
 		position: relative;
@@ -1288,14 +1293,13 @@
 		margin-bottom: 8px;
 		border: none;
 		background-color: transparent; /* shows the page or modal colour underneath (both exact) */
-	}
-	.plus img {
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		transform: translate(-50%, -50%);
+		color: var(--gray-gray-950);
 	}
 	.minus {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0;
 		margin-top: 20px;
 		width: 32px;
 		height: 32px;
@@ -1304,12 +1308,7 @@
 		cursor: pointer;
 		border: none;
 		background-color: transparent; /* shows the page or modal colour underneath (both exact) */
-	}
-	.minus img {
-		position: absolute;
-		top: 50%;
-		left: 50%;
-		transform: translate(-50%, -50%);
+		color: var(--gray-gray-950);
 	}
 	.submit {
 		background-color: transparent; /* shows the page or modal colour underneath (both exact) */

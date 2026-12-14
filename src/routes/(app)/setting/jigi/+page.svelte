@@ -4,6 +4,7 @@
 	import Input from '$lib/components/input.svelte';
 	import UserInfo from '$lib/components/userinfo.svelte';
 	import checkIcon from '$lib/images/check.svg';
+	import Icon from '$lib/components/Icon.svelte';
 
 	const users = writable([]);
 
@@ -227,7 +228,7 @@
 						class:checked={new_is_ob}
 					>
 						{#if new_is_ob}
-							<img src={checkIcon} alt="check" class="check" />
+							<Icon src={checkIcon} alt="check" width="22px" />
 						{/if}
 					</button>
 				</div>
@@ -317,6 +318,9 @@
 		position: relative;
 	}
 	.checkbox {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		padding: 0;
 		width: 24px;
 		height: 24px;
@@ -327,10 +331,7 @@
 	}
 	.checked {
 		background-color: var(--checked-bg);
-	}
-	.check {
-		width: 22px;
-		height: 22px;
+		color: var(--checked-fg, var(--primary-primary-100));
 	}
 	.setting-jigi-screen {
 		width: 100%;

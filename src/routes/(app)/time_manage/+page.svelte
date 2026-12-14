@@ -4,6 +4,7 @@
 	import { writable } from 'svelte/store';
 	import plusicon from '$lib/images/plus.svg';
 	import minusicon from '$lib/images/minus.svg';
+	import Icon from '$lib/components/Icon.svelte';
 	import { closeOnKey } from '$lib/closeKey.js';
 	import { dialogFocus } from '$lib/dialogFocus.js';
 	import { clickOutside } from '$lib/clickOutside.js';
@@ -302,13 +303,13 @@
 								</select>
 								{#if i > 0}
 									<button type="button" class="minus" on:click={() => removeMentoRow(i)}>
-										<img src={minusicon} alt={`지기 ${i + 1} 삭제`} />
+										<Icon src={minusicon} alt={`지기 ${i + 1} 삭제`} width="16px" />
 									</button>
 								{/if}
 							</div>
 						{/each}
 						<button type="button" class="plus" on:click={addMentoRow}>
-							<img src={plusicon} alt="지기 추가" />
+							<Icon src={plusicon} alt="지기 추가" width="16px" />
 						</button>
 					</div>
 					<label
@@ -335,12 +336,12 @@
 								</select>
 								<!-- Also the first row: a 타임 may have no 제자, e.g. when the 시간표's 제자 is away -->
 								<button type="button" class="minus" on:click={() => removeMenteeRow(i)}>
-									<img src={minusicon} alt={`제자 ${i + 1} 삭제`} />
+									<Icon src={minusicon} alt={`제자 ${i + 1} 삭제`} width="16px" />
 								</button>
 							</div>
 						{/each}
 						<button type="button" class="plus" on:click={addMenteeRow}>
-							<img src={plusicon} alt="제자 추가" />
+							<Icon src={plusicon} alt="제자 추가" width="16px" />
 						</button>
 					</div>
 					<label style="visibility: {mentee_id.length ? 'visible' : 'hidden'};"
@@ -460,15 +461,14 @@
 	}
 	.plus,
 	.minus {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		width: 32px;
 		height: 32px;
 		border: none;
 		background: var(--primary-primary-100);
+		color: var(--gray-gray-950);
 		cursor: pointer;
-	}
-	.plus img,
-	.minus img {
-		width: 16px;
-		height: 16px;
 	}
 </style>

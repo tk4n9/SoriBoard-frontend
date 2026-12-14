@@ -4,6 +4,7 @@
 	import statIcon from '$lib/images/stat.svg';
 	import settingIcon from '$lib/images/setting.svg';
 	import githubIcon from '$lib/images/github.svg';
+	import Icon from '$lib/components/Icon.svelte';
 
 	function navigate(url) {
 		window.location.href = url;
@@ -50,19 +51,19 @@
 		<div class="stack2">
 			<div class="stack3">
 				<button class="button" on:click={() => navigate('/time_manage')}>
-					<img src={timetableIcon} alt="타임 관리" class="icon" />
+					<Icon src={timetableIcon} alt="타임 관리" width="70px" />
 				</button>
 				<div class="text">타임 관리</div>
 			</div>
 			<div class="stack3">
 				<button class="button" on:click={() => navigate('/stat')}>
-					<img src={statIcon} alt="통계" class="icon" />
+					<Icon src={statIcon} alt="통계" width="70px" />
 				</button>
 				<div class="text">통계</div>
 			</div>
 			<div class="stack3">
 				<button class="button" on:click={() => navigate('/setting')}>
-					<img src={settingIcon} alt="설정" class="icon" />
+					<Icon src={settingIcon} alt="설정" width="70px" />
 				</button>
 				<div class="text">설정</div>
 			</div>
@@ -77,7 +78,7 @@
 				<div class="stack6">
 					<div class="soriboard-2-0">Soriboard 2.0.0</div>
 					<a class="githubbutton" href="https://github.com/SNU-Sorijigi/SoriBoard-frontend">
-						<img src={githubIcon} alt="github" class="githubicon" />
+						<Icon src={githubIcon} alt="github" width="35px" />
 					</a>
 				</div>
 			</div>
@@ -150,6 +151,7 @@
 		overflow: visible;
 		filter: drop-shadow(4px 4px 0 var(--button-shadow));
 		background: var(--action-bg);
+		color: var(--action-fg);
 		border-radius: 3px;
 		cursor: pointer;
 		border: none;
@@ -213,21 +215,8 @@
 		align-items: center;
 		justify-content: flex-start;
 	}
-	.icon {
-		flex-shrink: 0;
-		width: 70px;
-		height: 70px;
-		position: relative;
-		overflow: visible;
-	}
-	.githubicon {
-		flex-shrink: 0;
-		width: 35px;
-		height: 35px;
-		position: relative;
-		overflow: visible;
-	}
 	.githubbutton {
+		color: var(--gray-gray-950);
 		border-radius: 3px;
 		display: flex;
 		flex-direction: column;

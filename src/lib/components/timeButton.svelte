@@ -5,6 +5,7 @@
 	import time3Icon from '$lib/images/3time.svg';
 	import time4Icon from '$lib/images/4time.svg';
 	import time5Icon from '$lib/images/5time.svg';
+	import Icon from '$lib/components/Icon.svelte';
 	export let time = '1';
 	export let year = '';
 	export let month = '';
@@ -44,13 +45,14 @@
 	<div class="stack">
 		<div class="text">{time}타임</div>
 	</div>
-	<img src={timeIcon} alt="" class="icon" />
+	<span class="icon"><Icon src={timeIcon} width="16px" /></span>
 </button>
 
 <style>
 	.time-button {
 		background: var(--primary-primary-600, #ffceb1);
 		border-radius: 8px;
+		color: var(--gray-gray-950);
 		padding: 0px 8px 0px 2px;
 		display: flex;
 		flex-direction: row;
@@ -86,6 +88,7 @@
 		justify-content: flex-start;
 	}
 	.icon {
+		display: inline-flex;
 		flex-shrink: 0;
 		width: 16px;
 		height: 16px;

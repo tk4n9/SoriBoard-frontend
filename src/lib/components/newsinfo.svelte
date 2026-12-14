@@ -1,6 +1,7 @@
 <script>
 	import editIcon from '$lib/images/edit.svg';
 	import checkDarkIcon from '$lib/images/check-dark.svg';
+	import Icon from '$lib/components/Icon.svelte';
 
 	export let id = '';
 	export let content = '';
@@ -47,7 +48,7 @@
 		<div class="row_stack">
 			<!-- One button for 수정 and 확인: swapping two buttons dropped the keyboard focus -->
 			<button class="edit_button" on:click={isEditing ? confirmEdit : toggleEdit}>
-				<img src={isEditing ? checkDarkIcon : editIcon} alt="" class="icon" />
+				<Icon src={isEditing ? checkDarkIcon : editIcon} width="24px" />
 				<div class="button_label">{isEditing ? '확인' : '수정'}</div>
 			</button>
 		</div>
@@ -117,15 +118,9 @@
 		border-width: 1px;
 		border-style: solid;
 		background-color: var(--primary-primary-200);
+		color: var(--gray-gray-950);
 		border-radius: 10%;
 		cursor: pointer;
-	}
-	.icon {
-		flex-shrink: 0;
-		width: 24px;
-		height: 24px;
-		position: relative;
-		overflow: visible;
 	}
 	.button_label {
 		color: var(--gray-gray-950, #1a1a1a);

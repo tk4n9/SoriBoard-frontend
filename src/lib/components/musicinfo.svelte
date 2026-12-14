@@ -8,6 +8,7 @@
 	import downIcon from '$lib/images/down.svg';
 	import plusIcon from '$lib/images/plus.svg';
 	import minusIcon from '$lib/images/minus.svg';
+	import Icon from '$lib/components/Icon.svelte';
 	import { tvSender } from '$lib/tvSocket';
 	import { onMount } from 'svelte';
 	import { displayComposer } from '$lib/displayStore';
@@ -171,7 +172,7 @@
 <div class="musicinfo">
 	<div class="textstack">
 		<button class="button delete" on:click={() => deleteMusic(id)}>
-			<img src={xIcon} alt="" class="icon" />
+			<Icon src={xIcon} width="24px" />
 			<div class="button_label">삭제</div>
 		</button>
 		<input
@@ -218,14 +219,14 @@
 								/>
 								{#if isEditing}
 									<button class="player-delete-btn" on:click={() => removePlayer(index)}>
-										<img src={minusIcon} alt={`연주자 ${index + 1} 삭제`} class="small-icon" />
+										<Icon src={minusIcon} alt={`연주자 ${index + 1} 삭제`} width="10px" />
 									</button>
 								{/if}
 							</div>
 						{/each}
 						{#if isEditing}
 							<button class="player-add-btn" on:click={addPlayer}>
-								<img src={plusIcon} alt="" class="small-icon" />
+								<Icon src={plusIcon} width="10px" />
 								<div class="add-label">연주자 추가</div>
 							</button>
 						{/if}
@@ -235,19 +236,19 @@
 					<div class="row_stack">
 						<div class="col_stack">
 							<button class="button tool" on:click={goUp}>
-								<img src={upIcon} alt="위로 이동" class="arrow_icon" />
+								<Icon src={upIcon} alt="위로 이동" width="14px" />
 							</button>
 							<button class="button tool" on:click={goDown}>
-								<img src={downIcon} alt="아래로 이동" class="arrow_icon" />
+								<Icon src={downIcon} alt="아래로 이동" width="14px" />
 							</button>
 						</div>
 						<!-- One button for 수정 and 확인: swapping two buttons dropped the keyboard focus -->
 						<button class="button tool" on:click={isEditing ? confirmEdit : toggleEdit}>
-							<img src={isEditing ? checkDarkIcon : editIcon} alt="" class="icon" />
+							<Icon src={isEditing ? checkDarkIcon : editIcon} width="24px" />
 							<div class="button_label">{isEditing ? '확인' : '수정'}</div>
 						</button>
 						<button class="button tool" on:click={showDisplay}>
-							<img src={showIcon} alt="" class="icon" />
+							<Icon src={showIcon} width="24px" />
 							<div class="button_label">판서</div>
 						</button>
 					</div>
@@ -426,10 +427,7 @@
 		border-radius: 4px;
 		cursor: pointer;
 		padding: 4px;
-	}
-	.small-icon {
-		width: 10px;
-		height: 10px;
+		color: var(--gray-gray-950);
 	}
 	.add-label {
 		color: var(--gray-gray-950, #1a1a1a);
@@ -456,26 +454,14 @@
 	}
 	.tool {
 		background-color: var(--tool-bg);
+		color: var(--tool-fg, var(--gray-gray-950));
 	}
 	.delete {
 		background-color: var(--danger-bg);
-	}
-	.icon {
-		flex-shrink: 0;
-		width: 24px;
-		height: 24px;
-		position: relative;
-		overflow: visible;
-	}
-	.arrow_icon {
-		flex-shrink: 0;
-		width: 14px;
-		height: 14px;
-		position: relative;
-		overflow: visible;
+		color: var(--danger-fg);
 	}
 	.button_label {
-		color: var(--gray-gray-950, #1a1a1a);
+		color: inherit;
 		text-align: left;
 		font-family: var(--xsmall-font-family, 'NotoSansKr-Regular', sans-serif);
 		font-size: var(--xsmall-font-size, 8px);

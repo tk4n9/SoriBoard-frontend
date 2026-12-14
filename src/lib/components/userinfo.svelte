@@ -5,6 +5,7 @@
 	import xIcon from '$lib/images/x.svg';
 	import checkIcon from '$lib/images/check.svg';
 	import checkDarkIcon from '$lib/images/check-dark.svg';
+	import Icon from '$lib/components/Icon.svelte';
 
 	export let id = '';
 	export let sabu_info = '';
@@ -137,7 +138,7 @@
 <div class="userinfo">
 	<div class="textstack">
 		<button class="button" on:click={() => deleteUser(id)}>
-			<img src={xIcon} alt="" class="icon" />
+			<Icon src={xIcon} width="24px" />
 			<div class="button_label">삭제</div>
 		</button>
 		<input bind:value={name} readonly={!isEditing} class="name" aria-label="이름" />
@@ -152,16 +153,16 @@
 				class:checked={is_ob}
 			>
 				{#if is_ob}
-					<img src={checkIcon} alt="check" class="check" />
+					<Icon src={checkIcon} alt="check" width="24px" />
 				{:else}
-					<img src={xIcon} alt="x" class="check" />
+					<Icon src={xIcon} alt="x" width="24px" />
 				{/if}
 			</button>
 		{:else}
 			{#if is_ob}
-				<img src={checkDarkIcon} alt="check" class="check" />
+				<Icon src={checkDarkIcon} alt="check" width="24px" />
 			{:else}
-				<img src={xIcon} alt="x" class="check" />
+				<Icon src={xIcon} alt="x" width="24px" />
 			{/if}
 		{/if}
 		<div class="divider"></div>
@@ -229,7 +230,7 @@
 					<div class="row_stack">
 						<!-- One button for 수정 and 확인: swapping two buttons dropped the keyboard focus -->
 						<button class="button" on:click={isEditing ? confirmEdit : toggleEdit}>
-							<img src={isEditing ? checkDarkIcon : editIcon} alt="" class="icon" />
+							<Icon src={isEditing ? checkDarkIcon : editIcon} width="24px" />
 							<div class="button_label">{isEditing ? '확인' : '수정'}</div>
 						</button>
 					</div>
@@ -250,14 +251,19 @@
 		outline: none;
 	}
 	.checkbox {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		padding: 0;
 		border: 2px solid var(--control-border);
 		border-radius: 4px;
 		background-color: var(--primary-primary-100);
+		color: var(--gray-gray-950);
 		cursor: pointer;
 	}
 	.checkbox.checked {
 		background-color: var(--checked-bg);
+		color: var(--checked-fg, var(--primary-primary-100));
 	}
 	input:not([readonly]) {
 		border: 1px solid var(--control-border);
@@ -352,15 +358,9 @@
 		border-width: 1px;
 		border-style: solid;
 		background-color: var(--primary-primary-200);
+		color: var(--gray-gray-950);
 		border-radius: 10%;
 		cursor: pointer;
-	}
-	.icon {
-		flex-shrink: 0;
-		width: 24px;
-		height: 24px;
-		position: relative;
-		overflow: visible;
 	}
 	.button_label {
 		color: var(--gray-gray-950, #1a1a1a);

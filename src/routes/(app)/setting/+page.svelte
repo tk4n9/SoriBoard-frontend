@@ -4,6 +4,7 @@
 	import settingIcon from '$lib/images/setting.svg';
 	import githubIcon from '$lib/images/github.svg';
 	import lineageIcon from '$lib/images/lineage.svg';
+	import Icon from '$lib/components/Icon.svelte';
 
 	function navigate(url) {
 		window.location.href = url;
@@ -16,25 +17,25 @@
 		<div class="stack2">
 			<div class="stack3">
 				<button class="button" on:click={() => navigate('/setting/jigi')}>
-					<img src={timetableIcon} alt="지기 관리" class="icon" />
+					<Icon src={timetableIcon} alt="지기 관리" width="70px" />
 				</button>
 				<div class="text">지기 관리</div>
 			</div>
 			<div class="stack3">
 				<button class="button" on:click={() => navigate('/setting/lineage')}>
-					<img src={lineageIcon} alt="지기 계보" class="icon" />
+					<Icon src={lineageIcon} alt="지기 계보" width="70px" />
 				</button>
 				<div class="text">지기 계보</div>
 			</div>
 			<div class="stack3">
 				<button class="button" on:click={() => navigate('/setting/semester')}>
-					<img src={statIcon} alt="학기 관리" class="icon" />
+					<Icon src={statIcon} alt="학기 관리" width="70px" />
 				</button>
 				<div class="text">학기 관리</div>
 			</div>
 			<div class="stack3">
 				<button class="button" on:click={() => navigate('/setting/timetable')}>
-					<img src={settingIcon} alt="뉴스 관리" class="icon" />
+					<Icon src={settingIcon} alt="뉴스 관리" width="70px" />
 				</button>
 				<div class="text">뉴스 관리</div>
 			</div>
@@ -49,7 +50,7 @@
 				<div class="stack6">
 					<div class="soriboard-2-0">Soriboard 2.0.0</div>
 					<a class="githubbutton" href="https://github.com/SNU-Sorijigi/SoriBoard-frontend">
-						<img src={githubIcon} alt="github" class="githubicon" />
+						<Icon src={githubIcon} alt="github" width="35px" />
 					</a>
 				</div>
 			</div>
@@ -122,6 +123,7 @@
 		overflow: visible;
 		filter: drop-shadow(4px 4px 0 var(--button-shadow));
 		background: var(--action-bg);
+		color: var(--action-fg);
 		border-radius: 3px;
 		cursor: pointer;
 		border: none;
@@ -185,21 +187,8 @@
 		align-items: center;
 		justify-content: flex-start;
 	}
-	.icon {
-		flex-shrink: 0;
-		width: 70px;
-		height: 70px;
-		position: relative;
-		overflow: visible;
-	}
-	.githubicon {
-		flex-shrink: 0;
-		width: 35px;
-		height: 35px;
-		position: relative;
-		overflow: visible;
-	}
 	.githubbutton {
+		color: var(--gray-gray-950);
 		border-radius: 3px;
 		display: flex;
 		flex-direction: column;

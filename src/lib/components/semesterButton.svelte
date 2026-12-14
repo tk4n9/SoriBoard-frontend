@@ -2,6 +2,7 @@
 	import { createEventDispatcher } from 'svelte';
 	import time1Icon from '$lib/images/1time.svg';
 	import time2Icon from '$lib/images/2time.svg';
+	import Icon from '$lib/components/Icon.svelte';
 	export let semester = '1';
 	export let year = '';
 	export let id = null;
@@ -34,13 +35,14 @@
 	<div class="stack">
 		<div class="text">{semester}타임</div>
 	</div>
-	<img src={semesterIcon} alt="" class="icon" />
+	<span class="icon"><Icon src={semesterIcon} width="16px" /></span>
 </button>
 
 <style>
 	.semester-button {
 		background: var(--primary-primary-600, #ffceb1);
 		border-radius: 8px;
+		color: var(--gray-gray-950);
 		padding: 0px 8px 0px 2px;
 		display: flex;
 		flex-direction: row;
@@ -76,6 +78,7 @@
 		justify-content: flex-start;
 	}
 	.icon {
+		display: inline-flex;
 		flex-shrink: 0;
 		width: 16px;
 		height: 16px;

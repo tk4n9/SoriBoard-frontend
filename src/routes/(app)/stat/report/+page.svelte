@@ -7,6 +7,7 @@
 	import ScopeToggle from '$lib/components/stat/ScopeToggle.svelte';
 	import MemberSelect from '$lib/components/stat/MemberSelect.svelte';
 	import { eraPieOption } from '$lib/chartOptions.js';
+	import { chartTheme } from '$lib/themeStore.js';
 	import {
 		formatCount,
 		groupEvenness,
@@ -1173,8 +1174,8 @@
 
 	// 시대·장르: 작은 도넛(크기 고정, 인쇄에서도 같은 크기)과 지난 학기와 견준 표.
 	// 수치는 옆의 표에 있으므로 도넛은 이름표 없이 범례만 둔다.
-	const pieOption = (envelope) => {
-		const option = eraPieOption(envelope, '', '');
+	const pieOption = (envelope, theme) => {
+		const option = eraPieOption(envelope, '', '', { theme });
 		const [series] = option.series;
 		return {
 			...option,
@@ -2082,7 +2083,7 @@
 								{#if card.chart}
 									<!-- 같은 수치가 옆의 표에 있다 -->
 									<div class="pie" aria-hidden="true">
-										<EChart option={pieOption(card.pair.current)} />
+										<EChart option={pieOption(card.pair.current, $chartTheme)} />
 									</div>
 								{/if}
 								<div class="mix-table">

@@ -28,6 +28,7 @@
 	import { opensNothing } from '$lib/chartCursor.js';
 	import { markBar } from '$lib/chartOptions.js';
 	import { REDUCED_MOTION_QUERY, withMotion } from '$lib/chartMotion.js';
+	import { chartTheme } from '$lib/themeStore.js';
 
 	export let option = null;
 	// 주면 화면 낭독기가 차트를 이 이름의 그림으로 읽는다(캔버스에 그린 제목은 읽지 못한다).
@@ -44,6 +45,7 @@
 	// 기기가 움직임 줄이기를 바라면 애니메이션 없이 그린다. 설정이 바뀌면 그에 따라 다시 그린다.
 	let motionQuery;
 	let reduceMotion = false;
+	let lastThemeId = null;
 	const onMotionChange = () => (reduceMotion = motionQuery.matches);
 
 	const dispatch = createEventDispatcher();
@@ -53,7 +55,8 @@
 		reduceMotion = motionQuery.matches;
 		motionQuery.addEventListener('change', onMotionChange);
 		chart = echarts.init(el, null, { renderer: 'canvas' });
-		if (option) chart.setOption(withMotion(markBar(option, marked), reduceMotion));
+		lastThemeId = $chartTheme.id;
+		if (option) chart.setOption(withMotion(markBar(option, marked, $chartTheme), reduceMotion));
 		// 막대·조각(축 이름은 triggerEvent 일 때)을 누르면 알린다. dataIndex 는 option 의 데이터 순서다.
 		chart.on('click', (params) => dispatch('itemclick', { dataIndex: params.dataIndex }));
 		// 여는 것이 없는 곳(0곡인 주, 점 사이의 선)을 가리키면 화살표로(chartCursor.js). zrender 가 요소의 손가락을
@@ -80,9 +83,15 @@
 		if (chart) chart.dispose();
 	});
 
-	// option 이 바뀌면 다시 그린다. notMerge 로 잔상 제거.
+	// option 이나 테마가 바뀌면 다시 그린다. notMerge 로 잔상 제거.
+	// 테마만 바뀐 경우에는 1초 진입 애니메이션을 다시 재생하지 않고 즉시 색만 교체한다.
 	$: if (chart && option) {
-		chart.setOption(withMotion(markBar(option, marked), reduceMotion), { notMerge: true });
+		const themeSwitched = lastThemeId !== null && lastThemeId !== $chartTheme.id;
+		lastThemeId = $chartTheme.id;
+		chart.setOption(
+			withMotion(markBar(option, marked, $chartTheme), reduceMotion || themeSwitched),
+			{ notMerge: true }
+		);
 	}
 
 	// 부모에서 bind:this 로 호출하는 메서드들.
@@ -104,7 +113,11 @@
 		try {
 			// 애니메이션 없이 그린다: 바로 저장하므로 켜 두면 막대·조각·선이 첫 프레임(빈 상태)으로 찍힌다.
 			exportChart.setOption({ ...option, animation: false });
-			return exportChart.getDataURL({ type: 'png', pixelRatio: 2, backgroundColor: '#ffffff' });
+			return exportChart.getDataURL({
+				type: 'png',
+				pixelRatio: 2,
+				backgroundColor: $chartTheme.page
+			});
 		} finally {
 			exportChart.dispose();
 			document.body.removeChild(holder);

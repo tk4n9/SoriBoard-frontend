@@ -8,6 +8,7 @@
 	import PeriodSelect from '$lib/components/stat/PeriodSelect.svelte';
 	import MemberSelect from '$lib/components/stat/MemberSelect.svelte';
 	import { horizontalBarOption, countBarOption, eraPieOption } from '$lib/chartOptions.js';
+	import { chartTheme } from '$lib/themeStore.js';
 	import {
 		placeholderText,
 		rankCapNote,
@@ -1315,14 +1316,17 @@
 	// 선곡이 없어 빠진 달·학기 수(bucketGaps.js), 원래 라벨로 센다.
 	$: timelineGapNote = shownTimeline && gapNote(shownBucket, shownTimeline.labels);
 	$: timelineOpt =
-		timelineData && countBarOption(timelineData, timelineTitle, subtitleFor(timeline));
+		timelineData &&
+		countBarOption(timelineData, timelineTitle, subtitleFor(timeline), { theme: $chartTheme });
 	$: soloistOpt =
 		soloists &&
 		horizontalBarOption(
 			topOf(soloists, LIMITS.soloists),
 			'많이 튼 독주자',
 			subtitleFor(soloists),
-			rankNotes(soloistTable)?.slice(0, LIMITS.soloists)
+			rankNotes(soloistTable)?.slice(0, LIMITS.soloists),
+			undefined,
+			{ theme: $chartTheme }
 		);
 	$: conductorOpt =
 		conductors &&
@@ -1330,7 +1334,9 @@
 			topOf(conductors, LIMITS.conductors),
 			'많이 튼 지휘자',
 			subtitleFor(conductors),
-			rankNotes(conductorTable)?.slice(0, LIMITS.conductors)
+			rankNotes(conductorTable)?.slice(0, LIMITS.conductors),
+			undefined,
+			{ theme: $chartTheme }
 		);
 	$: orchestraOpt =
 		orchestras &&
@@ -1338,9 +1344,12 @@
 			topOf(orchestras, LIMITS.orchestras),
 			'많이 튼 오케스트라',
 			subtitleFor(orchestras),
-			rankNotes(orchestraTable)?.slice(0, LIMITS.orchestras)
+			rankNotes(orchestraTable)?.slice(0, LIMITS.orchestras),
+			undefined,
+			{ theme: $chartTheme }
 		);
-	$: genreOpt = genres && eraPieOption(genres, '장르별 분포', subtitleFor(genres));
+	$: genreOpt =
+		genres && eraPieOption(genres, '장르별 분포', subtitleFor(genres), { theme: $chartTheme });
 	// 표로 보기와 CSV 저장은 같은 표다(순위·이름·횟수, 학기를 고르면 지난 학기).
 	// 이 기간에 클럽에서 처음 튼 행은 지난 학기 칸에 '첫 선곡'(처음 튼 연주자·지휘자·오케스트라 카드의 답,
 	// 통계와 같다). 그 카드가 불러오는 중이거나 실패했으면 '없음' 그대로이고 표에 오류는 없다.
@@ -1421,10 +1430,14 @@
 	);
 	$: slotView = withSlotHours(scheduleView(slots, 'slot'), slotHourList);
 	$: weekdayOpt =
-		weekdayView && countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView));
+		weekdayView &&
+		countBarOption(weekdayView, '요일별 선곡', subtitleFor(weekdayView), { theme: $chartTheme });
 	$: slotOpt =
 		slotView &&
-		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), { tipNames: slotView.tipNames });
+		countBarOption(slotView, '타임별 선곡', subtitleFor(slotView), {
+			tipNames: slotView.tipNames,
+			theme: $chartTheme
+		});
 	$: weekdayTable =
 		weekdayView && scheduleTable(weekdayView, '요일', previousEmpty ? null : previousWeekdays);
 	// 지난 학기에 없던 타임(지난 학기의 타임 수를 넘는 타임)은 지난 학기·변화 칸이 '—'다(slotHours.js, 통계와 같다).
