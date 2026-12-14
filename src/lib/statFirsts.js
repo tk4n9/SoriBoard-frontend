@@ -91,6 +91,22 @@ export function firstsAllNewText(parts) {
 	return `기록의 첫 학기라 이 학기에 튼 ${counts.join('·')}이 모두 처음 튼 것입니다`;
 }
 
+// 작곡가 페이지: 이 기간에 튼 이 작곡가의 곡이 모두 클럽에서 처음 튼 곡이면(작곡가를 처음 튼 학기라면 늘 그렇다)
+// 처음 튼 곡 표는 위의 많이 튼 곡 표를 되풀이할 뿐이라, 카드 대신 한 줄:
+// '이 기간에 튼 곡 3곡이 모두 클럽에서 처음 튼 곡입니다'. 목록(firsts, stats/firsts?kind=work)의 수가
+// 같은 보기의 요약 곡 수(total, stats/summary 의 works)와 같을 때만 쓴다. 목록이나 요약이 없거나
+// (불러오는 중·실패) 곡 수가 0 이거나 수가 다르면 null(카드가 그대로 있다).
+/**
+ * @param {{ items: unknown[] } | null | undefined} firsts
+ * @param {unknown} total
+ * @returns {string | null}
+ */
+export function firstWorksAllNewText(firsts, total) {
+	if (!Array.isArray(firsts?.items) || typeof total !== 'number' || !(total > 0)) return null;
+	if (firsts.items.length !== total) return null;
+	return `이 기간에 튼 곡 ${total.toLocaleString('ko-KR')}곡이 모두 클럽에서 처음 튼 곡입니다`;
+}
+
 // 카드의 '많이 튼 순': 같은 목록을 횟수가 많은 것부터. 횟수가 같으면 받은 순서(처음 튼 날, 이름 순)를
 // 지킨다(정렬은 안정적이다). 받은 목록은 바꾸지 않는다. 표와 이름의 링크는 모두 items 에서 만든다.
 /**

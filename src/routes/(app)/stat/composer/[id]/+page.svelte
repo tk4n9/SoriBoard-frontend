@@ -91,6 +91,7 @@
 		firstsSubtitle,
 		firstsEmptyText,
 		firstsNoneText,
+		firstWorksAllNewText,
 		byCount,
 		firstDayHref,
 		workDateLinks
@@ -1631,6 +1632,13 @@
 				}
 			])
 		: firstsEmptyText('처음 튼 곡', '곡', previousEmpty ? null : previousFirstWorks);
+	// 처음 튼 곡과 요약이 모두 불러왔고(불러오는 중도 실패도 없이) 이 기간에 튼 곡이 모두 처음 튼 곡이면 카드 대신
+	// 한 줄(statFirsts.js 의 firstWorksAllNewText): 처음 튼 곡 표가 위의 많이 튼 곡 표를 되풀이할 뿐이다.
+	// 수가 다르거나 없으면 null(카드가 그대로 있다). 연주자·지휘자·오케스트라는 클럽 전체의 처음이라 그대로 둔다.
+	$: firstWorksAllNew =
+		!loading.firstWorks && !errors.firstWorks && !loading.summary && !errors.summary
+			? firstWorksAllNewText(data.firstWorks, summary?.works)
+			: null;
 	// 독주자·지휘자·오케스트라는 이 작곡가의 곡을 그 사람(악단)과 튼 선곡 기록으로 간다(표의 이름, 차트의 막대).
 	$: soloistLinks = composerRankLinks(composerId, 'soloists', soloists, filter);
 	$: conductorLinks = composerRankLinks(composerId, 'conductors', conductors, filter);
@@ -2512,9 +2520,12 @@
 				     지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0곡'을 쓰지 않는다 -->
 				{#if firstsAsked}
 					<!-- 불러왔는데 비었으면 카드 대신 한 줄(firstWorksNone): 그 카드의 빈 문구, 또는 연주자·지휘자·
-					     오케스트라도 모두 비었으면 넷을 합친 한 줄. 불러오는 중이거나 실패했으면 카드(다시 시도)가 남는다 -->
+					     오케스트라도 모두 비었으면 넷을 합친 한 줄. 이 기간에 튼 곡이 모두 처음 튼 곡이면(요약의 곡 수와
+					     같으면) 그렇다는 한 줄(firstWorksAllNew). 불러오는 중이거나 실패했으면 카드(다시 시도)가 남는다 -->
 					{#if firstWorksNone}
 						<p class="kpi-note firsts-note">{firstWorksNoneText}</p>
+					{:else if firstWorksAllNew}
+						<p class="kpi-note firsts-note">{firstWorksAllNew}</p>
 					{:else}
 						<div class="wide">
 							<TableCard
