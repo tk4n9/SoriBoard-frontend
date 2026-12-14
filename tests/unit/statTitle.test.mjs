@@ -59,6 +59,20 @@ test('periodTitle names 전체 기간 and a 직접 지정 range', () => {
 	);
 });
 
+test('periodTitle names a one-day 직접 지정 by its one date', () => {
+	assert.equal(
+		periodTitle({ period: 'custom', start: '2026-09-15', end: '2026-09-15' }, []),
+		'2026-09-15'
+	);
+	assert.equal(
+		pageTitle(
+			periodTitle({ period: 'custom', start: '2026-09-15', end: '2026-09-15' }, []),
+			'선곡 기록'
+		),
+		'2026-09-15 · 선곡 기록'
+	);
+});
+
 test('the pages put the view before the page name', () => {
 	const period = periodTitle({ period: '1' }, SEMESTERS);
 	assert.equal(pageTitle('가상이', period, '통계'), '가상이 · 2025-2학기 · 통계');

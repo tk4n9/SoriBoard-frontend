@@ -102,10 +102,12 @@ export function knownPeriod(period, semesters) {
 	return semesters.some((s) => String(s.id) === period) ? period : CURRENT;
 }
 
-// 백엔드가 응답의 filters 에 돌려준 적용 기간 → 머리말 문구. 날짜가 없으면 전체 기간.
+// 백엔드가 응답의 filters 에 돌려준 적용 기간 → 머리말 문구. 날짜가 없으면 전체 기간. 하루(시작 = 끝)면
+// 그 날짜 하나('2026-09-15', '2026-09-15 ~ 2026-09-15' 가 아니라).
 /** @param {{ start?: string, end?: string } | null | undefined} filters */
 export function periodRangeText(filters) {
 	if (!filters) return '';
 	if (!filters.start && !filters.end) return '전체 기간';
+	if (filters.start && filters.start === filters.end) return filters.start;
 	return `${filters.start ?? ''} ~ ${filters.end ?? ''}`.trim();
 }

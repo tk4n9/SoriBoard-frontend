@@ -132,6 +132,18 @@ test('the header shows the range the backend applied', () => {
 	assert.equal(periodRangeText({ end: '2025-08-31' }), '~ 2025-08-31');
 });
 
+test('the header names a one-day range by its one date', () => {
+	assert.equal(periodRangeText({ start: '2026-09-15', end: '2026-09-15' }), '2026-09-15');
+	assert.equal(
+		periodRangeText({ semester_id: '1', start: '2026-09-15', end: '2026-09-15' }),
+		'2026-09-15'
+	);
+	assert.equal(
+		periodRangeText({ start: '2026-09-15', end: '2026-09-16' }),
+		'2026-09-15 ~ 2026-09-16'
+	);
+});
+
 test('the header shows a 직접 지정 range with an open end', () => {
 	assert.equal(periodRangeText({ start: '2025-03-01', end: '' }), '2025-03-01 ~');
 	assert.equal(periodRangeText({ start: '', end: '2025-08-31' }), '~ 2025-08-31');

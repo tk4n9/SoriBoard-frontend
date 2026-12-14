@@ -1431,7 +1431,7 @@
 	$: periodText = appliedFilters
 		? periodRangeText(appliedFilters)
 		: period === CURRENT
-			? `${startDate} ~ ${endDate}`
+			? periodRangeText({ start: startDate, end: endDate })
 			: period === ALL
 				? '전체 기간'
 				: period === CUSTOM
