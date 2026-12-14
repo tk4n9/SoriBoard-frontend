@@ -153,6 +153,7 @@
 		composerDayHref,
 		composerHref,
 		composerRankNote,
+		composerIsClubNew,
 		composerRankLead,
 		composerPreviousRankLead,
 		RANK_LIMIT
@@ -587,11 +588,14 @@
 	}
 	// 지난 학기에 이 작곡가의 선곡이 없으면(previousEmpty) 바로 위 줄이 이미 말하므로 '(지난 학기에는 틀지 않음)'을
 	// 붙이지 않는다.
+	// 지난 학기와 견주는 보기(previousSummary)에서 클럽이 이 작곡가를 이 기간에 처음 틀었으면(전체 기록의 처음 튼 날이
+	// 기간 시작 이후) 그 자리에 '(첫 선곡)'을 붙인다: 첫머리가 여는 통계의 표에서 그 행이 그렇게 말한다.
 	$: rankNote = composerRankNote(
 		rank,
 		composerId,
 		summary?.total_plays,
-		previousEmpty ? null : previousRank
+		previousEmpty ? null : previousRank,
+		previousSummary ? composerIsClubNew(wholeSummary, rank) : false
 	);
 	// 줄의 첫머리(많이 튼 작곡가 3위)는 통계의 그 표로 가는 링크다. 그 표(100행)에 없는 '140위'는 글 그대로 둔다.
 	$: rankLead = composerRankLead(rank, composerId);

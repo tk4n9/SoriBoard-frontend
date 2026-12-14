@@ -5,7 +5,7 @@
 // (requested, statQuery.js)로 두고, 기본값(신청곡 포함)은 남기지 않는다. 요일 하나(weekday=0..6, 0 = 월 … 6 = 일)도
 // 통계와 같은 키로 두고, 기본값(모든 요일)은 남기지 않는다. 타임 하나(slot=1..24, 3 은 3타임)도 통계와 같은 키로
 // 두고, 기본값(모든 타임)은 남기지 않는다. 링크는 모두 그 기간·지기·신청곡·요일·타임을 연다(학기 결산도).
-import { CURRENT, ALL, CUSTOM, readStatPeriod, readStatRange } from './statPeriod.js';
+import { CURRENT, ALL, CUSTOM, isIsoDate, readStatPeriod, readStatRange } from './statPeriod.js';
 import {
 	historyHref,
 	bucketHistoryLinks,
@@ -547,24 +547,43 @@ export function composerPreviousRankLead(previous, composerId) {
 	return inStatTable(last) ? previousRankText(last.place) : '';
 }
 
+// 클럽이 이 작곡가를 처음 튼 날(whole.date_start, 기간·지기·필터 없는 전체 기록)이 이 보기의 시작
+// (envelope.filters.start, 답에 적힌 적용된 기간) 이후인가: 이 기간에 처음 틀었다. 통계의 '첫 선곡'처럼 필터와
+// 상관없는 클럽 전체의 첫 날이다. 둘 중 하나라도 날짜가 아니면(전체 기간, 아직 없거나 실패한 답) false.
+/**
+ * @param {{ date_start?: string | null } | null | undefined} whole
+ * @param {{ filters?: { start?: string } } | null | undefined} envelope
+ */
+export function composerIsClubNew(whole, envelope) {
+	const first = whole?.date_start;
+	const start = envelope?.filters?.start;
+	if (typeof first !== 'string' || typeof start !== 'string') return false;
+	return isIsoDate(first) && isIsoDate(start) && first >= start;
+}
+
 // KPI 칸 아래의 순위 줄: 같은 기간·지기의 많이 튼 작곡가에서 이 작곡가의 자리(rankPlace)와 기간 선곡 중 몫.
 // 횟수는 목록의 것이다. 선곡이 없거나, 목록에 없으면(요약과 어긋난 답) ''(줄이 없다).
 // previous(지난 학기의 같은 목록, 같은 지기)에 선곡이 있으면 자리 뒤에 '(지난 학기 3위)'를 붙인다. 그
 // 목록에 없으면 그 학기에는 틀지 않았다. 앞 학기가 없거나, 아직 오지 않았거나, 실패했으면(null) 붙이지 않는다.
+// clubNew(이 기간에 클럽이 이 작곡가를 처음 틀었다, composerIsClubNew)면 그 자리에 '(첫 선곡)'을 붙인다(통계의
+// 많이 튼 작곡가 표에서 그 행의 지난 학기 칸과 같다).
 /**
  * @param {{ total_plays?: number, items?: { id: number | null, count: number }[] } | null | undefined} envelope
  * @param {number | string | null} composerId
  * @param {number | null | undefined} plays
  * @param {{ total_plays?: number, items?: { id: number | null, count: number }[] } | null | undefined} [previous]
+ * @param {boolean} [clubNew]
  */
-export function composerRankNote(envelope, composerId, plays, previous = null) {
+export function composerRankNote(envelope, composerId, plays, previous = null, clubNew = false) {
 	const total = envelope?.total_plays;
 	if (!plays || !total || composerId == null) return '';
 	const current = rankPlace(envelope, composerId);
 	if (!current) return '';
 	const count = current.count;
 	let before = '';
-	if (previous?.total_plays) {
+	if (clubNew) {
+		before = ' (첫 선곡)';
+	} else if (previous?.total_plays) {
 		const last = rankPlace(previous, composerId);
 		before = ` (${last ? previousRankText(last.place) : '지난 학기에는 틀지 않음'})`;
 	}

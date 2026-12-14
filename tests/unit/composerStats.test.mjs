@@ -18,6 +18,7 @@ import {
 	composerDayHref,
 	composerRankLinks,
 	composerRankNote,
+	composerIsClubNew,
 	composerRankLead,
 	composerPreviousRankLead,
 	RANK_LIMIT,
@@ -1282,6 +1283,69 @@ test('rank note: no 지난 학기 clause without a previous 학기 with plays', 
 	assert.equal(composerRankNote(SEM2, '42', 3, SEM1), '');
 	assert.equal(composerRankNote(SEM2, '1', 0, SEM1), '');
 	assert.equal(composerRankNote(SEM2, null, 39, SEM1), '');
+});
+
+test("club new: the club first played the composer on or after the view's start", () => {
+	const view = {
+		filters: { scope: 'all', semester_id: '3', start: '2026-09-01', end: '2026-12-20' }
+	};
+	assert.equal(composerIsClubNew({ date_start: '2026-09-15' }, view), true);
+	assert.equal(composerIsClubNew({ date_start: '2026-09-01' }, view), true);
+	assert.equal(composerIsClubNew({ date_start: '2026-03-04' }, view), false);
+	assert.equal(composerIsClubNew({ date_start: '2026-08-31' }, view), false);
+});
+
+test('club new: false without both dates (전체 기간, a missing or failed answer)', () => {
+	const view = { filters: { start: '2026-09-01' } };
+	// 전체 기간: 적용된 시작일이 없다
+	assert.equal(
+		composerIsClubNew({ date_start: '2026-09-15' }, { filters: { scope: 'all' } }),
+		false
+	);
+	assert.equal(composerIsClubNew({ date_start: '2026-09-15' }, { total_plays: 5 }), false);
+	assert.equal(composerIsClubNew({ date_start: '2026-09-15' }, null), false);
+	assert.equal(composerIsClubNew(null, view), false);
+	assert.equal(composerIsClubNew(undefined, view), false);
+	assert.equal(composerIsClubNew({}, view), false);
+	assert.equal(composerIsClubNew({ date_start: null }, view), false);
+	assert.equal(composerIsClubNew({ date_start: '' }, view), false);
+	assert.equal(composerIsClubNew({ date_start: '2026-9-15' }, view), false);
+	assert.equal(composerIsClubNew({ date_start: '2026-09-15T00:00' }, view), false);
+	assert.equal(composerIsClubNew({ date_start: '2026-09-15' }, { filters: { start: '' } }), false);
+	assert.equal(
+		composerIsClubNew({ date_start: '2026-09-15' }, { filters: { start: 'bad' } }),
+		false
+	);
+});
+
+test("rank note: '(첫 선곡)' in the bracket when the club first played it in this 기간", () => {
+	const note = '많이 튼 작곡가 3위 (첫 선곡) · 이 기간 선곡 222곡 중 32곡 (14.4%)';
+	assert.equal(composerRankNote(SEM2, 4, 32, null, true), note);
+	// 지난 학기 목록에 없어도 '(지난 학기에는 틀지 않음)'이 아니다
+	assert.equal(
+		composerRankNote(SEM2, '7', 18, SEM1, true).includes('지난 학기에는 틀지 않음'),
+		false
+	);
+	assert.equal(
+		composerRankNote(SEM2, '7', 18, SEM1, true),
+		'많이 튼 작곡가 공동 5위 (첫 선곡) · 이 기간 선곡 222곡 중 18곡 (8.1%)'
+	);
+	// 첫머리(통계의 표로 가는 링크)는 그대로다
+	assert.ok(composerRankNote(SEM2, 4, 32, null, true).startsWith(composerRankLead(SEM2, 4)));
+	assert.ok(
+		composerRankNote(LONG(2891, 150), '1139', 161, null, true).startsWith(
+			'많이 튼 작곡가 140위 (첫 선곡) · '
+		)
+	);
+	// clubNew 가 아니면 지금 그대로다
+	assert.equal(
+		composerRankNote(SEM2, 4, 32, null, false),
+		'많이 튼 작곡가 3위 · 이 기간 선곡 222곡 중 32곡 (14.4%)'
+	);
+	// 줄이 없는 답에는 붙일 곳도 없다
+	assert.equal(composerRankNote(SEM2, '42', 3, null, true), '');
+	assert.equal(composerRankNote(SEM2, '1', 0, null, true), '');
+	assert.equal(composerRankNote(null, '1', 39, null, true), '');
 });
 
 test("previous rank lead: the 지난 학기 place that links to that 학기's table on 통계", () => {
