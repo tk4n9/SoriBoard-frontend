@@ -1971,6 +1971,8 @@
 	// 처음·마지막 튼 날 칸의 날짜: 그 하루(직접 지정)의 선곡 기록. 지기는 그대로 둔다(그 지기 기준으로 구한 날짜다).
 	$: dayLink = (/** @type {string} */ date) =>
 		historyHref({ ...historyFilter, period: CUSTOM, start: date, end: date });
+	// 하루에만 튼 보기(두 날짜가 같다): 그 칸은 날짜 하나, 링크 하나, 이름 '튼 날'.
+	$: oneDay = Boolean(summary?.date_start) && summary.date_start === summary.date_end;
 	// drill-down 패널의 'N곡 모두 보기': stats/works 에 보낸 것과 같은 기간·지기·id 필터.
 	$: drillHistoryLink =
 		drill &&
@@ -2434,7 +2436,16 @@
 			<div class="kpi span2">
 				<div class="kpi-value small">
 					<!-- 좁은 칸에서는 '~' 뒤에서만 줄을 바꾼다. 두 날짜는 저마다 그날의 선곡 기록을 연다 -->
-					{#if summary && summary.date_start}
+					{#if oneDay}
+						<span class="date"
+							><a
+								class="kpi-link"
+								href={dayLink(summary.date_start)}
+								title="그날의 선곡 기록 보기"
+								aria-label="튼 날 {summary.date_start} 선곡 기록에서 보기">{summary.date_start}</a
+							></span
+						>
+					{:else if summary && summary.date_start}
 						<span class="date"
 							><a
 								class="kpi-link"
@@ -2459,7 +2470,11 @@
 					{/if}
 				</div>
 				<div class="kpi-label">
-					<span class="phrase">처음 튼 날 ~</span> <span class="phrase">마지막으로 튼 날</span>
+					{#if oneDay}
+						<span class="phrase">튼 날</span>
+					{:else}
+						<span class="phrase">처음 튼 날 ~</span> <span class="phrase">마지막으로 튼 날</span>
+					{/if}
 				</div>
 			</div>
 		</div>
