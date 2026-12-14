@@ -156,6 +156,7 @@
 		firstsSubtitle,
 		firstsEmptyText,
 		firstsNoneText,
+		firstsAllNewText,
 		byCount,
 		firstDayHref
 	} from '$lib/statFirsts.js';
@@ -2090,6 +2091,43 @@
 		{ label: '지휘자', unit: '명', previous: previousEmpty ? null : previousFirstConductors },
 		{ label: '오케스트라', unit: '곳', previous: previousEmpty ? null : previousFirstOrchestras }
 	]);
+	// 기록의 첫 학기(앞 학기가 없는 학기·이번 학기, 시작 전 학기는 빼고)에는 튼 것이 모두 '처음'이라 표가 순위
+	// 카드를 되풀이할 뿐이다. 섹션마다 목록의 수가 요약의 수와 모두 같으면 카드 대신 한 줄(statFirsts.js 의
+	// firstsAllNewText). 학기 목록을 받기 전에는 앞 학기를 모르므로, 불러오는 중·실패면 카드 그대로다.
+	const isFirstSemester = (p, list) => {
+		if (p === ALL || p === CUSTOM || !list.length) return false;
+		const chosen = p === CURRENT ? null : list.find((s) => String(s.id) === p);
+		if (p !== CURRENT && (!chosen || semesterUpcoming(chosen, endDate))) return false;
+		return !previousOf(p, list);
+	};
+	$: firstSemester = firstsAsked && isFirstSemester(period, semesters);
+	// 목록 → [이름, 단위, 요약(stats/summary)의 같은 수]
+	const FIRSTS_TOTALS = {
+		firstComposers: ['작곡가', '명', 'composers'],
+		firstWorks: ['곡', '곡', 'works'],
+		firstPlayers: ['연주자', '명', 'players'],
+		firstConductors: ['지휘자', '명', 'conductors'],
+		firstOrchestras: ['오케스트라', '곳', 'orchestras']
+	};
+	const firstsAllNew = (keys, data, loading, errors) =>
+		firstsAllNewText(
+			keys.map((key) => {
+				const [label, unit, total] = FIRSTS_TOTALS[key];
+				const summaryReady = !loading.summary && !errors.summary;
+				return {
+					label,
+					unit,
+					firsts: loading[key] || errors[key] ? null : data[key],
+					total: summaryReady ? data.summary?.[total] : null
+				};
+			})
+		);
+	$: composerFirstsAllNew = firstSemester
+		? firstsAllNew(['firstComposers', 'firstWorks'], data, loading, errors)
+		: null;
+	$: performerFirstsAllNew = firstSemester
+		? firstsAllNew(['firstPlayers', 'firstConductors', 'firstOrchestras'], data, loading, errors)
+		: null;
 	const firstDayTitle = '이 날 처음 튼 선곡 보기';
 	// 시계열 카드의 주·월·학기마다: 같은 지기의 그 기간 선곡 기록(표의 기간, 차트의 막대·점). 0곡이면 링크가 없다.
 	$: timelineLinks = bucketHistoryLinks(historyFilter, shownTimeline, semesters);
@@ -3090,6 +3128,9 @@
 				<!-- 카드가 모두 불러왔고 모두 비었으면 한 줄(composerFirstsNone) -->
 				{#if composerFirstsNone}
 					<p class="kpi-note firsts-note">{composerFirstsNoneText}</p>
+				{:else if composerFirstsAllNew}
+					<!-- 기록의 첫 학기라 모두 처음이면 한 줄(composerFirstsAllNew) -->
+					<p class="kpi-note firsts-note">{composerFirstsAllNew}</p>
 				{:else}
 					<div class="chart-grid">
 						<!-- 지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0명'을 쓰지 않는다 -->
@@ -3165,6 +3206,9 @@
 				<!-- 카드가 모두 불러왔고 모두 비었으면 한 줄(performerFirstsNone) -->
 				{#if performerFirstsNone}
 					<p class="kpi-note firsts-note">{performerFirstsNoneText}</p>
+				{:else if performerFirstsAllNew}
+					<!-- 기록의 첫 학기라 모두 처음이면 한 줄(performerFirstsAllNew) -->
+					<p class="kpi-note firsts-note">{performerFirstsAllNew}</p>
 				{:else}
 					<div class="chart-grid">
 						<TableCard

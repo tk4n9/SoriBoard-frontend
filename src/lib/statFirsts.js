@@ -66,6 +66,31 @@ export function firstsNoneText(names, parts) {
 	return `${text} · 지난 학기 ${counts.join(', ')}`;
 }
 
+// 기록의 첫 학기(앞 학기가 없는 학기)에는 튼 것이 모두 '처음'이라 처음 튼 표가 순위 카드를 되풀이할 뿐이다.
+// 그때 한 섹션의 카드 대신 섹션 제목 아래 한 줄:
+// '기록의 첫 학기라 이 학기에 튼 작곡가 1명·곡 1곡이 모두 처음 튼 것입니다'. 목록(firsts)마다 그 수가
+// 같은 보기의 요약 수(total, stats/summary 의 composers·works·players·conductors·orchestras)와 같을 때만 쓴다.
+// 목록이나 요약이 없거나(불러오는 중·실패) 수가 하나라도 다르거나 0 이면 null(카드가 그대로 있다).
+/**
+ * @param {{ label: string, unit: string, firsts?: { items: unknown[] } | null, total?: unknown }[]} parts
+ * @returns {string | null}
+ */
+export function firstsAllNewText(parts) {
+	if (!parts.length) return null;
+	const same = parts.every(
+		({ firsts, total }) =>
+			Array.isArray(firsts?.items) &&
+			typeof total === 'number' &&
+			total > 0 &&
+			firsts.items.length === total
+	);
+	if (!same) return null;
+	const counts = parts.map(
+		({ label, unit, total }) => `${label} ${Number(total).toLocaleString('ko-KR')}${unit}`
+	);
+	return `기록의 첫 학기라 이 학기에 튼 ${counts.join('·')}이 모두 처음 튼 것입니다`;
+}
+
 // 카드의 '많이 튼 순': 같은 목록을 횟수가 많은 것부터. 횟수가 같으면 받은 순서(처음 튼 날, 이름 순)를
 // 지킨다(정렬은 안정적이다). 받은 목록은 바꾸지 않는다. 표와 이름의 링크는 모두 items 에서 만든다.
 /**
