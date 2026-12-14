@@ -756,9 +756,24 @@
 					exportTotal = total;
 				}
 			);
+			// 첫 선곡 열(#456): 받은 선곡의 가장 이른 날 ~ 가장 늦은 날에 처음 튼 곡을 한 번 더 묻는다(playFirsts.js).
+			// 페이지의 firstsKnown 은 불러온 쪽만 알아 쓰지 않는다. 실패하면 저장도 실패한다: 빈 칸은 '첫 선곡이
+			// 아니다'로 읽히므로 빈 열로 내려받지 않는다. 날짜가 있는 선곡이 없으면 묻지 않고 열을 비운다.
+			let known = new Map();
+			const firstsQuery = firstsWindowParams(plays);
+			if (firstsQuery) {
+				const res = await fetch(`/api/stats/firsts?${firstsQuery}`, { signal });
+				if (!res.ok) throw new Error(`firsts ${res.status}`);
+				known = mergeFirsts(known, await res.json());
+			}
+			const csvFirstIds = firstPlayIds(plays, known);
 			// 마지막 쪽을 받은 뒤 떠났어도 내려받지 않는다.
 			if (signal.aborted) return;
-			downloadCsvTable(filename, PLAY_CSV_HEADERS, plays.map(playCsvRow));
+			downloadCsvTable(
+				filename,
+				PLAY_CSV_HEADERS,
+				plays.map((play) => playCsvRow(play, csvFirstIds.has(play.id)))
+			);
 		} catch (e) {
 			if (signal.aborted) return; // 페이지를 떠나 끊었다: 알릴 곳이 없다.
 			console.error('선곡 기록 CSV 저장 실패', e);

@@ -944,7 +944,8 @@ export function jigiText(play) {
 }
 
 // 선곡 기록 CSV 의 열과 한 선곡의 행. 여러 연주자·지기는 한 칸에 ', ' 로 잇는다.
-// 음원 종류·음반 번호·요일은 나중에 더한 열이라, 이전 CSV 의 열 위치가 그대로이도록 맨 끝에 둔다.
+// 음원 종류·음반 번호·요일·첫 선곡은 나중에 더한 열이라, 이전 CSV 의 열 위치가 그대로이도록 맨 끝에 둔다.
+// 첫 선곡은 클럽이 그 곡을 처음 튼 선곡(#452, playFirsts.js)이라 행만으로는 알 수 없어, 부르는 쪽이 정해 넘긴다.
 export const PLAY_CSV_HEADERS = [
 	'날짜',
 	'타임',
@@ -959,11 +960,16 @@ export const PLAY_CSV_HEADERS = [
 	'신청곡',
 	'음원 종류',
 	'음반 번호',
-	'요일'
+	'요일',
+	'첫 선곡'
 ];
 
-/** @param {Play} play */
-export const playCsvRow = (play) => [
+// first 가 꼭 true 일 때만 'O': plays.map(playCsvRow) 처럼 부르면 map 이 넘기는 자리 번호가 들어온다.
+/**
+ * @param {Play} play
+ * @param {unknown} [first] 클럽이 그 곡을 처음 튼 선곡인가
+ */
+export const playCsvRow = (play, first = false) => [
 	play.date,
 	play.time,
 	play.composer_name,
@@ -977,5 +983,6 @@ export const playCsvRow = (play) => [
 	play.is_requested ? 'O' : '',
 	recordingParts(play).source,
 	recordingParts(play).number,
-	weekdayOfDate(play.date)
+	weekdayOfDate(play.date),
+	first === true ? 'O' : ''
 ];

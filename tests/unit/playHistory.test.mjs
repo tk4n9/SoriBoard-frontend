@@ -975,8 +975,10 @@ test('a play is one CSV row, one column per header', () => {
 		'신청곡',
 		'음원 종류',
 		'음반 번호',
-		'요일'
+		'요일',
+		'첫 선곡'
 	]);
+	assert.equal(PLAY_CSV_HEADERS.length, 15);
 	assert.deepEqual(playCsvRow(play), [
 		'2024-03-06',
 		2,
@@ -991,19 +993,39 @@ test('a play is one CSV row, one column per header', () => {
 		'O',
 		'CD',
 		'1234',
-		'수'
+		'수',
+		''
 	]);
 	const bare = { id: 1, time_id: 1, date: '2026-10-23', time: 3, is_requested: false };
 	const row = playCsvRow(bare);
 	assert.equal(row.length, PLAY_CSV_HEADERS.length);
 	assert.deepEqual(
 		row.map((cell) => cell ?? ''),
-		['2026-10-23', 3, '', '', '', '', '', '', '', '', '', '', '', '금']
+		['2026-10-23', 3, '', '', '', '', '', '', '', '', '', '', '', '금', '']
 	);
 	const undated = playCsvRow({ ...bare, date: '' });
 	assert.equal(undated.length, PLAY_CSV_HEADERS.length);
 	assert.equal(undated[0], '');
+	assert.equal(undated.at(-2), '');
 	assert.equal(undated.at(-1), '');
+});
+
+test('playCsvRow marks 첫 선곡 with O only when told true, not with the index map passes', () => {
+	const play = { id: 1, time_id: 1, date: '2026-10-23', time: 3, is_requested: true };
+	const marked = playCsvRow(play, true);
+	assert.equal(marked.length, PLAY_CSV_HEADERS.length);
+	assert.equal(marked.at(-1), 'O');
+	assert.equal(marked[PLAY_CSV_HEADERS.indexOf('신청곡')], 'O');
+	assert.equal(playCsvRow(play).at(-1), '');
+	assert.equal(playCsvRow(play, false).at(-1), '');
+	for (const first of [3, 1, 'true', 'O', {}]) assert.equal(playCsvRow(play, first).at(-1), '');
+	// plays.map(playCsvRow) 이 넘기는 자리 번호(1, 2, …)는 표시가 아니다.
+	const rows = [play, { ...play, id: 2 }, { ...play, id: 3 }].map(playCsvRow);
+	assert.deepEqual(
+		rows.map((row) => row.at(-1)),
+		['', '', '']
+	);
+	for (const row of rows) assert.equal(row.length, PLAY_CSV_HEADERS.length);
 });
 
 test('sessionText names the 요일 of the play date, read as a calendar day', () => {
