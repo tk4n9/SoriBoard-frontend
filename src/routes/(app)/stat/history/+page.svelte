@@ -79,6 +79,7 @@
 		variantHistoryHref
 	} from '$lib/catalogSpelling.js';
 	import { ERAS } from '$lib/composerCatalog.js';
+	import { firstsWindowParams, firstPlayIds, mergeFirsts } from '$lib/playFirsts.js';
 
 	// 검색어·기간·지기·신청곡·시대·순서와 통계 drill-down 의 id 필터, 음반 번호, 요일·타임은 URL에 둔다(링크로 같은 목록을 연다).
 	// 페이지가 시작될 때 읽고, 이 페이지 안의 링크(곡·지기·음반·표기만 다른 이름)와 뒤로·앞으로 때 다시 읽는다(afterNavigate).
@@ -160,6 +161,11 @@
 	/** @type {number | null} */
 	let cdSearchCount = null;
 	let shownList = 0; // 보이는 목록을 부른 load 의 requestId
+	// 보이는 목록의 곡 중 클럽이 처음 튼 날을 아는 것(곡 id → 처음 튼 날, playFirsts.js). 받은 쪽마다 그 쪽의
+	// 기간으로 묻고 합친다. 새 목록이 비우고, 실패하면 그 쪽의 행은 표시 없이 둔다(목록은 표시 없이도 온전하다).
+	/** @type {Map<number, string>} */
+	let firstsKnown = new Map();
+	$: firstIds = firstPlayIds(rows, firstsKnown);
 	let offset = 0; // 지금까지 받은 행 수(다음 쪽의 offset)
 	let loading = false;
 	// 새 목록(검색·필터 변경, '다시 시도')을 부르는 중. 보이던 행은 답이 올 때까지 흐리게 남긴다(작곡가 정리와 같다).
@@ -268,10 +274,12 @@
 				scheduleWideCount = null;
 				requestedWideCount = null;
 				cdSearchCount = null;
+				firstsKnown = new Map();
 				// 새 목록은 맨 위부터 보인다(상자가 남아 있으면 스크롤을 되돌린다).
 				if (listScroll) listScroll.scrollTop = 0;
 			}
 			count = result.count;
+			loadFirsts(result.results, clubSignal, shownList);
 			if (!more && result.count === 0) {
 				if (!upcoming) {
 					loadCount(menteePlaysParams(wanted, current), clubSignal, id, (n) => (menteeCount = n));
@@ -345,6 +353,24 @@
 			.then((answer) => {
 				if (!signal.aborted && shownList === id) set(answer);
 			});
+	}
+
+	// 방금 받은 쪽(rows)의 '첫 선곡'을 묻는다(stats/firsts, 그 쪽의 기간만, playFirsts.js). 목록마다의 신호
+	// (clubSignal)를 쓴다: 다음 쪽의 load 가 끊는 listAbort 를 쓰면 '모두 보기'의 앞 쪽 답이 버려진다. 답은 그
+	// 쪽이 속한 목록(list, 그때의 shownList)이 아직 보일 때만 합친다. 실패는 아무 말 없이 넘긴다.
+	/**
+	 * @param {import('$lib/playHistory.js').Play[]} rows
+	 * @param {AbortSignal} signal
+	 * @param {number} list
+	 */
+	function loadFirsts(rows, signal, list) {
+		const query = firstsWindowParams(rows);
+		if (!query) return;
+		cachedJson(`/api/stats/firsts?${query}`, signal)
+			.then((answer) => {
+				if (!signal.aborted && shownList === list) firstsKnown = mergeFirsts(firstsKnown, answer);
+			})
+			.catch(() => {});
 	}
 
 	// '더 보기'는 불러오는 동안 포커스를 지키도록 disabled 대신 aria-disabled 로 끄고(그동안 누르면 아무것도
@@ -1114,6 +1140,7 @@
 					listView={variantView}
 					{users}
 					q={shownQ}
+					{firstIds}
 				/>
 			</div>
 		{:else if loading}

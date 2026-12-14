@@ -42,6 +42,10 @@
 	export let users = [];
 	// 보이는 행이 답한 검색어. 있으면 백엔드가 찾는 칸(작곡가·곡 제목·세부 제목·연주)에서 그 말을 표시한다.
 	export let q = '';
+	// 클럽이 그 곡을 처음 튼 선곡의 id(playFirsts.js). 곡 제목 뒤에 '첫 선곡'을 작게 둔다. 목록의 필터와 상관없는
+	// 클럽 전체의 사실이다(통계의 처음 튼 곡과 같다).
+	/** @type {Set<number>} */
+	export let firstIds = new Set();
 </script>
 
 <table aria-label={label}>
@@ -81,7 +85,14 @@
 									class="work"
 									href={workLink}
 									title="이 곡의 선곡 기록 보기"><MarkedText text={work.title} {q} loose /></a
-								>{:else}<MarkedText text={work.title} {q} loose />{/if}
+								>{:else}<MarkedText
+									text={work.title}
+									{q}
+									loose
+								/>{/if}{#if firstIds.has(play.id)}{' '}<span
+									class="first"
+									title="클럽이 이 곡을 처음 튼 날">첫 선곡</span
+								>{/if}
 						</div>
 					{:else}
 						<div class="missing">{workText(play)}</div>
@@ -192,6 +203,12 @@
 		margin-top: 2px;
 		font-size: 12px;
 		color: var(--gray-gray-600, #7c7c7c);
+	}
+	/* '첫 선곡': 세부 제목(.semi)과 같은 작은 회색 글자. 새 색을 쓰지 않아 강제 색·인쇄에서도 글자로 남는다 */
+	.first {
+		font-size: 12px;
+		color: var(--gray-gray-600, #7c7c7c);
+		white-space: nowrap;
 	}
 	.missing {
 		color: var(--gray-gray-500, #9f9f9f);
