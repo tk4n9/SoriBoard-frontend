@@ -1615,6 +1615,22 @@
 		{ label: '지휘자', unit: '명', previous: previousEmpty ? null : previousFirstConductors },
 		{ label: '오케스트라', unit: '곳', previous: previousEmpty ? null : previousFirstOrchestras }
 	]);
+	// 처음 튼 곡도 불러왔고(불러오는 중도 실패도 없이) 비었으면 카드 대신 한 줄(#447 의 통계와 같다): 그 카드의
+	// 빈 문구, 또는 연주자·지휘자·오케스트라도 모두 비었으면 넷을 합친 한 줄(그때 아래 줄은 없다).
+	$: firstWorksNone =
+		!loading.firstWorks && !errors.firstWorks && data.firstWorks?.items.length === 0;
+	$: firstWorksNoneText = performerFirstsNone
+		? firstsNoneText('곡도 연주자·지휘자·오케스트라도', [
+				{ label: '곡', unit: '곡', previous: previousEmpty ? null : previousFirstWorks },
+				{ label: '연주자', unit: '명', previous: previousEmpty ? null : previousFirstPlayers },
+				{ label: '지휘자', unit: '명', previous: previousEmpty ? null : previousFirstConductors },
+				{
+					label: '오케스트라',
+					unit: '곳',
+					previous: previousEmpty ? null : previousFirstOrchestras
+				}
+			])
+		: firstsEmptyText('처음 튼 곡', '곡', previousEmpty ? null : previousFirstWorks);
 	// 독주자·지휘자·오케스트라는 이 작곡가의 곡을 그 사람(악단)과 튼 선곡 기록으로 간다(표의 이름, 차트의 막대).
 	$: soloistLinks = composerRankLinks(composerId, 'soloists', soloists, filter);
 	$: conductorLinks = composerRankLinks(composerId, 'conductors', conductors, filter);
@@ -2495,41 +2511,49 @@
 				     기간의 시작이 없으면(전체 기간, 시작을 비운 직접 지정) 모든 곡이 '처음'이므로 카드가 없다.
 				     지난 학기에 선곡이 없으면(previousEmpty) KPI 칸 아래 줄이 이미 말하므로 '지난 학기 0곡'을 쓰지 않는다 -->
 				{#if firstsAsked}
-					<div class="wide">
-						<TableCard
-							title="처음 튼 곡"
-							subtitle={firstsSubtitle(
-								firstsLabel,
-								firstWorks,
-								'곡',
-								'곡',
-								previousEmpty ? null : previousFirstWorks
-							)}
-							table={shownFirstWorks?.items.length
-								? composerFirstsTable(shownFirstWorks, composer)
-								: null}
-							links={firstWorkLinks}
-							cellLinks={{ 1: { hrefs: firstWorkDayLinks, title: '이 날 처음 튼 선곡 보기' } }}
-							sortLabel="많이 튼 순"
-							bind:sorted={firstWorksByCount}
-							loading={loading.firstWorks}
-							error={errors.firstWorks}
-							retry={() => retry('firstWorks')}
-							{fileTag}
-							note={firstWorkSpelling}
-							noteLink={splitLink(firstWorkSpelling, 'music')}
-							emptyText={firstWorks?.items.length === 0
-								? firstsEmptyText('처음 튼 곡', '곡', previousEmpty ? null : previousFirstWorks)
-								: ''}
-						/>
-					</div>
+					<!-- 불러왔는데 비었으면 카드 대신 한 줄(firstWorksNone): 그 카드의 빈 문구, 또는 연주자·지휘자·
+					     오케스트라도 모두 비었으면 넷을 합친 한 줄. 불러오는 중이거나 실패했으면 카드(다시 시도)가 남는다 -->
+					{#if firstWorksNone}
+						<p class="kpi-note firsts-note">{firstWorksNoneText}</p>
+					{:else}
+						<div class="wide">
+							<TableCard
+								title="처음 튼 곡"
+								subtitle={firstsSubtitle(
+									firstsLabel,
+									firstWorks,
+									'곡',
+									'곡',
+									previousEmpty ? null : previousFirstWorks
+								)}
+								table={shownFirstWorks?.items.length
+									? composerFirstsTable(shownFirstWorks, composer)
+									: null}
+								links={firstWorkLinks}
+								cellLinks={{ 1: { hrefs: firstWorkDayLinks, title: '이 날 처음 튼 선곡 보기' } }}
+								sortLabel="많이 튼 순"
+								bind:sorted={firstWorksByCount}
+								loading={loading.firstWorks}
+								error={errors.firstWorks}
+								retry={() => retry('firstWorks')}
+								{fileTag}
+								note={firstWorkSpelling}
+								noteLink={splitLink(firstWorkSpelling, 'music')}
+								emptyText={firstWorks?.items.length === 0
+									? firstsEmptyText('처음 튼 곡', '곡', previousEmpty ? null : previousFirstWorks)
+									: ''}
+							/>
+						</div>
+					{/if}
 					<!-- 처음 튼 연주자·지휘자·오케스트라(stats/firsts 의 kind=player·conductor·orchestra, 통계와 같다):
 					     클럽에서 처음 튼 날이 이 기간에 들고 이 보기에서 이 작곡가의 곡을 함께 튼 대상. 표는 받은 순서
 					     (처음 튼 날, 이름 순)로 열리고 머리글로 정렬한다(URL의 sort: first_players·first_conductors·
 					     first_orchestras). 셋 다 불러왔고 모두 비었으면 카드 대신 한 줄(performerFirstsNone).
 					     세 카드는 제 격자에 든다: 넓은 창에서는 셋이 나란히, 1280px 미만에서는 한 줄에 하나 -->
 					{#if performerFirstsNone}
-						<p class="kpi-note firsts-note">{performerFirstsNoneText}</p>
+						{#if !firstWorksNone}
+							<p class="kpi-note firsts-note">{performerFirstsNoneText}</p>
+						{/if}
 					{:else}
 						<div class="chart-grid firsts-grid">
 							<TableCard
